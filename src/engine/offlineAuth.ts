@@ -19,9 +19,9 @@ interface BuiltinAccount {
 const BUILTIN_ACCOUNTS: BuiltinAccount[] = [
   {
     username: 'navid',
-    salt: 'f33952aff12a53b8269f55a32463d030',
+    salt: 'c0fdb07d898f3d2e7e7ceed6cadf1c08',
     hashHex:
-      '1f1e67b4d4b7a2da9b133484aaa32f4b7c2d2a139eca212437d344ba93a9fea618f06d45ca7e662fc8ccde740656ae03dd066ca5ca48b9dbb2316e9545bbe3d2',
+      'de52666e3b21593e251c1c269f97dabb482c62c44a52d00adffee1776ea44acf95518590d2b3f67a6194521a855c109faa20c76b7d1772c28f072742d6bf918b',
     isVip: true,
   },
   {

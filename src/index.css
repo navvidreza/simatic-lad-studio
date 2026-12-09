@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    font-family: var(--font-sans);
+  }
+}
+
+/* Custom sleek industrial scrollbars for horizontal toolbars & ladder */
+.tia-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #334863 transparent;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tia-scroll::-webkit-scrollbar {
+  height: 5px;
+  width: 5px;
+}
+
+.tia-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tia-scroll::-webkit-scrollbar-thumb {
+  background-color: #334863;
+  border-radius: 3px;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}

@@ -1,0 +1,283 @@
+import React, { useState } from 'react';
+import { ElementType, InstructionCategory } from '../types/plc';
+import { Trash2 } from 'lucide-react';
+
+export type ToolbarAction =
+  | { kind: 'ELEMENT'; type: ElementType }
+  | { kind: 'F8_BRANCH' }
+  | { kind: 'F9_CLOSE' };
+
+interface InstructionItem {
+  id: string;
+  label: string;
+  category: InstructionCategory;
+  action: ToolbarAction;
+  accent?: boolean;
+  svg: React.ReactNode;
+}
+
+const boxSvg = (text: string) => (
+  <svg width="38" height="18" viewBox="0 0 38 18">
+    <rect x="2" y="1" width="34" height="16" rx="2" fill="none" stroke="currentColor" strokeWidth="1.7" />
+    <text
+      x="19"
+      y="12"
+      textAnchor="middle"
+      fill="currentColor"
+      fontSize={text.length >= 6 ? '6.4' : text.length === 5 ? '7.2' : text.length === 4 ? '8' : '9'}
+      fontFamily="JetBrains Mono, monospace"
+      fontWeight="700"
+    >
+      {text}
+    </text>
+  </svg>
+);
+
+const coilSvg = (text: string, slash = false) => (
+  <svg width="36" height="18" viewBox="0 0 36 18">
+    <line x1="0" y1="9" x2="9" y2="9" stroke="currentColor" strokeWidth="1.8" />
+    <path d="M 12 2 A 8 8 0 0 0 12 16" fill="none" stroke="currentColor" strokeWidth="2" />
+    <path d="M 24 2 A 8 8 0 0 1 24 16" fill="none" stroke="currentColor" strokeWidth="2" />
+    <line x1="27" y1="9" x2="36" y2="9" stroke="currentColor" strokeWidth="1.8" />
+    {slash && <line x1="14" y1="14" x2="22" y2="4" stroke="currentColor" strokeWidth="1.9" />}
+    {text && (
+      <text
+        x="18"
+        y="12"
+        textAnchor="middle"
+        fill="currentColor"
+        fontSize={text.length >= 4 ? '6.3' : text.length === 3 ? '7.3' : text.length === 2 ? '8.5' : '9.5'}
+        fontFamily="JetBrains Mono, monospace"
+        fontWeight="700"
+      >
+        {text}
+      </text>
+    )}
+  </svg>
+);
+
+const contactSvg = (text: string, slash = false) => (
+  <svg width="36" height="18" viewBox="0 0 36 18">
+    <line x1="0" y1="9" x2="10" y2="9" stroke="currentColor" strokeWidth="1.8" />
+    <line x1="10" y1="2" x2="10" y2="16" stroke="currentColor" strokeWidth="2.1" />
+    <line x1="26" y1="2" x2="26" y2="16" stroke="currentColor" strokeWidth="2.1" />
+    <line x1="26" y1="9" x2="36" y2="9" stroke="currentColor" strokeWidth="1.8" />
+    {slash && <line x1="13" y1="15" x2="23" y2="3" stroke="currentColor" strokeWidth="2" />}
+    {text && (
+      <text
+        x="18"
+        y="12"
+        textAnchor="middle"
+        fill="currentColor"
+        fontSize={text.length >= 3 ? '7.3' : '9.5'}
+        fontFamily="JetBrains Mono, monospace"
+        fontWeight="700"
+      >
+        {text}
+      </text>
+    )}
+  </svg>
+);
+
+const CATEGORIES: { id: InstructionCategory; label: string }[] = [
+  { id: 'bit', label: 'Bit Logic' },
+  { id: 'timers', label: 'Timers' },
+  { id: 'counters', label: 'Counters' },
+  { id: 'compare', label: 'Compare' },
+  { id: 'math', label: 'Math & Conv' },
+  { id: 'move_jump', label: 'Move & Jump' },
+];
+
+const INSTRUCTIONS: InstructionItem[] = [
+  // ================= BIT LOGIC (19 items) =================
+  { id: 'NO', label: 'NO', category: 'bit', action: { kind: 'ELEMENT', type: 'NO' }, svg: contactSvg('') },
+  { id: 'NC', label: 'NC', category: 'bit', action: { kind: 'ELEMENT', type: 'NC' }, svg: contactSvg('', true) },
+  { id: 'COIL', label: 'Coil', category: 'bit', action: { kind: 'ELEMENT', type: 'COIL' }, svg: coilSvg('') },
+  {
+    id: 'F8_BRANCH',
+    label: 'F8 Branch',
+    category: 'bit',
+    action: { kind: 'F8_BRANCH' },
+    accent: true,
+    svg: (
+      <svg width="36" height="18" viewBox="0 0 36 18">
+        <line x1="2" y1="5" x2="34" y2="5" stroke="currentColor" strokeWidth="2" />
+        <line x1="9" y1="5" x2="9" y2="14" stroke="currentColor" strokeWidth="2" />
+        <line x1="9" y1="14" x2="27" y2="14" stroke="currentColor" strokeWidth="2" />
+        <line x1="27" y1="5" x2="27" y2="14" stroke="currentColor" strokeWidth="2" />
+      </svg>
+    ),
+  },
+  {
+    id: 'F9_CLOSE',
+    label: 'F9 Merge',
+    category: 'bit',
+    action: { kind: 'F9_CLOSE' },
+    accent: true,
+    svg: (
+      <svg width="36" height="18" viewBox="0 0 36 18">
+        <line x1="2" y1="14" x2="21" y2="14" stroke="currentColor" strokeWidth="2" />
+        <line x1="21" y1="14" x2="21" y2="4" stroke="currentColor" strokeWidth="2" />
+        <polyline points="16,8 21,3 26,8" fill="none" stroke="currentColor" strokeWidth="2" />
+        <line x1="26" y1="4" x2="34" y2="4" stroke="currentColor" strokeWidth="2" />
+      </svg>
+    ),
+  },
+  { id: 'SR', label: 'SR', category: 'bit', action: { kind: 'ELEMENT', type: 'SR' }, svg: boxSvg('SR') },
+  { id: 'RS', label: 'RS', category: 'bit', action: { kind: 'ELEMENT', type: 'RS' }, svg: boxSvg('RS') },
+  { id: 'SET', label: 'Set (S)', category: 'bit', action: { kind: 'ELEMENT', type: 'SET' }, svg: coilSvg('S') },
+  { id: 'RESET', label: 'Reset (R)', category: 'bit', action: { kind: 'ELEMENT', type: 'RESET' }, svg: coilSvg('R') },
+  { id: 'MID', label: 'Mid (#)', category: 'bit', action: { kind: 'ELEMENT', type: 'MID' }, svg: coilSvg('#') },
+  { id: 'POS_COIL', label: 'Pos (P)', category: 'bit', action: { kind: 'ELEMENT', type: 'POS_COIL' }, svg: coilSvg('P') },
+  { id: 'NEG_COIL', label: 'Neg (N)', category: 'bit', action: { kind: 'ELEMENT', type: 'NEG_COIL' }, svg: coilSvg('N') },
+  { id: 'POS_BOX', label: 'POS Box', category: 'bit', action: { kind: 'ELEMENT', type: 'POS_BOX' }, svg: boxSvg('POS') },
+  { id: 'NEG_BOX', label: 'NEG Box', category: 'bit', action: { kind: 'ELEMENT', type: 'NEG_BOX' }, svg: boxSvg('NEG') },
+  { id: 'SAVE', label: 'SAVE', category: 'bit', action: { kind: 'ELEMENT', type: 'SAVE' }, svg: coilSvg('SAVE') },
+  { id: 'NOT', label: 'NOT', category: 'bit', action: { kind: 'ELEMENT', type: 'NOT' }, svg: contactSvg('NOT') },
+  { id: 'NCOIL', label: 'Neg Coil', category: 'bit', action: { kind: 'ELEMENT', type: 'NCOIL' }, svg: coilSvg('', true) },
+  { id: 'P', label: '|P| Edge', category: 'bit', action: { kind: 'ELEMENT', type: 'P' }, svg: contactSvg('P') },
+  { id: 'N', label: '|N| Edge', category: 'bit', action: { kind: 'ELEMENT', type: 'N' }, svg: contactSvg('N') },
+
+  // ================= TIMERS (13 items: 10 S5 + 3 IEC) =================
+  { id: 'S_ODT', label: 'S_ODT', category: 'timers', action: { kind: 'ELEMENT', type: 'S_ODT' }, svg: boxSvg('S_ODT') },
+  { id: 'S_OFFDT', label: 'S_OFFDT', category: 'timers', action: { kind: 'ELEMENT', type: 'S_OFFDT' }, svg: boxSvg('OFFDT') },
+  { id: 'S_PULSE', label: 'S_PULSE', category: 'timers', action: { kind: 'ELEMENT', type: 'S_PULSE' }, svg: boxSvg('PULSE') },
+  { id: 'S_PEXT', label: 'S_PEXT', category: 'timers', action: { kind: 'ELEMENT', type: 'S_PEXT' }, svg: boxSvg('PEXT') },
+  { id: 'S_ODTS', label: 'S_ODTS', category: 'timers', action: { kind: 'ELEMENT', type: 'S_ODTS' }, svg: boxSvg('ODTS') },
+  { id: 'SD_COIL', label: '(SD)', category: 'timers', action: { kind: 'ELEMENT', type: 'SD_COIL' }, svg: coilSvg('SD') },
+  { id: 'SF_COIL', label: '(SF)', category: 'timers', action: { kind: 'ELEMENT', type: 'SF_COIL' }, svg: coilSvg('SF') },
+  { id: 'SP_COIL', label: '(SP)', category: 'timers', action: { kind: 'ELEMENT', type: 'SP_COIL' }, svg: coilSvg('SP') },
+  { id: 'SE_COIL', label: '(SE)', category: 'timers', action: { kind: 'ELEMENT', type: 'SE_COIL' }, svg: coilSvg('SE') },
+  { id: 'SS_COIL', label: '(SS)', category: 'timers', action: { kind: 'ELEMENT', type: 'SS_COIL' }, svg: coilSvg('SS') },
+  { id: 'TON', label: 'TON', category: 'timers', action: { kind: 'ELEMENT', type: 'TON' }, svg: boxSvg('TON') },
+  { id: 'TOF', label: 'TOF', category: 'timers', action: { kind: 'ELEMENT', type: 'TOF' }, svg: boxSvg('TOF') },
+  { id: 'TP', label: 'TP', category: 'timers', action: { kind: 'ELEMENT', type: 'TP' }, svg: boxSvg('TP') },
+
+  // ================= COUNTERS (8 items: 6 S5 + 2 IEC) =================
+  { id: 'S_CU', label: 'S_CU', category: 'counters', action: { kind: 'ELEMENT', type: 'S_CU' }, svg: boxSvg('S_CU') },
+  { id: 'S_CD', label: 'S_CD', category: 'counters', action: { kind: 'ELEMENT', type: 'S_CD' }, svg: boxSvg('S_CD') },
+  { id: 'S_CUD', label: 'S_CUD', category: 'counters', action: { kind: 'ELEMENT', type: 'S_CUD' }, svg: boxSvg('S_CUD') },
+  { id: 'SC_COIL', label: '(SC)', category: 'counters', action: { kind: 'ELEMENT', type: 'SC_COIL' }, svg: coilSvg('SC') },
+  { id: 'CU_COIL', label: '(CU)', category: 'counters', action: { kind: 'ELEMENT', type: 'CU_COIL' }, svg: coilSvg('CU') },
+  { id: 'CD_COIL', label: '(CD)', category: 'counters', action: { kind: 'ELEMENT', type: 'CD_COIL' }, svg: coilSvg('CD') },
+  { id: 'CTU', label: 'CTU', category: 'counters', action: { kind: 'ELEMENT', type: 'CTU' }, svg: boxSvg('CTU') },
+  { id: 'CTD', label: 'CTD', category: 'counters', action: { kind: 'ELEMENT', type: 'CTD' }, svg: boxSvg('CTD') },
+
+  // ================= COMPARE (6 items) =================
+  { id: 'CMP_EQ', label: '==I', category: 'compare', action: { kind: 'ELEMENT', type: 'CMP_EQ' }, svg: boxSvg('==I') },
+  { id: 'CMP_NE', label: '<>I', category: 'compare', action: { kind: 'ELEMENT', type: 'CMP_NE' }, svg: boxSvg('<>I') },
+  { id: 'CMP_GT', label: '>I', category: 'compare', action: { kind: 'ELEMENT', type: 'CMP_GT' }, svg: boxSvg('>I') },
+  { id: 'CMP_LT', label: '<I', category: 'compare', action: { kind: 'ELEMENT', type: 'CMP_LT' }, svg: boxSvg('<I') },
+  { id: 'CMP_GE', label: '>=I', category: 'compare', action: { kind: 'ELEMENT', type: 'CMP_GE' }, svg: boxSvg('>=I') },
+  { id: 'CMP_LE', label: '<=I', category: 'compare', action: { kind: 'ELEMENT', type: 'CMP_LE' }, svg: boxSvg('<=I') },
+
+  // ================= MATH & CONVERT (12 items) =================
+  { id: 'ADD_I', label: 'ADD_I', category: 'math', action: { kind: 'ELEMENT', type: 'ADD_I' }, svg: boxSvg('ADD_I') },
+  { id: 'SUB_I', label: 'SUB_I', category: 'math', action: { kind: 'ELEMENT', type: 'SUB_I' }, svg: boxSvg('SUB_I') },
+  { id: 'MUL_I', label: 'MUL_I', category: 'math', action: { kind: 'ELEMENT', type: 'MUL_I' }, svg: boxSvg('MUL_I') },
+  { id: 'DIV_I', label: 'DIV_I', category: 'math', action: { kind: 'ELEMENT', type: 'DIV_I' }, svg: boxSvg('DIV_I') },
+  { id: 'ADD_R', label: 'ADD_R', category: 'math', action: { kind: 'ELEMENT', type: 'ADD_R' }, svg: boxSvg('ADD_R') },
+  { id: 'SUB_R', label: 'SUB_R', category: 'math', action: { kind: 'ELEMENT', type: 'SUB_R' }, svg: boxSvg('SUB_R') },
+  { id: 'MUL_R', label: 'MUL_R', category: 'math', action: { kind: 'ELEMENT', type: 'MUL_R' }, svg: boxSvg('MUL_R') },
+  { id: 'DIV_R', label: 'DIV_R', category: 'math', action: { kind: 'ELEMENT', type: 'DIV_R' }, svg: boxSvg('DIV_R') },
+  { id: 'INV_I', label: 'INV_I', category: 'math', action: { kind: 'ELEMENT', type: 'INV_I' }, svg: boxSvg('INV_I') },
+  { id: 'NEG_I', label: 'NEG_I', category: 'math', action: { kind: 'ELEMENT', type: 'NEG_I' }, svg: boxSvg('NEG_I') },
+  { id: 'BCD_I', label: 'BCD_I', category: 'math', action: { kind: 'ELEMENT', type: 'BCD_I' }, svg: boxSvg('BCD_I') },
+  { id: 'I_BCD', label: 'I_BCD', category: 'math', action: { kind: 'ELEMENT', type: 'I_BCD' }, svg: boxSvg('I_BCD') },
+
+  // ================= MOVE, WORD LOGIC & JUMP (9 items) =================
+  { id: 'MOVE', label: 'MOVE', category: 'move_jump', action: { kind: 'ELEMENT', type: 'MOVE' }, svg: boxSvg('MOVE') },
+  { id: 'WAND_W', label: 'WAND_W', category: 'move_jump', action: { kind: 'ELEMENT', type: 'WAND_W' }, svg: boxSvg('WAND') },
+  { id: 'WOR_W', label: 'WOR_W', category: 'move_jump', action: { kind: 'ELEMENT', type: 'WOR_W' }, svg: boxSvg('WOR') },
+  { id: 'WXOR_W', label: 'WXOR_W', category: 'move_jump', action: { kind: 'ELEMENT', type: 'WXOR_W' }, svg: boxSvg('WXOR') },
+  { id: 'SHL_W', label: 'SHL_W', category: 'move_jump', action: { kind: 'ELEMENT', type: 'SHL_W' }, svg: boxSvg('SHL_W') },
+  { id: 'SHR_W', label: 'SHR_W', category: 'move_jump', action: { kind: 'ELEMENT', type: 'SHR_W' }, svg: boxSvg('SHR_W') },
+  { id: 'JMP', label: '(JMP)', category: 'move_jump', action: { kind: 'ELEMENT', type: 'JMP' }, svg: coilSvg('JMP') },
+  { id: 'JMPN', label: '(JMPN)', category: 'move_jump', action: { kind: 'ELEMENT', type: 'JMPN' }, svg: coilSvg('JMPN') },
+  { id: 'LBL', label: 'LBL', category: 'move_jump', action: { kind: 'ELEMENT', type: 'LBL' }, svg: contactSvg('LBL') },
+];
+
+interface InstructionToolbarProps {
+  onTrigger: (action: ToolbarAction) => void;
+  selectedLabel: string;
+  deleteLabel?: string;
+  onDeleteSelected?: () => void;
+}
+
+export const InstructionToolbar: React.FC<InstructionToolbarProps> = ({
+  onTrigger,
+  selectedLabel,
+  deleteLabel,
+  onDeleteSelected,
+}) => {
+  const [activeCategory, setActiveCategory] = useState<InstructionCategory>('bit');
+  const visibleItems = INSTRUCTIONS.filter((i) => i.category === activeCategory);
+
+  return (
+    <div className="w-full shrink-0 bg-[#152234] border-t border-[#283c56] select-none">
+      <div className="w-full max-w-6xl mx-auto">
+        {/* Category selector strip + immediate Delete button when an element or branch is selected */}
+        <div className="px-2.5 pt-1.5 pb-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {CATEGORIES.map((cat) => {
+            const active = activeCategory === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setActiveCategory(cat.id)}
+                className={`min-h-[44px] px-3 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  active
+                    ? 'bg-[#223b5c] text-sky-200 border-sky-400/70'
+                    : 'bg-[#101a28] text-slate-400 border-[#24364e] hover:text-slate-200'
+                }`}
+              >
+                {cat.label}
+              </button>
+            );
+          })}
+
+          {onDeleteSelected && (
+            <button
+              type="button"
+              onClick={onDeleteSelected}
+              className="ml-auto min-h-[44px] px-3 rounded-lg bg-red-600/90 hover:bg-red-500 text-white border border-red-400/70 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4 shrink-0" />
+              <span>{deleteLabel || 'Delete'}</span>
+            </button>
+          )}
+        </div>
+
+        <div className="px-3 pb-1 flex items-center justify-between text-[10px] text-slate-400">
+          <span className="truncate">
+            Insert into: <span className="font-mono text-sky-300">{selectedLabel}</span>
+          </span>
+          <span className="text-slate-500 whitespace-nowrap shrink-0 ml-2">
+            {visibleItems.length} items · Scroll →
+          </span>
+        </div>
+
+        {/* Horizontally scrolling SIMATIC instruction strip with >=44px touch targets */}
+        <div className="flex items-center gap-1.5 px-2.5 pb-2 overflow-x-auto tia-scroll flex-nowrap">
+          {visibleItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onTrigger(item.action)}
+              className={`min-h-[54px] min-w-[68px] px-2 py-1.5 rounded-lg border flex flex-col items-center justify-center gap-1 shrink-0 transition-colors active:scale-[0.96] cursor-pointer whitespace-nowrap ${
+                item.accent
+                  ? 'bg-[#1c3352] hover:bg-[#244168] border-sky-500/50 text-sky-200'
+                  : 'bg-[#1c2b40] hover:bg-[#253852] border-[#314764] text-slate-100'
+              }`}
+            >
+              <div className={item.accent ? 'text-sky-300' : 'text-slate-200'}>
+                {item.svg}
+              </div>
+              <span className="text-[11px] font-semibold leading-none">{item.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};

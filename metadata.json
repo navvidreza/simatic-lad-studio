@@ -1,0 +1,6 @@
+{
+  "name": "SIMATIC LAD Studio Mobile",
+  "description": "Mobile-first SIMATIC S7 ladder-logic PLC simulator with RUN/STOP execution, live I/O rack, SR/RS flip-flops, F8 nested branches, STL view, and Undo/Redo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

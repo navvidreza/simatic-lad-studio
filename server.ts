@@ -14,10 +14,12 @@ interface AccountRecord {
   username: string;
   salt: string;
   hashHex: string;
+  isVip: boolean;
 }
 
 interface SessionRecord {
   username: string;
+  isVip: boolean;
   createdAt: number;
   expiresAt: number;
 }
@@ -29,12 +31,14 @@ const DEFAULT_ACCOUNTS: AccountRecord[] = [
     salt: 'f33952aff12a53b8269f55a32463d030',
     hashHex:
       '1f1e67b4d4b7a2da9b133484aaa32f4b7c2d2a139eca212437d344ba93a9fea618f06d45ca7e662fc8ccde740656ae03dd066ca5ca48b9dbb2316e9545bbe3d2',
+    isVip: true,
   },
   {
     username: 'matin',
     salt: '7281670b9e8b079af699b11c1f9d6bf7',
     hashHex:
       'dc9144ff3bc18cc1a2896c87fa64439f3b7716005d4ff15072e7f2b76a750cebf216a5cd5fa93db35192e102529bf70daec99c4d29fda58ef39dc6c1b6eb79f8',
+    isVip: true,
   },
 ];
 
@@ -167,6 +171,7 @@ async function startServer() {
     const now = Date.now();
     sessions.set(token, {
       username: matched.username,
+      isVip: matched.isVip,
       createdAt: now,
       expiresAt: now + SESSION_TTL_MS,
     });
@@ -174,6 +179,7 @@ async function startServer() {
     res.status(200).json({
       token,
       username: matched.username,
+      isVip: matched.isVip,
     });
   });
 
@@ -189,7 +195,7 @@ async function startServer() {
       res.status(401).json({ error: 'Session expired' });
       return;
     }
-    res.status(200).json({ username: session.username });
+    res.status(200).json({ username: session.username, isVip: session.isVip });
   });
 
   app.post('/api/auth/logout', (req: Request, res: Response) => {

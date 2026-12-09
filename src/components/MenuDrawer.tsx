@@ -6,6 +6,7 @@ import { PRESET_PROGRAMS } from '../data/presets';
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowLeft,
   Check,
   CheckCircle2,
   Code2,
@@ -43,7 +44,9 @@ interface MenuDrawerProps {
   onExportJSON: () => void;
   onImportJSON: (jsonText: string) => void;
   username: string;
+  isVip: boolean;
   onLogout: () => void;
+  onBackToProjects?: () => void;
 }
 
 const COMMON_SYMBOL_ADDRS = [
@@ -70,7 +73,9 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   onExportJSON,
   onImportJSON,
   username,
+  isVip,
   onLogout,
+  onBackToProjects,
 }) => {
   const [internalSection, setInternalSection] = useState<MenuSection>('stl');
   const section = controlledSection ?? internalSection;
@@ -113,7 +118,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
 
   return (
     <div className="w-full shrink-0 bg-[#152234] border-t border-[#283c56] max-h-[56dvh] flex flex-col">
-      {/* Signed-in operator bar with Log out button */}
+      {/* Signed-in operator bar with Projects & Log out buttons */}
       <div className="w-full max-w-6xl mx-auto px-2.5 pt-2 shrink-0 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#0f1825] border border-[#24364e]">
           <User className="w-3.5 h-3.5 text-sky-400 shrink-0" />
@@ -121,14 +126,26 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
             Signed in as <span className="font-mono font-semibold text-sky-200">{username}</span>
           </span>
         </div>
-        <button
-          type="button"
-          onClick={onLogout}
-          className="min-h-[44px] px-3 rounded-lg bg-[#1d2e45] hover:bg-[#273d5b] text-slate-100 border border-[#355072] text-xs font-semibold flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
-        >
-          <LogOut className="w-4 h-4 text-sky-300 shrink-0" />
-          <span>Log out</span>
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onBackToProjects && (
+            <button
+              type="button"
+              onClick={onBackToProjects}
+              className="min-h-[44px] px-3 rounded-lg bg-[#1d2e45] hover:bg-[#273d5b] text-sky-200 border border-[#355072] text-xs font-semibold flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span>Projects</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onLogout}
+            className="min-h-[44px] px-3 rounded-lg bg-[#1d2e45] hover:bg-[#273d5b] text-slate-100 border border-[#355072] text-xs font-semibold flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
+          >
+            <LogOut className="w-4 h-4 text-sky-300 shrink-0" />
+            <span>Log out</span>
+          </button>
+        </div>
       </div>
 
       {/* Sub-navigation tabs inside Menu */}
@@ -495,8 +512,8 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                 </div>
               </div>
 
-              {/* Reset & File Import/Export */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {/* Reset & VIP-only File Import/Export */}
+              <div className={`grid grid-cols-1 ${isVip ? 'sm:grid-cols-3' : ''} gap-2`}>
                 <button
                   type="button"
                   onClick={onResetIO}
@@ -505,32 +522,36 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   <RotateCcw className="w-4 h-4" />
                   <span>Reset I/O & Memory</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={onExportJSON}
-                  className="min-h-[44px] px-3 rounded-lg bg-[#1c2b40] hover:bg-[#253955] text-slate-100 border border-[#314764] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Export JSON</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="min-h-[44px] px-3 rounded-lg bg-[#1c2b40] hover:bg-[#253955] text-slate-100 border border-[#314764] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Upload className="w-4 h-4" />
-                  <span>Import JSON</span>
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="application/json,.json"
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
+                {isVip && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={onExportJSON}
+                      className="min-h-[44px] px-3 rounded-lg bg-[#1c2b40] hover:bg-[#253955] text-slate-100 border border-[#314764] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>Export JSON</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="min-h-[44px] px-3 rounded-lg bg-[#1c2b40] hover:bg-[#253955] text-slate-100 border border-[#314764] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Upload className="w-4 h-4" />
+                      <span>Import JSON</span>
+                    </button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="application/json,.json"
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
+                  </>
+                )}
               </div>
 
-              {importError && (
+              {isVip && importError && (
                 <p className="text-xs text-red-400 font-medium">{importError}</p>
               )}
             </div>

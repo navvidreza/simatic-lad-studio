@@ -44,6 +44,7 @@ interface LadderViewProps {
   onAddParallelLeg: (networkId: string, branchId: string) => void;
   onRequestDeleteNetwork: (networkId: string) => void;
   onOpenSiemensRules: (networkId: string) => void;
+  onNewNetwork?: () => void;
 }
 
 const WIRE_ON = '#22c55e';
@@ -1404,6 +1405,7 @@ export const LadderView: React.FC<LadderViewProps> = ({
   onAddParallelLeg,
   onRequestDeleteNetwork,
   onOpenSiemensRules,
+  onNewNetwork,
 }) => {
   const wireOff = theme === 'dark' ? WIRE_OFF_DARK : WIRE_OFF_LIGHT;
 
@@ -1414,7 +1416,31 @@ export const LadderView: React.FC<LadderViewProps> = ({
       }`}
     >
       <div className="w-full max-w-6xl mx-auto px-2 sm:px-4 py-2.5 space-y-2.5 pb-6">
-        {networks.map((net, idx) => {
+        {networks.length === 0 ? (
+          <div
+            className={`rounded-xl border border-dashed p-6 text-center space-y-3 ${
+              theme === 'dark'
+                ? 'bg-[#15202e] border-[#2e435e] text-slate-200'
+                : 'bg-white border-slate-300 text-slate-800'
+            }`}
+          >
+            <p className="text-sm font-semibold">Empty Project — 0 Networks</p>
+            <p className="text-xs text-slate-400">
+              Add your first ladder network to start building from scratch.
+            </p>
+            {onNewNetwork && (
+              <button
+                type="button"
+                onClick={onNewNetwork}
+                className="min-h-[44px] px-4 rounded-lg bg-sky-600 hover:bg-sky-500 text-white border border-sky-400/60 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4 shrink-0" />
+                <span>New Network</span>
+              </button>
+            )}
+          </div>
+        ) : (
+          networks.map((net, idx) => {
           const isNetSelected = selection.networkId === net.id;
           const netOutOn = isRunning && Boolean(evaluation.networkPowerOut[net.id]);
           const netHeaderRloOn = isRunning && getNetworkHeaderRlo(net, evaluation);
@@ -1615,7 +1641,8 @@ export const LadderView: React.FC<LadderViewProps> = ({
               </div>
             </section>
           );
-        })}
+        })
+        )}
       </div>
     </main>
   );

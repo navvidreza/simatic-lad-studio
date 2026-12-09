@@ -1,33 +1,50 @@
 import React from 'react';
-import { Play, Square, Plus, Undo2, Redo2 } from 'lucide-react';
+import { ArrowLeft, Play, Square, Plus, Undo2, Redo2 } from 'lucide-react';
 
 interface TopBarProps {
   isRunning: boolean;
   canUndo: boolean;
   canRedo: boolean;
+  projectName?: string;
   onToggleRun: () => void;
   onNewNetwork: () => void;
   onUndo: () => void;
   onRedo: () => void;
+  onBackToProjects?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
   isRunning,
   canUndo,
   canRedo,
+  projectName,
   onToggleRun,
   onNewNetwork,
   onUndo,
   onRedo,
+  onBackToProjects,
 }) => {
   return (
     <header className="w-full shrink-0 bg-[#111c2d] border-b border-[#263850] select-none z-30">
       <div className="w-full max-w-6xl mx-auto px-2.5 sm:px-4 pt-1.5 pb-1.5 flex flex-col md:flex-row md:items-center md:justify-between gap-1.5 md:gap-4">
-        {/* Brand line */}
-        <div className="flex items-center justify-between min-w-0">
-          <h1 className="text-[13px] sm:text-sm font-bold tracking-tight text-slate-100 truncate">
-            SIMATIC LAD Studio Mobile
-          </h1>
+        {/* Brand line with Back to Projects */}
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            {onBackToProjects && (
+              <button
+                type="button"
+                onClick={onBackToProjects}
+                aria-label="Back to Projects"
+                className="min-h-[36px] px-2.5 rounded-lg bg-[#192940] hover:bg-[#223756] text-sky-200 border border-[#314a6b] text-xs font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                <span>Projects</span>
+              </button>
+            )}
+            <h1 className="text-[13px] sm:text-sm font-bold tracking-tight text-slate-100 truncate">
+              {projectName || 'SIMATIC LAD Studio Mobile'}
+            </h1>
+          </div>
           <span className="md:hidden text-[11px] font-mono tabular-nums text-slate-400 whitespace-nowrap shrink-0">
             OB1 · {isRunning ? 'RUN' : 'STOP'}
           </span>

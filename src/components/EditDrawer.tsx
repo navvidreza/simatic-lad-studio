@@ -32,7 +32,9 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  ChevronDown,
   ChevronLeft,
+  ChevronUp,
   GitBranch,
   GitMerge,
   Layers,
@@ -78,6 +80,8 @@ interface EditDrawerProps {
   onMoveNetwork: (dir: 'up' | 'down') => void;
   onClearNetwork: () => void;
   onDeleteNetwork: () => void;
+  isMinimized?: boolean;
+  onToggleMinimize?: () => void;
 }
 
 const CONTACT_FAMILY: ElementType[] = ['NO', 'NC', 'NOT', 'P', 'N', 'POS_BOX', 'NEG_BOX'];
@@ -181,16 +185,70 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
   onMoveNetwork,
   onClearNetwork,
   onDeleteNetwork,
+  isMinimized = false,
+  onToggleMinimize,
 }) => {
   const [addrBank, setAddrBank] = useState<'I' | 'Q' | 'M' | 'T' | 'C'>('I');
   const [addrByte, setAddrByte] = useState<number>(0);
   const [pinTarget, setPinTarget] = useState<PinTarget>('main');
   const [wordField, setWordField] = useState<'in1' | 'in2' | 'out'>('in1');
 
+  const minimizeBtn = onToggleMinimize ? (
+    <button
+      type="button"
+      onClick={onToggleMinimize}
+      aria-expanded={true}
+      aria-label="Minimize Edit panel"
+      className="shrink-0 min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+    >
+      <ChevronDown className="w-4 h-4 text-[#E8EAED] shrink-0" />
+      <span>Minimize</span>
+    </button>
+  ) : null;
+
+  if (isMinimized) {
+    const summaryLabel = selectedElement
+      ? `${selectedElement.type} ${selectedElement.address || selectedElement.in1 || selectedElement.edgeBit || ''}`.trim()
+      : selectedEmptyBranch
+        ? `Empty Branch (Leg ${selectedEmptyBranch.legIndex + 1})`
+        : isBranchEndSelected
+          ? 'Branch Closing'
+          : selectedNetwork
+            ? `NW ${selectedNetworkIndex + 1} · ${selectedNetwork.title || 'Properties'}`
+            : 'Inspector';
+    return (
+      <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] select-none">
+        <button
+          type="button"
+          onClick={onToggleMinimize}
+          aria-expanded={false}
+          aria-label="Expand Edit panel"
+          className="w-full max-w-6xl mx-auto min-h-[44px] px-3 flex items-center justify-between gap-2 text-xs hover:bg-[#3A3F45]/60 active:bg-[#3A3F45] transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="font-semibold text-white whitespace-nowrap">Edit</span>
+            <span className="text-[11px] font-mono text-[#9AA0A6] truncate">
+              {summaryLabel}
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1 text-[#E8EAED] font-semibold shrink-0 whitespace-nowrap">
+            <ChevronUp className="w-4 h-4 shrink-0" />
+            <span>Expand</span>
+          </span>
+        </button>
+      </div>
+    );
+  }
+
   if (!selectedNetwork) {
     return (
-      <div className="w-full shrink-0 bg-[#152234] border-t border-[#283c56] px-4 py-5 text-center text-xs text-slate-400">
-        Tap any ladder element or network above to edit its properties.
+      <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] px-3 py-2">
+        <div className="w-full max-w-6xl mx-auto flex items-center justify-between gap-2">
+          <span className="text-xs text-[#9AA0A6]">
+            Tap any ladder element or network above to edit its properties.
+          </span>
+          {minimizeBtn}
+        </div>
       </div>
     );
   }
@@ -199,22 +257,34 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
   if (!selectedElement && !selectedEmptyBranch && isBranchEndSelected && activeBranchClosingInfo) {
     const pinCtx = activeBranchClosingInfo.pinContext;
     return (
-      <div className="w-full shrink-0 bg-[#152234] border-t border-[#283c56] max-h-[50dvh] overflow-y-auto tia-scroll">
+      <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] max-h-[50dvh] overflow-y-auto tia-scroll">
         <div className="w-full max-w-6xl mx-auto px-3 py-2.5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-white font-mono">
+                Branch Closing Point
+              </div>
+              <p className="text-[11px] text-[#9AA0A6] truncate">
+                Network {selectedNetworkIndex + 1} · {selectedNetwork.title}
+              </p>
+            </div>
+            {minimizeBtn}
+          </div>
+
           {pinCtx && (
             <button
               type="button"
               onClick={() => onSelectBoxPin(pinCtx.owner.id, pinCtx.pin)}
-              className="w-full min-h-[44px] px-3 rounded-lg bg-[#101c2c] hover:bg-[#182940] border border-sky-500/40 text-xs font-semibold text-sky-200 flex items-center justify-between gap-2 cursor-pointer"
+              className="w-full min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] border border-[#4A5058] text-xs font-semibold text-[#E8EAED] flex items-center justify-between gap-2 cursor-pointer"
             >
               <span className="flex items-center gap-1.5 truncate">
-                <ChevronLeft className="w-4 h-4 shrink-0 text-sky-400" />
+                <ChevronLeft className="w-4 h-4 shrink-0 text-[#E8EAED]" />
                 <span className="truncate">
                   Back to {pinCtx.owner.type} {pinCtx.owner.address} ·{' '}
                   {getBoxPinLabel(pinCtx.owner.type, pinCtx.pin)} Pin
                 </span>
               </span>
-              <span className="text-[10px] font-mono text-slate-400 shrink-0">Pin Row</span>
+              <span className="text-[10px] font-mono text-[#9AA0A6] shrink-0">Pin Row</span>
             </button>
           )}
 
@@ -230,7 +300,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
             <button
               type="button"
               onClick={() => onAddParallelLeg(activeBranchClosingInfo.branch.id)}
-              className="flex-1 min-h-[44px] px-3 rounded-lg bg-[#1a2b42] hover:bg-[#233856] text-slate-100 border border-[#354f70] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex-1 min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Add Parallel Leg</span>
@@ -238,7 +308,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
             <button
               type="button"
               onClick={() => onDeleteBranch(activeBranchClosingInfo.branch.id)}
-              className="min-h-[44px] px-3 rounded-lg bg-red-600/90 hover:bg-red-500 text-white border border-red-400/70 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+              className="delete-button min-h-[44px] px-3 rounded-lg bg-[#EF4444] hover:opacity-90 text-white border border-[#EF4444] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />
               <span>Delete Branch</span>
@@ -252,33 +322,37 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
   // Empty F8 Parallel Branch Slot Inspector
   if (!selectedElement && selectedEmptyBranch) {
     return (
-      <div className="w-full shrink-0 bg-[#152234] border-t border-[#283c56] max-h-[50dvh] overflow-y-auto tia-scroll">
+      <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] max-h-[50dvh] overflow-y-auto tia-scroll">
         <div className="w-full max-w-6xl mx-auto px-3 py-2.5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs font-bold text-white flex items-center gap-1.5 min-w-0">
+              <GitBranch className="w-4 h-4 text-[#E8EAED] shrink-0" />
+              <span className="truncate">Empty Parallel Branch (Leg {selectedEmptyBranch.legIndex + 1})</span>
+            </div>
+            {minimizeBtn}
+          </div>
+
           {selectedEmptyBranch.pinOwner && selectedEmptyBranch.pinName && (
             <button
               type="button"
               onClick={() =>
                 onSelectBoxPin(selectedEmptyBranch.pinOwner!.id, selectedEmptyBranch.pinName!)
               }
-              className="w-full min-h-[44px] px-3 rounded-lg bg-[#101c2c] hover:bg-[#182940] border border-sky-500/40 text-xs font-semibold text-sky-200 flex items-center justify-between gap-2 cursor-pointer"
+              className="w-full min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] border border-[#4A5058] text-xs font-semibold text-[#E8EAED] flex items-center justify-between gap-2 cursor-pointer"
             >
               <span className="flex items-center gap-1.5 truncate">
-                <ChevronLeft className="w-4 h-4 shrink-0 text-sky-400" />
+                <ChevronLeft className="w-4 h-4 shrink-0 text-[#E8EAED]" />
                 <span className="truncate">
                   Back to {selectedEmptyBranch.pinOwner.type} {selectedEmptyBranch.pinOwner.address} ·{' '}
                   {getBoxPinLabel(selectedEmptyBranch.pinOwner.type, selectedEmptyBranch.pinName)} Pin
                 </span>
               </span>
-              <span className="text-[10px] font-mono text-slate-400 shrink-0">Pin Row</span>
+              <span className="text-[10px] font-mono text-[#9AA0A6] shrink-0">Pin Row</span>
             </button>
           )}
 
-          <div className="rounded-lg bg-[#0f1824] border border-sky-500/40 px-3 py-2.5 space-y-1">
-            <div className="text-xs font-bold text-sky-200 flex items-center gap-1.5">
-              <GitBranch className="w-4 h-4 text-sky-400" />
-              <span>Empty Parallel Branch (Leg {selectedEmptyBranch.legIndex + 1})</span>
-            </div>
-            <p className="text-[11px] text-slate-400">
+          <div className="rounded-lg bg-[#2A2E33] border border-[#3A3F45] px-3 py-2.5 space-y-1">
+            <p className="text-[11px] text-[#9AA0A6]">
               An empty or unclosed branch does not energize anything. Pick an instruction to insert here, choose where this branch closes, or delete it.
             </p>
           </div>
@@ -287,7 +361,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
             <button
               type="button"
               onClick={onOpenInstructionsForPin}
-              className="flex-1 min-h-[44px] px-3 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex-1 min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Layers className="w-4 h-4" />
               <span>Choose Instruction</span>
@@ -295,7 +369,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
             <button
               type="button"
               onClick={onDeleteEmptyBranchLeg}
-              className="min-h-[44px] px-3 rounded-lg bg-red-600/90 hover:bg-red-500 text-white border border-red-400/70 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+              className="delete-button min-h-[44px] px-3 rounded-lg bg-[#EF4444] hover:opacity-90 text-white border border-[#EF4444] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />
               <span>Delete Branch</span>
@@ -458,8 +532,33 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
     const activePinFlatElements = showingBoxPinTab ? collectFlatElements(activePinRow) : [];
 
     return (
-      <div className="w-full shrink-0 bg-[#152234] border-t border-[#283c56] max-h-[50dvh] overflow-y-auto tia-scroll">
+      <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] max-h-[50dvh] overflow-y-auto tia-scroll">
         <div className="w-full max-w-6xl mx-auto px-3 py-2.5 space-y-3">
+          {/* Header, Delete & pinned top-right Minimize */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-white flex items-center gap-2">
+                <span className="font-mono text-white">{el.type}</span>
+                <span className="text-[#9AA0A6]">·</span>
+                <span className="font-mono text-[#E8EAED] truncate">{summaryOperand}</span>
+              </div>
+              <p className="text-[11px] text-[#9AA0A6] truncate">
+                Network {selectedNetworkIndex + 1} · {selectedNetwork.title}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={onDeleteElement}
+                className="delete-button min-h-[44px] min-w-[44px] px-3 rounded-lg bg-[#EF4444] hover:opacity-90 text-white border border-[#EF4444] flex items-center gap-1.5 text-xs font-semibold cursor-pointer shrink-0"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Delete</span>
+              </button>
+              {minimizeBtn}
+            </div>
+          </div>
+
           {/* Breadcrumb when editing an element inside any multi-pin box pin row */}
           {pinParentContext && (
             <button
@@ -467,51 +566,29 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               onClick={() =>
                 onSelectBoxPin(pinParentContext.owner.id, pinParentContext.pin)
               }
-              className="w-full min-h-[44px] px-3 rounded-lg bg-[#101c2c] hover:bg-[#182940] border border-sky-500/40 text-xs font-semibold text-sky-200 flex items-center justify-between gap-2 cursor-pointer"
+              className="w-full min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] border border-[#4A5058] text-xs font-semibold text-[#E8EAED] flex items-center justify-between gap-2 cursor-pointer"
             >
               <span className="flex items-center gap-1.5 truncate">
-                <ChevronLeft className="w-4 h-4 shrink-0 text-sky-400" />
+                <ChevronLeft className="w-4 h-4 shrink-0 text-[#E8EAED]" />
                 <span className="truncate">
                   Back to {pinParentContext.owner.type} {pinParentContext.owner.address} ·{' '}
                   {getBoxPinLabel(pinParentContext.owner.type, pinParentContext.pin)} Pin
                 </span>
               </span>
-              <span className="text-[10px] font-mono text-slate-400 shrink-0">Pin Row</span>
+              <span className="text-[10px] font-mono text-[#9AA0A6] shrink-0">Pin Row</span>
             </button>
           )}
 
-          {/* Header & Delete */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="text-xs font-bold text-slate-100 flex items-center gap-2">
-                <span className="font-mono text-sky-300">{el.type}</span>
-                <span className="text-slate-500">·</span>
-                <span className="font-mono text-slate-200 truncate">{summaryOperand}</span>
-              </div>
-              <p className="text-[11px] text-slate-400">
-                Network {selectedNetworkIndex + 1} · {selectedNetwork.title}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onDeleteElement}
-              className="min-h-[44px] min-w-[44px] px-3 rounded-lg bg-red-600/90 hover:bg-red-500 text-white border border-red-400/70 flex items-center gap-1.5 text-xs font-semibold cursor-pointer shrink-0"
-            >
-              <Trash2 className="w-4 h-4" />
-              <span>Delete</span>
-            </button>
-          </div>
-
           {/* Generalized Main + Pin Tabs for ALL multi-pin boxes (SR/RS, Timers, Counters) */}
           {isMultiPinBox && (
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar bg-[#0f1825] p-1 rounded-lg border border-[#24364e]">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar bg-[#1F2328] p-1 rounded-lg border border-[#3A3F45]">
               <button
                 type="button"
                 onClick={() => onSelectBoxPin(el.id, null)}
-                className={`flex-1 min-h-[44px] px-2.5 rounded-md font-mono text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`flex-1 min-h-[44px] px-2.5 rounded-md font-mono text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
                   !showingBoxPinTab
-                    ? 'bg-sky-600 text-white'
-                    : 'text-slate-300 hover:bg-[#19283b]'
+                    ? 'bg-[#3A3F45] text-white border-[#E8EAED]/60'
+                    : 'bg-transparent text-[#9AA0A6] hover:text-[#E8EAED] border-transparent'
                 }`}
               >
                 Main ({el.address})
@@ -524,10 +601,10 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                     key={spec.key}
                     type="button"
                     onClick={() => onSelectBoxPin(el.id, spec.key)}
-                    className={`flex-1 min-h-[44px] px-2.5 rounded-md font-mono text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    className={`flex-1 min-h-[44px] px-2.5 rounded-md font-mono text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
                       isActive
-                        ? 'bg-sky-600 text-white'
-                        : 'text-slate-300 hover:bg-[#19283b]'
+                        ? 'bg-[#3A3F45] text-white border-[#E8EAED]/60'
+                        : 'bg-transparent text-[#9AA0A6] hover:text-[#E8EAED] border-transparent'
                     }`}
                   >
                     {spec.label} Pin ({count})
@@ -540,14 +617,14 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
           {/* Generalized Multi-Pin Box Active Pin Row Builder Panel */}
           {showingBoxPinTab && activePinSpec && (
             <div className="space-y-2.5">
-              <div className="rounded-lg bg-[#0f1824] border border-[#283c56] px-3 py-2 space-y-1">
-                <div className="text-xs font-semibold text-sky-200">
+              <div className="rounded-lg bg-[#2A2E33] border border-[#3A3F45] px-3 py-2 space-y-1">
+                <div className="text-xs font-semibold text-white">
                   {activePinSpec.label} Pin Row ({activePinSpec.desc})
                 </div>
-                <p className="text-[11px] font-mono text-slate-300 break-words">
+                <p className="text-[11px] font-mono text-[#E8EAED] break-words">
                   {summarizePinExpression(activePinRow)}
                 </p>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-[#9AA0A6]">
                   Instructions toolbar and F8 OR Branch insert directly into this pin row.
                 </p>
               </div>
@@ -556,7 +633,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => onInsertIntoPin('NO')}
-                  className="min-h-[44px] px-3 rounded-lg bg-[#1c2b40] hover:bg-[#243752] text-slate-100 border border-[#314764] font-mono text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] font-mono text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>NO</span>
@@ -564,7 +641,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => onInsertIntoPin('NC')}
-                  className="min-h-[44px] px-3 rounded-lg bg-[#1c2b40] hover:bg-[#243752] text-slate-100 border border-[#314764] font-mono text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] font-mono text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>NC</span>
@@ -572,7 +649,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                 <button
                   type="button"
                   onClick={onOpenBranchF8}
-                  className="min-h-[44px] px-3 rounded-lg bg-[#1d3454] hover:bg-[#26446e] text-sky-200 border border-sky-500/50 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <GitBranch className="w-4 h-4" />
                   <span>F8 OR Branch</span>
@@ -580,7 +657,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                 <button
                   type="button"
                   onClick={onOpenInstructionsForPin}
-                  className="min-h-[44px] px-3 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Layers className="w-4 h-4" />
                   <span>All Instructions</span>
@@ -589,7 +666,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => onClearBoxPin(el.id, activePinSpec.key)}
-                    className="min-h-[44px] px-3 rounded-lg bg-red-600/90 hover:bg-red-500 text-white border border-red-400/70 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Clear Pin</span>
@@ -599,19 +676,19 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
 
               {activePinFlatElements.length > 0 && (
                 <div className="space-y-1">
-                  <span className="text-[11px] font-medium text-slate-400">
-                    Tap an element in {activePinSpec.label} row to edit, or tap its red Delete button:
+                  <span className="text-[11px] font-medium text-[#9AA0A6]">
+                    Tap an element in {activePinSpec.label} row to edit, or tap its Delete button:
                   </span>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {activePinFlatElements.map((child) => (
                       <div
                         key={child.id}
-                        className="inline-flex items-stretch rounded-lg overflow-hidden border border-[#2f4562] bg-[#182436]"
+                        className="inline-flex items-stretch rounded-lg overflow-hidden border border-[#4A5058] bg-[#3A3F45]"
                       >
                         <button
                           type="button"
                           onClick={() => onSelectChildInPin(child.id, el.id, activePinSpec.key)}
-                          className="min-h-[44px] px-3 hover:bg-[#22334a] font-mono text-xs font-semibold text-sky-200 cursor-pointer"
+                          className="min-h-[44px] px-3 hover:bg-[#464C54] font-mono text-xs font-semibold text-[#E8EAED] cursor-pointer"
                         >
                           {child.type} {child.address || child.in1 || child.edgeBit || ''}
                         </button>
@@ -620,7 +697,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                           onClick={() => onDeleteChildInPin(child.id, el.id, activePinSpec.key)}
                           title={`Delete ${child.type} ${child.address || ''}`}
                           aria-label={`Delete ${child.type} ${child.address || ''}`}
-                          className="min-h-[44px] min-w-[44px] px-2 bg-red-600/85 hover:bg-red-500 text-white border-l border-red-400/50 flex items-center justify-center cursor-pointer"
+                          className="delete-button min-h-[44px] min-w-[44px] px-2 bg-[#EF4444] hover:opacity-90 text-white border-l border-[#EF4444] flex items-center justify-center cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -638,7 +715,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               <button
                 type="button"
                 onClick={onOpenBranchF8}
-                className="min-h-[44px] px-3 rounded-lg bg-[#1d3454] hover:bg-[#26446e] text-sky-200 border border-sky-500/50 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <GitBranch className="w-4 h-4" />
                 <span>F8 Branch</span>
@@ -648,7 +725,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => onAddParallelLeg(parentBranchId)}
-                  className="min-h-[44px] px-3 rounded-lg bg-[#1a2b42] hover:bg-[#233856] text-slate-100 border border-[#354f70] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Add Leg</span>
@@ -659,7 +736,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                 <button
                   type="button"
                   onClick={onExtendBranchF9}
-                  className="min-h-[44px] px-3 rounded-lg bg-[#1a2b42] hover:bg-[#233856] text-sky-200 border border-[#354f70] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <GitMerge className="w-4 h-4" />
                   <span>F9 Extend</span>
@@ -670,7 +747,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                 type="button"
                 onClick={() => onMoveElement('left')}
                 aria-label="Move element left"
-                className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#1a2739] hover:bg-[#23344d] text-slate-200 border border-[#2f435e] flex items-center justify-center shrink-0 cursor-pointer"
+                className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] flex items-center justify-center shrink-0 cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" />
               </button>
@@ -678,7 +755,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                 type="button"
                 onClick={() => onMoveElement('right')}
                 aria-label="Move element right"
-                className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#1a2739] hover:bg-[#23344d] text-slate-200 border border-[#2f435e] flex items-center justify-center shrink-0 cursor-pointer"
+                className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] flex items-center justify-center shrink-0 cursor-pointer"
               >
                 <ArrowRight className="w-4 h-4" />
               </button>
@@ -699,7 +776,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
           {/* Instruction Type Switcher (hidden when a box pin tab is active) */}
           {!showingBoxPinTab && (
             <div className="space-y-1">
-              <label className="text-[11px] font-medium text-slate-400">Instruction Type</label>
+              <label className="text-[11px] font-medium text-[#9AA0A6]">Instruction Type</label>
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                 {typeChoices.map((t) => (
                   <button
@@ -708,8 +785,8 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                     onClick={() => handleTypeSwitch(t)}
                     className={`min-h-[44px] min-w-[54px] px-2.5 rounded-lg font-mono text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       el.type === t
-                        ? 'bg-sky-600 text-white border-sky-400'
-                        : 'bg-[#1a2739] text-slate-300 border-[#2e425c] hover:bg-[#23344c]'
+                        ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
+                        : 'bg-[#2A2E33] text-[#9AA0A6] border-[#3A3F45] hover:bg-[#3A3F45] hover:text-[#E8EAED]'
                     }`}
                   >
                     {t}
@@ -723,7 +800,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
           {isJumpOrLabel && (
             <div className="space-y-2">
               <div>
-                <label className="block text-[11px] text-slate-400 mb-1">
+                <label className="block text-[11px] text-[#9AA0A6] mb-1">
                   {el.type === 'LBL' ? 'Target Label Name' : 'Jump Destination Label'}
                 </label>
                 <input
@@ -731,7 +808,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                   value={el.address}
                   onChange={(e) => onUpdateElement({ address: normalizeAddress(e.target.value) })}
                   placeholder="LBL1"
-                  className="w-full min-h-[44px] px-3 rounded-lg bg-[#0f1824] border border-[#314764] text-sky-200 font-mono text-sm font-semibold focus:outline-none focus:border-sky-400"
+                  className="w-full min-h-[44px] px-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] text-white placeholder:text-[#9AA0A6] font-mono text-sm font-semibold focus:outline-none focus:border-[#E8EAED]"
                 />
               </div>
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -742,8 +819,8 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                     onClick={() => onUpdateElement({ address: lbl })}
                     className={`min-h-[44px] px-3 rounded-lg font-mono text-xs font-semibold border shrink-0 cursor-pointer ${
                       el.address === lbl
-                        ? 'bg-emerald-700/80 text-white border-emerald-400'
-                        : 'bg-[#1a2739] text-slate-200 border-[#2f435e]'
+                        ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
+                        : 'bg-[#2A2E33] hover:bg-[#3A3F45] text-[#E8EAED] border-[#3A3F45]'
                     }`}
                   >
                     {lbl}
@@ -758,7 +835,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
             <div className="space-y-2">
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[11px] text-slate-400 mb-1">
+                  <label className="block text-[11px] text-[#9AA0A6] mb-1">
                     {isConvert || isMove ? 'IN' : 'IN1'}
                   </label>
                   <input
@@ -766,26 +843,26 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                     value={el.in1 ?? 'MW0'}
                     onFocus={() => setWordField('in1')}
                     onChange={(e) => onUpdateElement({ in1: normalizeAddress(e.target.value) })}
-                    className={`w-full min-h-[44px] px-3 rounded-lg bg-[#0f1824] border font-mono text-sm font-semibold focus:outline-none ${
+                    className={`w-full min-h-[44px] px-3 rounded-lg bg-[#1F2328] border font-mono text-sm font-semibold focus:outline-none ${
                       wordField === 'in1'
-                        ? 'border-sky-400 text-sky-200'
-                        : 'border-[#314764] text-slate-200'
+                        ? 'border-[#E8EAED] text-white'
+                        : 'border-[#3A3F45] text-[#E8EAED]'
                     }`}
                   />
                 </div>
 
                 {(isCompare || isBinaryMath) && (
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">IN2</label>
+                    <label className="block text-[11px] text-[#9AA0A6] mb-1">IN2</label>
                     <input
                       type="text"
                       value={el.in2 ?? '1'}
                       onFocus={() => setWordField('in2')}
                       onChange={(e) => onUpdateElement({ in2: normalizeAddress(e.target.value) })}
-                      className={`w-full min-h-[44px] px-3 rounded-lg bg-[#0f1824] border font-mono text-sm font-semibold focus:outline-none ${
+                      className={`w-full min-h-[44px] px-3 rounded-lg bg-[#1F2328] border font-mono text-sm font-semibold focus:outline-none ${
                         wordField === 'in2'
-                          ? 'border-sky-400 text-sky-200'
-                          : 'border-[#314764] text-slate-200'
+                          ? 'border-[#E8EAED] text-white'
+                          : 'border-[#3A3F45] text-[#E8EAED]'
                       }`}
                     />
                   </div>
@@ -793,16 +870,16 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
 
                 {!isCompare && (
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">OUT (MW)</label>
+                    <label className="block text-[11px] text-[#9AA0A6] mb-1">OUT (MW)</label>
                     <input
                       type="text"
                       value={el.out ?? 'MW2'}
                       onFocus={() => setWordField('out')}
                       onChange={(e) => onUpdateElement({ out: normalizeAddress(e.target.value) })}
-                      className={`w-full min-h-[44px] px-3 rounded-lg bg-[#0f1824] border font-mono text-sm font-semibold focus:outline-none ${
+                      className={`w-full min-h-[44px] px-3 rounded-lg bg-[#1F2328] border font-mono text-sm font-semibold focus:outline-none ${
                         wordField === 'out'
-                          ? 'border-amber-400 text-amber-200'
-                          : 'border-[#314764] text-amber-200'
+                          ? 'border-[#E8EAED] text-white'
+                          : 'border-[#3A3F45] text-[#E8EAED]'
                       }`}
                     />
                   </div>
@@ -810,8 +887,8 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               </div>
 
               <div className="space-y-1">
-                <span className="text-[11px] text-slate-400">
-                  Quick pick for <span className="font-mono text-sky-300">{wordField.toUpperCase()}</span>:
+                <span className="text-[11px] text-[#9AA0A6]">
+                  Quick pick for <span className="font-mono text-white">{wordField.toUpperCase()}</span>:
                 </span>
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                   {(wordField === 'out' ? WORD_QUICK_OUT : WORD_QUICK_IN).map((tok) => (
@@ -819,7 +896,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                       key={tok}
                       type="button"
                       onClick={() => onUpdateElement({ [wordField]: tok })}
-                      className="min-h-[44px] px-3 rounded-lg bg-[#182436] hover:bg-[#22334a] text-slate-100 border border-[#2d415c] font-mono text-xs font-semibold shrink-0 cursor-pointer"
+                      className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] font-mono text-xs font-semibold shrink-0 cursor-pointer"
                     >
                       {tok}
                     </button>
@@ -839,8 +916,8 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                   onClick={() => setPinTarget(pt.id)}
                   className={`min-h-[44px] px-3 rounded-lg font-mono text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer ${
                     effectivePinTarget === pt.id
-                      ? 'bg-[#223957] text-sky-200 border-sky-400/70'
-                      : 'bg-[#101a28] text-slate-400 border-[#24364e]'
+                      ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
+                      : 'bg-[#2A2E33] hover:bg-[#3A3F45] text-[#9AA0A6] border-[#3A3F45]'
                   }`}
                 >
                   {pt.label}
@@ -854,7 +931,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
             <div className="space-y-2">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] text-slate-400 mb-1">
+                  <label className="block text-[11px] text-[#9AA0A6] mb-1">
                     {effectivePinTarget === 'edge' ? 'Edge Memory Bit' : 'Operand Address'}
                   </label>
                   <input
@@ -862,12 +939,12 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                     value={activeAddressTarget}
                     onChange={(e) => applyPickedAddress(e.target.value)}
                     placeholder={isTimer ? 'T0' : isCounter ? 'C0' : 'I0.0'}
-                    className="w-full min-h-[44px] px-3 rounded-lg bg-[#0f1824] border border-[#314764] text-sky-200 font-mono text-sm font-semibold focus:outline-none focus:border-sky-400"
+                    className="w-full min-h-[44px] px-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] text-white placeholder:text-[#9AA0A6] font-mono text-sm font-semibold focus:outline-none focus:border-[#E8EAED]"
                   />
                 </div>
                 {effectivePinTarget !== 'edge' && (
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">
+                    <label className="block text-[11px] text-[#9AA0A6] mb-1">
                       Symbol ({activeAddressTarget || '-'})
                     </label>
                     <input
@@ -878,7 +955,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                         onUpdateSymbol(activeAddressTarget, e.target.value.toUpperCase())
                       }
                       placeholder="e.g. MOTOR_1"
-                      className="w-full min-h-[44px] px-3 rounded-lg bg-[#0f1824] border border-[#314764] text-slate-100 font-mono text-xs focus:outline-none focus:border-sky-400"
+                      className="w-full min-h-[44px] px-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] text-white placeholder:text-[#9AA0A6] font-mono text-xs focus:outline-none focus:border-[#E8EAED]"
                     />
                   </div>
                 )}
@@ -894,8 +971,8 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                         onClick={() => setAddrBank(b)}
                         className={`min-h-[40px] min-w-[40px] rounded-md font-mono text-xs font-bold border cursor-pointer ${
                           addrBank === b
-                            ? 'bg-sky-600 text-white border-sky-400'
-                            : 'bg-[#1a2739] text-slate-300 border-[#2e425c]'
+                            ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
+                            : 'bg-[#2A2E33] hover:bg-[#3A3F45] text-[#9AA0A6] border-[#3A3F45]'
                         }`}
                       >
                         {b}
@@ -906,8 +983,8 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                       onClick={() => applyPickedAddress('BR')}
                       className={`min-h-[40px] px-2.5 rounded-md font-mono text-xs font-bold border cursor-pointer ${
                         activeAddressTarget === 'BR'
-                          ? 'bg-emerald-700 text-white border-emerald-400'
-                          : 'bg-[#1a2739] text-slate-300 border-[#2e425c]'
+                          ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
+                          : 'bg-[#2A2E33] hover:bg-[#3A3F45] text-[#9AA0A6] border-[#3A3F45]'
                       }`}
                     >
                       BR
@@ -922,8 +999,8 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                         onClick={() => setAddrByte(byte)}
                         className={`min-h-[40px] px-2.5 rounded-md font-mono text-xs font-semibold border cursor-pointer ${
                           addrByte === byte
-                            ? 'bg-[#254063] text-sky-200 border-sky-500/60'
-                            : 'bg-[#182435] text-slate-400 border-[#2b3e57]'
+                            ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
+                            : 'bg-[#2A2E33] hover:bg-[#3A3F45] text-[#9AA0A6] border-[#3A3F45]'
                         }`}
                       >
                         {addrBank === 'T' || addrBank === 'C'
@@ -944,8 +1021,8 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                       onClick={() => applyPickedAddress(addr)}
                       className={`min-h-[44px] rounded-lg font-mono text-xs font-semibold border transition-colors cursor-pointer tabular-nums ${
                         activeAddressTarget === addr
-                          ? 'bg-emerald-700/80 text-white border-emerald-400'
-                          : 'bg-[#182436] hover:bg-[#22334a] text-slate-200 border-[#2d415c]'
+                          ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
+                          : 'bg-[#2A2E33] hover:bg-[#3A3F45] text-[#E8EAED] border-[#3A3F45]'
                       }`}
                     >
                       {addr}
@@ -960,7 +1037,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
           {!showingBoxPinTab && isTimer && (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <label className="text-[11px] text-slate-400">
+                <label className="text-[11px] text-[#9AA0A6]">
                   Timer Value (TV / PT)
                 </label>
                 <input
@@ -971,7 +1048,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                     onUpdateElement({ tv, presetMs: parseS5T(tv, el.presetMs ?? 3000) });
                   }}
                   placeholder="S5T#3S"
-                  className="w-32 min-h-[38px] px-2.5 rounded-lg bg-[#0f1824] border border-[#314764] text-amber-300 font-mono text-xs font-bold focus:outline-none focus:border-sky-400"
+                  className="w-32 min-h-[38px] px-2.5 rounded-lg bg-[#1F2328] border border-[#3A3F45] text-white placeholder:text-[#9AA0A6] font-mono text-xs font-bold focus:outline-none focus:border-[#E8EAED]"
                 />
               </div>
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -984,8 +1061,8 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                     }
                     className={`min-h-[44px] px-3 rounded-lg font-mono text-xs font-semibold border shrink-0 cursor-pointer ${
                       getTimerTV(el) === tvStr
-                        ? 'bg-amber-600/80 text-white border-amber-400'
-                        : 'bg-[#1a2739] text-slate-200 border-[#2f435e]'
+                        ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
+                        : 'bg-[#2A2E33] hover:bg-[#3A3F45] text-[#E8EAED] border-[#3A3F45]'
                     }`}
                   >
                     {tvStr.replace('S5T#', '')}
@@ -997,15 +1074,15 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
 
           {/* Counter Preset PV Editor (Main tab only, 0..999) */}
           {!showingBoxPinTab && isCounter && (
-            <div className="flex items-center justify-between gap-3 bg-[#101a28] px-3 py-2 rounded-lg border border-[#263850]">
-              <span className="text-xs font-medium text-slate-300">Counter Preset (PV)</span>
+            <div className="flex items-center justify-between gap-3 bg-[#2A2E33] px-3 py-2 rounded-lg border border-[#3A3F45]">
+              <span className="text-xs font-medium text-[#E8EAED]">Counter Preset (PV)</span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() =>
                     onUpdateElement({ presetValue: Math.max(0, (el.presetValue ?? 5) - 1) })
                   }
-                  className="min-h-[44px] min-w-[44px] rounded-lg bg-[#1d2e45] text-slate-100 border border-[#344d6e] font-bold text-base cursor-pointer"
+                  className="min-h-[44px] min-w-[44px] rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] font-bold text-base cursor-pointer"
                 >
                   −
                 </button>
@@ -1018,14 +1095,14 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                     const n = Math.max(0, Math.min(999, parseInt(e.target.value, 10) || 0));
                     onUpdateElement({ presetValue: n });
                   }}
-                  className="w-16 min-h-[44px] rounded-lg bg-[#0f1824] border border-[#314764] font-mono text-sm font-bold text-amber-300 text-center tabular-nums focus:outline-none focus:border-sky-400"
+                  className="w-16 min-h-[44px] rounded-lg bg-[#1F2328] border border-[#3A3F45] font-mono text-sm font-bold text-white text-center tabular-nums focus:outline-none focus:border-[#E8EAED]"
                 />
                 <button
                   type="button"
                   onClick={() =>
                     onUpdateElement({ presetValue: Math.min(999, (el.presetValue ?? 5) + 1) })
                   }
-                  className="min-h-[44px] min-w-[44px] rounded-lg bg-[#1d2e45] text-slate-100 border border-[#344d6e] font-bold text-base cursor-pointer"
+                  className="min-h-[44px] min-w-[44px] rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] font-bold text-base cursor-pointer"
                 >
                   +
                 </button>
@@ -1039,24 +1116,24 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
 
   // Network Inspector view
   return (
-    <div className="w-full shrink-0 bg-[#152234] border-t border-[#283c56] max-h-[44dvh] overflow-y-auto tia-scroll">
+    <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] max-h-[44dvh] overflow-y-auto tia-scroll">
       <div className="w-full max-w-6xl mx-auto px-3 py-2.5 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <div className="text-xs font-bold text-sky-300 font-mono">
+            <div className="text-xs font-bold text-white font-mono">
               Network {selectedNetworkIndex + 1} Properties
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-[#9AA0A6]">
               Tap an element on the ladder to edit contacts, coils, timers, math, or flip-flops.
             </p>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => onMoveNetwork('up')}
               disabled={selectedNetworkIndex === 0}
               aria-label="Move network up"
-              className="min-h-[44px] min-w-[44px] rounded-lg bg-[#1a2739] disabled:opacity-40 text-slate-200 border border-[#2f435e] flex items-center justify-center cursor-pointer"
+              className="min-h-[44px] min-w-[44px] rounded-lg bg-[#3A3F45] hover:bg-[#464C54] disabled:opacity-40 text-[#E8EAED] border border-[#4A5058] flex items-center justify-center cursor-pointer"
             >
               <ArrowUp className="w-4 h-4" />
             </button>
@@ -1065,31 +1142,32 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               onClick={() => onMoveNetwork('down')}
               disabled={selectedNetworkIndex >= totalNetworks - 1}
               aria-label="Move network down"
-              className="min-h-[44px] min-w-[44px] rounded-lg bg-[#1a2739] disabled:opacity-40 text-slate-200 border border-[#2f435e] flex items-center justify-center cursor-pointer"
+              className="min-h-[44px] min-w-[44px] rounded-lg bg-[#3A3F45] hover:bg-[#464C54] disabled:opacity-40 text-[#E8EAED] border border-[#4A5058] flex items-center justify-center cursor-pointer"
             >
               <ArrowDown className="w-4 h-4" />
             </button>
+            {minimizeBtn}
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Network Title</label>
+            <label className="block text-[11px] text-[#9AA0A6] mb-1">Network Title</label>
             <input
               type="text"
               value={selectedNetwork.title}
               onChange={(e) => onUpdateNetwork({ title: e.target.value })}
-              className="w-full min-h-[44px] px-3 rounded-lg bg-[#0f1824] border border-[#314764] text-slate-100 text-xs font-medium focus:outline-none focus:border-sky-400"
+              className="w-full min-h-[44px] px-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] text-white text-xs font-medium focus:outline-none focus:border-[#E8EAED]"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Comment</label>
+            <label className="block text-[11px] text-[#9AA0A6] mb-1">Comment</label>
             <input
               type="text"
               value={selectedNetwork.comment}
               onChange={(e) => onUpdateNetwork({ comment: e.target.value })}
               placeholder="Optional network documentation..."
-              className="w-full min-h-[44px] px-3 rounded-lg bg-[#0f1824] border border-[#314764] text-slate-200 text-xs focus:outline-none focus:border-sky-400"
+              className="w-full min-h-[44px] px-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] text-[#E8EAED] placeholder:text-[#9AA0A6] text-xs focus:outline-none focus:border-[#E8EAED]"
             />
           </div>
         </div>
@@ -1098,7 +1176,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
           <button
             type="button"
             onClick={onClearNetwork}
-            className="flex-1 min-h-[44px] px-3 rounded-lg bg-[#1c2a3e] hover:bg-[#243650] text-slate-200 border border-[#314764] text-xs font-semibold cursor-pointer"
+            className="flex-1 min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold cursor-pointer"
           >
             Clear Rung
           </button>
@@ -1106,7 +1184,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
             type="button"
             onClick={onDeleteNetwork}
             disabled={totalNetworks <= 1}
-            className="flex-1 min-h-[44px] px-3 rounded-lg bg-red-600/90 hover:bg-red-500 disabled:opacity-40 text-white border border-red-400/70 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+            className="delete-button flex-1 min-h-[44px] px-3 rounded-lg bg-[#EF4444] hover:opacity-90 disabled:opacity-45 text-white border border-[#EF4444] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Trash2 className="w-4 h-4" />
             <span>Delete Network</span>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ElementType, InstructionCategory } from '../types/plc';
-import { Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 
 export type ToolbarAction =
   | { kind: 'ELEMENT'; type: ElementType }
@@ -202,6 +202,8 @@ interface InstructionToolbarProps {
   selectedLabel: string;
   deleteLabel?: string;
   onDeleteSelected?: () => void;
+  isMinimized?: boolean;
+  onToggleMinimize?: () => void;
 }
 
 export const InstructionToolbar: React.FC<InstructionToolbarProps> = ({
@@ -209,50 +211,92 @@ export const InstructionToolbar: React.FC<InstructionToolbarProps> = ({
   selectedLabel,
   deleteLabel,
   onDeleteSelected,
+  isMinimized = false,
+  onToggleMinimize,
 }) => {
   const [activeCategory, setActiveCategory] = useState<InstructionCategory>('bit');
   const visibleItems = INSTRUCTIONS.filter((i) => i.category === activeCategory);
 
+  if (isMinimized) {
+    return (
+      <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] select-none">
+        <button
+          type="button"
+          onClick={onToggleMinimize}
+          aria-expanded={false}
+          aria-label="Expand Instructions panel"
+          className="w-full max-w-6xl mx-auto min-h-[44px] px-3 flex items-center justify-between gap-2 text-xs hover:bg-[#3A3F45]/60 active:bg-[#3A3F45] transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="font-semibold text-white whitespace-nowrap">Instructions</span>
+            <span className="text-[11px] font-mono text-[#9AA0A6] truncate">
+              {selectedLabel}
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1 text-[#E8EAED] font-semibold shrink-0 whitespace-nowrap">
+            <ChevronUp className="w-4 h-4 shrink-0" />
+            <span>Expand</span>
+          </span>
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div className="w-full shrink-0 bg-[#152234] border-t border-[#283c56] select-none">
+    <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] select-none">
       <div className="w-full max-w-6xl mx-auto">
-        {/* Category selector strip + immediate Delete button when an element or branch is selected */}
-        <div className="px-2.5 pt-1.5 pb-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          {CATEGORIES.map((cat) => {
-            const active = activeCategory === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setActiveCategory(cat.id)}
-                className={`min-h-[44px] px-3 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  active
-                    ? 'bg-[#223b5c] text-sky-200 border-sky-400/70'
-                    : 'bg-[#101a28] text-slate-400 border-[#24364e] hover:text-slate-200'
-                }`}
-              >
-                {cat.label}
-              </button>
-            );
-          })}
+        {/* Category selector strip + Delete (if active) + pinned top-right Minimize (>=44px) */}
+        <div className="px-2.5 pt-1.5 pb-1 flex items-center gap-1.5">
+          <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            {CATEGORIES.map((cat) => {
+              const active = activeCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setActiveCategory(cat.id)}
+                  className={`min-h-[44px] px-3 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
+                      : 'bg-[#2A2E33] text-[#9AA0A6] border-[#3A3F45] hover:text-[#E8EAED]'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
+          </div>
 
           {onDeleteSelected && (
             <button
               type="button"
               onClick={onDeleteSelected}
-              className="ml-auto min-h-[44px] px-3 rounded-lg bg-red-600/90 hover:bg-red-500 text-white border border-red-400/70 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="delete-button min-h-[44px] px-3 rounded-lg bg-[#EF4444] hover:opacity-90 text-white border border-[#EF4444] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Trash2 className="w-4 h-4 shrink-0" />
               <span>{deleteLabel || 'Delete'}</span>
             </button>
           )}
+
+          {onToggleMinimize && (
+            <button
+              type="button"
+              onClick={onToggleMinimize}
+              aria-expanded={true}
+              aria-label="Minimize Instructions panel"
+              className="shrink-0 min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <ChevronDown className="w-4 h-4 text-[#E8EAED] shrink-0" />
+              <span>Minimize</span>
+            </button>
+          )}
         </div>
 
-        <div className="px-3 pb-1 flex items-center justify-between text-[10px] text-slate-400">
+        <div className="px-3 pb-1 flex items-center justify-between text-[10px] text-[#9AA0A6]">
           <span className="truncate">
-            Insert into: <span className="font-mono text-sky-300">{selectedLabel}</span>
+            Insert into: <span className="font-mono text-[#E8EAED]">{selectedLabel}</span>
           </span>
-          <span className="text-slate-500 whitespace-nowrap shrink-0 ml-2">
+          <span className="text-[#9AA0A6] whitespace-nowrap shrink-0 ml-2">
             {visibleItems.length} items · Scroll →
           </span>
         </div>
@@ -266,11 +310,11 @@ export const InstructionToolbar: React.FC<InstructionToolbarProps> = ({
               onClick={() => onTrigger(item.action)}
               className={`min-h-[54px] min-w-[68px] px-2 py-1.5 rounded-lg border flex flex-col items-center justify-center gap-1 shrink-0 transition-colors active:scale-[0.96] cursor-pointer whitespace-nowrap ${
                 item.accent
-                  ? 'bg-[#1c3352] hover:bg-[#244168] border-sky-500/50 text-sky-200'
-                  : 'bg-[#1c2b40] hover:bg-[#253852] border-[#314764] text-slate-100'
+                  ? 'bg-[#3A3F45] hover:bg-[#464C54] border-[#5A6068] text-white'
+                  : 'bg-[#3A3F45] hover:bg-[#464C54] border-[#4A5058] text-[#E8EAED]'
               }`}
             >
-              <div className={item.accent ? 'text-sky-300' : 'text-slate-200'}>
+              <div className={item.accent ? 'text-white' : 'text-[#E8EAED]'}>
                 {item.svg}
               </div>
               <span className="text-[11px] font-semibold leading-none">{item.label}</span>

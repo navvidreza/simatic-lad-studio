@@ -26,29 +26,19 @@ export const BranchClosePicker: React.FC<BranchClosePickerProps> = ({
 
   if (variant === 'compact') {
     return (
-      <div className="w-full shrink-0 bg-[#121f30] border-t border-[#2c4361] px-2.5 py-2">
+      <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] px-2.5 py-2">
         <div className="w-full max-w-6xl mx-auto space-y-1.5">
           <div className="flex items-center justify-between gap-2 text-[11px]">
             <div className="flex items-center gap-1.5 min-w-0">
-              <GitMerge
-                className={`w-3.5 h-3.5 shrink-0 ${
-                  isClosed ? 'text-emerald-400' : 'text-amber-400'
-                }`}
-              />
-              <span className="font-semibold text-slate-100 truncate">
+              <GitMerge className="w-3.5 h-3.5 shrink-0 text-[#E8EAED]" />
+              <span className="font-semibold text-white truncate">
                 Close branch / Connect to…
               </span>
-              <span className="text-[10px] font-mono text-slate-400 hidden sm:inline">
+              <span className="text-[10px] font-mono text-[#9AA0A6] hidden sm:inline">
                 ({scopeLabel})
               </span>
             </div>
-            <span
-              className={`text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded shrink-0 ${
-                isClosed
-                  ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-600/40'
-                  : 'bg-amber-950/70 text-amber-300 border border-amber-500/50'
-              }`}
-            >
+            <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded shrink-0 bg-[#3A3F45] text-[#E8EAED] border border-[#4A5058]">
               {isClosed ? `Closes ${currentLabel}` : 'Open (unclosed)'}
             </span>
           </div>
@@ -61,8 +51,8 @@ export const BranchClosePicker: React.FC<BranchClosePickerProps> = ({
                 onClick={() => onCloseAt(branch.id, opt.splitCount)}
                 className={`min-h-[44px] px-3 rounded-lg border text-xs font-mono font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   opt.isCurrent
-                    ? 'bg-emerald-600 text-white border-emerald-400 shadow-sm'
-                    : 'bg-[#1a2b40] hover:bg-[#233852] text-slate-100 border-[#344e70]'
+                    ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
+                    : 'bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border-[#4A5058]'
                 }`}
               >
                 {opt.isCurrent && <Check className="w-3.5 h-3.5 shrink-0" />}
@@ -75,7 +65,7 @@ export const BranchClosePicker: React.FC<BranchClosePickerProps> = ({
                 type="button"
                 onClick={() => onUnclose(branch.id)}
                 title="Disconnect branch end (keep open)"
-                className="min-h-[44px] px-2.5 rounded-lg border border-amber-600/50 bg-amber-950/40 hover:bg-amber-900/50 text-amber-200 text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[44px] px-2.5 rounded-lg border border-[#4A5058] bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Unlink className="w-3.5 h-3.5" />
                 <span>Unclose</span>
@@ -86,7 +76,7 @@ export const BranchClosePicker: React.FC<BranchClosePickerProps> = ({
               <button
                 type="button"
                 onClick={() => onDeleteBranch(branch.id)}
-                className="min-h-[44px] px-3 rounded-lg bg-red-600/90 hover:bg-red-500 text-white border border-red-400/70 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                className="delete-button min-h-[44px] px-3 rounded-lg bg-[#EF4444] hover:opacity-90 text-white border border-[#EF4444] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Trash2 className="w-4 h-4 shrink-0" />
                 <span>{deleteLabel}</span>
@@ -99,18 +89,14 @@ export const BranchClosePicker: React.FC<BranchClosePickerProps> = ({
   }
 
   return (
-    <div className="rounded-lg bg-[#0f1824] border border-[#2a405d] p-2.5 space-y-2">
+    <div className="rounded-lg bg-[#2A2E33] border border-[#3A3F45] p-2.5 space-y-2">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
-            <GitMerge
-              className={`w-4 h-4 shrink-0 ${
-                isClosed ? 'text-emerald-400' : 'text-amber-400'
-              }`}
-            />
+          <div className="text-xs font-bold text-white flex items-center gap-1.5">
+            <GitMerge className="w-4 h-4 shrink-0 text-[#E8EAED]" />
             <span>Close branch / Connect to…</span>
           </div>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-[#9AA0A6]">
             {scopeLabel} ·{' '}
             {isClosed
               ? `Currently closes ${currentLabel}. Tap any point below to move it.`
@@ -118,13 +104,7 @@ export const BranchClosePicker: React.FC<BranchClosePickerProps> = ({
           </p>
         </div>
 
-        <span
-          className={`text-[10px] font-mono font-semibold px-2 py-1 rounded shrink-0 ${
-            isClosed
-              ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-600/40'
-              : 'bg-amber-950/70 text-amber-300 border border-amber-500/50'
-          }`}
-        >
+        <span className="text-[10px] font-mono font-semibold px-2 py-1 rounded shrink-0 bg-[#3A3F45] text-[#E8EAED] border border-[#4A5058]">
           {isClosed ? `Closes ${currentLabel}` : 'Unclosed'}
         </span>
       </div>
@@ -137,25 +117,25 @@ export const BranchClosePicker: React.FC<BranchClosePickerProps> = ({
             onClick={() => onCloseAt(branch.id, opt.splitCount)}
             className={`min-h-[44px] px-3 py-2 rounded-lg border text-left flex items-center justify-between gap-2 cursor-pointer transition-colors ${
               opt.isCurrent
-                ? 'bg-emerald-600/25 border-emerald-400 text-emerald-100 ring-1 ring-emerald-400/60'
-                : 'bg-[#172538] hover:bg-[#1f324b] border-[#2e4664] text-slate-100'
+                ? 'bg-[#3A3F45] border-[#E8EAED] text-white'
+                : 'bg-[#3A3F45] hover:bg-[#464C54] border-[#4A5058] text-[#E8EAED]'
             }`}
           >
             <div className="min-w-0">
               <div className="font-mono text-xs font-semibold truncate">
                 {opt.label}
               </div>
-              <div className="text-[10px] text-slate-400 truncate">
+              <div className="text-[10px] text-[#9AA0A6] truncate">
                 {opt.detail}
               </div>
             </div>
             {opt.isCurrent ? (
-              <span className="text-[10px] font-mono font-bold text-emerald-300 flex items-center gap-0.5 shrink-0">
+              <span className="text-[10px] font-mono font-bold text-white flex items-center gap-0.5 shrink-0">
                 <Check className="w-3.5 h-3.5" />
                 <span>Joined</span>
               </span>
             ) : (
-              <span className="text-[10px] font-mono text-sky-300 shrink-0">
+              <span className="text-[10px] font-mono text-[#9AA0A6] shrink-0">
                 Close here
               </span>
             )}
@@ -169,7 +149,7 @@ export const BranchClosePicker: React.FC<BranchClosePickerProps> = ({
             <button
               type="button"
               onClick={() => onUnclose(branch.id)}
-              className="min-h-[44px] px-3 rounded-lg bg-amber-950/40 hover:bg-amber-900/60 text-amber-200 border border-amber-600/50 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <Unlink className="w-3.5 h-3.5" />
               <span>Unclose Branch</span>
@@ -179,7 +159,7 @@ export const BranchClosePicker: React.FC<BranchClosePickerProps> = ({
             <button
               type="button"
               onClick={() => onDeleteBranch(branch.id)}
-              className="min-h-[44px] px-3 rounded-lg bg-red-600/90 hover:bg-red-500 text-white border border-red-400/70 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="delete-button min-h-[44px] px-3 rounded-lg bg-[#EF4444] hover:opacity-90 text-white border border-[#EF4444] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <Trash2 className="w-4 h-4 shrink-0" />
               <span>{deleteLabel}</span>

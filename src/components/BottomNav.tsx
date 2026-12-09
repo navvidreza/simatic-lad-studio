@@ -23,7 +23,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   return (
     <nav
       aria-label="Primary navigation"
-      className="w-full shrink-0 bg-[#101a2a] border-t border-[#263850] pb-safe select-none z-30"
+      className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] pb-safe select-none z-30"
     >
       <div className="w-full max-w-6xl mx-auto grid grid-cols-4">
         {TABS.map((tab) => {
@@ -37,12 +37,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               aria-current={isActive ? 'page' : undefined}
               className={`relative min-h-[52px] py-1.5 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer whitespace-nowrap ${
                 isActive
-                  ? 'text-sky-300 bg-[#17263b]'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'text-white bg-[#2A2E33]'
+                  : 'text-[#9AA0A6] hover:text-[#E8EAED] hover:bg-[#2A2E33]/60'
               }`}
             >
               {isActive && (
-                <span className="absolute top-0 inset-x-3 h-[2px] bg-sky-400 rounded-b" />
+                <span className="absolute top-0 inset-x-3 h-[2px] bg-[#E8EAED] rounded-b" />
               )}
               <div className="relative">
                 <Icon className="w-5 h-5" />

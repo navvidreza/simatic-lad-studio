@@ -9,13 +9,18 @@ import {
   ArrowLeft,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Code2,
   Copy,
   Download,
+  ExternalLink,
   FolderOpen,
   Info,
   LogOut,
+  MessageCircle,
   RotateCcw,
+  Send,
   ShieldAlert,
   ShieldCheck,
   Sun,
@@ -25,7 +30,7 @@ import {
   User,
 } from 'lucide-react';
 
-export type MenuSection = 'stl' | 'rules' | 'presets' | 'symbols' | 'system';
+export type MenuSection = 'stl' | 'rules' | 'presets' | 'symbols' | 'system' | 'contact';
 
 interface MenuDrawerProps {
   networks: Network[];
@@ -47,6 +52,8 @@ interface MenuDrawerProps {
   isVip: boolean;
   onLogout: () => void;
   onBackToProjects?: () => void;
+  isMinimized?: boolean;
+  onToggleMinimize?: () => void;
 }
 
 const COMMON_SYMBOL_ADDRS = [
@@ -76,6 +83,8 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   isVip,
   onLogout,
   onBackToProjects,
+  isMinimized = false,
+  onToggleMinimize,
 }) => {
   const [internalSection, setInternalSection] = useState<MenuSection>('stl');
   const section = controlledSection ?? internalSection;
@@ -116,22 +125,56 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
     e.target.value = '';
   };
 
-  return (
-    <div className="w-full shrink-0 bg-[#152234] border-t border-[#283c56] max-h-[56dvh] flex flex-col">
-      {/* Signed-in operator bar with Projects & Log out buttons */}
-      <div className="w-full max-w-6xl mx-auto px-2.5 pt-2 shrink-0 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#0f1825] border border-[#24364e]">
-          <User className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-          <span className="text-xs text-slate-300 truncate">
-            Signed in as <span className="font-mono font-semibold text-sky-200">{username}</span>
+  const sectionTitleMap: Record<MenuSection, string> = {
+    stl: 'STL View',
+    rules: 'Siemens Rules',
+    presets: 'Examples',
+    symbols: 'Symbols',
+    system: 'PLC',
+    contact: 'Contact Us',
+  };
+
+  if (isMinimized) {
+    return (
+      <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] select-none">
+        <button
+          type="button"
+          onClick={onToggleMinimize}
+          aria-expanded={false}
+          aria-label="Expand Menu panel"
+          className="w-full max-w-6xl mx-auto min-h-[44px] px-3 flex items-center justify-between gap-2 text-xs hover:bg-[#3A3F45]/60 active:bg-[#3A3F45] transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="font-semibold text-white whitespace-nowrap">Menu</span>
+            <span className="text-[11px] font-mono text-[#9AA0A6] truncate">
+              {sectionTitleMap[section]} · {username}
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1 text-[#E8EAED] font-semibold shrink-0 whitespace-nowrap">
+            <ChevronUp className="w-4 h-4 shrink-0" />
+            <span>Expand</span>
           </span>
-        </div>
-        <div className="flex items-center gap-1.5 shrink-0">
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] max-h-[56dvh] flex flex-col">
+      {/* Signed-in operator bar with Projects, Log out & pinned top-right Minimize (>=44px) */}
+      <div className="w-full max-w-6xl mx-auto px-2.5 pt-2 shrink-0 flex items-center justify-between gap-1.5">
+        <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-2 min-w-0 px-2.5 py-1.5 min-h-[44px] rounded-lg bg-[#2A2E33] border border-[#3A3F45] shrink-0">
+            <User className="w-3.5 h-3.5 text-[#9AA0A6] shrink-0" />
+            <span className="text-xs text-[#E8EAED] whitespace-nowrap">
+              <span className="font-mono font-semibold text-white">{username}</span>
+            </span>
+          </div>
           {onBackToProjects && (
             <button
               type="button"
               onClick={onBackToProjects}
-              className="min-h-[44px] px-3 rounded-lg bg-[#1d2e45] hover:bg-[#273d5b] text-sky-200 border border-[#355072] text-xs font-semibold flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
+              className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4 shrink-0" />
               <span>Projects</span>
@@ -140,17 +183,30 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
           <button
             type="button"
             onClick={onLogout}
-            className="min-h-[44px] px-3 rounded-lg bg-[#1d2e45] hover:bg-[#273d5b] text-slate-100 border border-[#355072] text-xs font-semibold flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
+            className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
           >
-            <LogOut className="w-4 h-4 text-sky-300 shrink-0" />
+            <LogOut className="w-4 h-4 text-[#E8EAED] shrink-0" />
             <span>Log out</span>
           </button>
         </div>
+
+        {onToggleMinimize && (
+          <button
+            type="button"
+            onClick={onToggleMinimize}
+            aria-expanded={true}
+            aria-label="Minimize Menu panel"
+            className="shrink-0 min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <ChevronDown className="w-4 h-4 text-[#E8EAED] shrink-0" />
+            <span>Minimize</span>
+          </button>
+        )}
       </div>
 
       {/* Sub-navigation tabs inside Menu */}
       <div className="w-full max-w-6xl mx-auto px-2.5 pt-1.5 pb-1.5 shrink-0">
-        <div className="flex items-center gap-1 bg-[#0f1825] p-1 rounded-lg border border-[#24364e] overflow-x-auto tia-scroll">
+        <div className="flex items-center gap-1 bg-[#1F2328] p-1 rounded-lg border border-[#3A3F45] overflow-x-auto tia-scroll">
           {(
             [
               { id: 'stl', label: 'STL View', icon: Code2 },
@@ -165,6 +221,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
               { id: 'presets', label: 'Examples', icon: FolderOpen },
               { id: 'symbols', label: 'Symbols', icon: Tag },
               { id: 'system', label: 'PLC', icon: RotateCcw },
+              { id: 'contact', label: 'Contact Us', icon: MessageCircle },
             ] as const
           ).map((item) => {
             const Icon = item.icon;
@@ -178,32 +235,16 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => setSection(item.id)}
-                className={`min-h-[44px] flex-1 min-w-fit px-2.5 rounded-md text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`min-h-[44px] flex-1 min-w-fit px-2.5 rounded-md text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
                   active
-                    ? 'bg-[#223957] text-sky-200'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-[#3A3F45] text-white border-[#E8EAED]/50'
+                    : 'bg-transparent text-[#9AA0A6] hover:text-[#E8EAED] border-transparent'
                 }`}
               >
-                <Icon
-                  className={`w-3.5 h-3.5 shrink-0 ${
-                    item.id === 'rules'
-                      ? validationSummary.totalErrors > 0
-                        ? 'text-red-400'
-                        : validationSummary.totalWarnings > 0
-                          ? 'text-amber-400'
-                          : 'text-emerald-400'
-                      : ''
-                  }`}
-                />
+                <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span>{item.label}</span>
                 {item.id === 'rules' && ruleBadgeCount > 0 && (
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold leading-none tabular-nums ${
-                      validationSummary.totalErrors > 0
-                        ? 'bg-red-600/80 text-white'
-                        : 'bg-amber-600/80 text-white'
-                    }`}
-                  >
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold leading-none tabular-nums bg-[#23272C] border border-[#4A5058] text-white">
                     {ruleBadgeCount}
                   </span>
                 )}
@@ -219,19 +260,19 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
           {section === 'stl' && (
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-200">
+                <span className="text-xs font-semibold text-white">
                   SIMATIC S7 Statement List (STL / AWL)
                 </span>
                 <button
                   type="button"
                   onClick={handleCopySTL}
-                  className="min-h-[40px] px-3 rounded-lg bg-[#1d314c] hover:bg-[#253f61] text-sky-200 border border-[#35537a] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[40px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
-                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copied ? <Check className="w-3.5 h-3.5 text-white" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copied ? 'Copied' : 'Copy STL'}</span>
                 </button>
               </div>
-              <pre className="w-full p-3 rounded-lg bg-[#0c1420] border border-[#24364e] font-mono text-xs leading-relaxed text-sky-100 overflow-x-auto tia-scroll select-text">
+              <pre className="w-full p-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] font-mono text-xs leading-relaxed text-[#E8EAED] overflow-x-auto tia-scroll select-text">
                 {stlCode.split('\n').map((line, idx) => {
                   const isHeader = line.startsWith('NETWORK') || line.startsWith('TITLE');
                   const isComment = line.trim().startsWith('//');
@@ -241,12 +282,12 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                       key={idx}
                       className={
                         isHeader
-                          ? 'text-sky-400 font-bold'
+                          ? 'text-white font-bold'
                           : isComment
-                            ? 'text-slate-500 italic'
+                            ? 'text-[#9AA0A6] italic'
                             : isLabel
-                              ? 'text-amber-300 font-semibold'
-                              : 'text-emerald-200'
+                              ? 'text-white font-semibold'
+                              : 'text-[#E8EAED]'
                       }
                     >
                       {line || ' '}
@@ -260,16 +301,16 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
           {section === 'rules' && (
             <div className="space-y-2.5">
               {/* Summary Strip */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#0f1825] border border-[#24364e] p-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#2A2E33] border border-[#3A3F45] p-2.5">
                 <div className="flex items-center gap-2 min-w-0">
                   {validationSummary.totalErrors > 0 ? (
-                    <ShieldAlert className="w-4 h-4 text-red-400 shrink-0" />
+                    <ShieldAlert className="w-4 h-4 text-[#E8EAED] shrink-0" />
                   ) : validationSummary.totalWarnings > 0 ? (
-                    <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                    <AlertTriangle className="w-4 h-4 text-[#E8EAED] shrink-0" />
                   ) : (
-                    <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <ShieldCheck className="w-4 h-4 text-[#E8EAED] shrink-0" />
                   )}
-                  <span className="text-xs font-bold text-slate-100">
+                  <span className="text-xs font-bold text-white">
                     Siemens SIMATIC S7 LAD Rule Check
                   </span>
                 </div>
@@ -277,8 +318,8 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   <span
                     className={`px-2 py-0.5 rounded border ${
                       validationSummary.totalErrors > 0
-                        ? 'bg-red-950/70 border-red-500/60 text-red-300'
-                        : 'bg-emerald-950/50 border-emerald-600/50 text-emerald-300'
+                        ? 'bg-[#3A3F45] border-[#E8EAED] text-white'
+                        : 'bg-[#3A3F45] border-[#4A5058] text-[#E8EAED]'
                     }`}
                   >
                     {validationSummary.totalErrors} Error{validationSummary.totalErrors === 1 ? '' : 's'}
@@ -286,14 +327,14 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   <span
                     className={`px-2 py-0.5 rounded border ${
                       validationSummary.totalWarnings > 0
-                        ? 'bg-amber-950/70 border-amber-500/60 text-amber-300'
-                        : 'bg-[#162335] border-[#2a3f5c] text-slate-400'
+                        ? 'bg-[#3A3F45] border-[#E8EAED] text-white'
+                        : 'bg-[#3A3F45] border-[#4A5058] text-[#9AA0A6]'
                     }`}
                   >
                     {validationSummary.totalWarnings} Warn
                   </span>
                   {validationSummary.totalInfos > 0 && (
-                    <span className="px-2 py-0.5 rounded border bg-sky-950/60 border-sky-500/50 text-sky-300">
+                    <span className="px-2 py-0.5 rounded border bg-[#3A3F45] border-[#4A5058] text-[#E8EAED]">
                       {validationSummary.totalInfos} Info
                     </span>
                   )}
@@ -310,12 +351,12 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   return (
                     <div
                       key={net.id}
-                      className={`rounded-lg border p-2.5 space-y-2 ${
+                      className={`rounded-lg border p-2.5 space-y-2 bg-[#2A2E33] ${
                         errCount > 0
-                          ? 'bg-red-950/20 border-red-500/45'
+                          ? 'border-[#E8EAED]/60'
                           : warnCount > 0
-                            ? 'bg-amber-950/15 border-amber-500/40'
-                            : 'bg-[#101a28] border-[#24364e]'
+                            ? 'border-[#5A6068]'
+                            : 'border-[#3A3F45]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -324,20 +365,20 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                           onClick={() => onSelectNetwork?.(net.id)}
                           className="min-w-0 flex items-center gap-2 text-left cursor-pointer hover:underline"
                         >
-                          <span className="text-xs font-mono font-bold text-sky-400 shrink-0 tabular-nums">
+                          <span className="text-xs font-mono font-bold text-white shrink-0 tabular-nums">
                             NW {idx + 1}
                           </span>
-                          <span className="text-xs font-semibold text-slate-100 truncate">
+                          <span className="text-xs font-semibold text-[#E8EAED] truncate">
                             {net.title || `Network ${idx + 1}`}
                           </span>
                         </button>
                         {issues.length === 0 ? (
-                          <span className="text-[11px] font-mono font-semibold text-emerald-400 flex items-center gap-1 shrink-0">
+                          <span className="px-2 py-0.5 rounded bg-[#3A3F45] border border-[#4A5058] text-[11px] font-mono font-semibold text-[#E8EAED] flex items-center gap-1 shrink-0">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             <span>Valid LAD</span>
                           </span>
                         ) : (
-                          <span className="text-[10px] font-mono font-bold text-slate-300 shrink-0 tabular-nums">
+                          <span className="px-2 py-0.5 rounded bg-[#3A3F45] border border-[#4A5058] text-[10px] font-mono font-bold text-[#E8EAED] shrink-0 tabular-nums">
                             {errCount}E · {warnCount}W
                           </span>
                         )}
@@ -351,41 +392,27 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                             return (
                               <div
                                 key={v.id}
-                                className={`rounded-md border p-2 text-xs space-y-0.5 ${
-                                  isErr
-                                    ? 'bg-[#1f1218] border-red-500/50 text-red-100'
-                                    : isWarn
-                                      ? 'bg-[#1f1a10] border-amber-500/50 text-amber-100'
-                                      : 'bg-[#111e2e] border-sky-500/40 text-sky-100'
-                                }`}
+                                className="rounded-md border border-[#4A5058] bg-[#1F2328] p-2 text-xs text-[#E8EAED] space-y-0.5"
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <div className="flex items-center gap-1.5 font-semibold">
+                                  <div className="flex items-center gap-1.5 font-semibold text-white">
                                     {isErr ? (
-                                      <AlertCircle className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                                      <AlertCircle className="w-3.5 h-3.5 text-[#E8EAED] shrink-0" />
                                     ) : isWarn ? (
-                                      <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                                      <AlertTriangle className="w-3.5 h-3.5 text-[#E8EAED] shrink-0" />
                                     ) : (
-                                      <Info className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                                      <Info className="w-3.5 h-3.5 text-[#9AA0A6] shrink-0" />
                                     )}
                                     <span>{v.title}</span>
                                   </div>
-                                  <span
-                                    className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold uppercase shrink-0 ${
-                                      isErr
-                                        ? 'bg-red-600/70 text-white'
-                                        : isWarn
-                                          ? 'bg-amber-600/70 text-white'
-                                          : 'bg-sky-700/70 text-white'
-                                    }`}
-                                  >
+                                  <span className="px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold uppercase shrink-0 bg-[#3A3F45] border border-[#4A5058] text-white">
                                     {v.ruleCode} · {v.severity}
                                   </span>
                                 </div>
-                                <p className="text-[11px] leading-snug opacity-95">
+                                <p className="text-[11px] leading-snug text-[#E8EAED]">
                                   {v.message}
                                 </p>
-                                <p className="text-[10px] font-mono text-slate-400">
+                                <p className="text-[10px] font-mono text-[#9AA0A6]">
                                   Source: {v.sourceRef}
                                 </p>
                               </div>
@@ -399,8 +426,8 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
               </div>
 
               {/* Official Siemens documentation references */}
-              <div className="rounded-lg bg-[#0f1825] border border-[#24364e] p-2.5 text-[10.5px] text-slate-400 space-y-1">
-                <div className="font-semibold text-slate-300">Siemens Documentation Basis:</div>
+              <div className="rounded-lg bg-[#2A2E33] border border-[#3A3F45] p-2.5 text-[10.5px] text-[#9AA0A6] space-y-1">
+                <div className="font-semibold text-white">Siemens Documentation Basis:</div>
                 <div>• TIA Portal Info System V21: Rules for LAD elements, branches & prohibited interconnections</div>
                 <div>• SIMATIC S7-1200 System Manual Collection</div>
                 <div>• Ladder Logic (LAD) for S7-300 and S7-400 Reference Manual (A5E00706949-01)</div>
@@ -410,7 +437,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
 
           {section === 'presets' && (
             <div className="space-y-2">
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#9AA0A6]">
                 Load an example SIMATIC S7 program (saved to Undo history):
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -419,10 +446,10 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                     key={preset.id}
                     type="button"
                     onClick={() => onLoadPreset(preset)}
-                    className="min-h-[60px] p-3 rounded-lg bg-[#1a2739] hover:bg-[#22344d] border border-[#2f435e] text-left transition-colors cursor-pointer"
+                    className="min-h-[60px] p-3 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-left transition-colors cursor-pointer"
                   >
-                    <div className="text-xs font-bold text-sky-200">{preset.name}</div>
-                    <div className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                    <div className="text-xs font-bold text-white">{preset.name}</div>
+                    <div className="text-[11px] text-[#9AA0A6] mt-0.5 leading-snug">
                       {preset.summary}
                     </div>
                   </button>
@@ -433,16 +460,16 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
 
           {section === 'symbols' && (
             <div className="space-y-2">
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#9AA0A6]">
                 PLC Tag / Symbol Table (shown below ladder contacts & on I/O rack):
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {COMMON_SYMBOL_ADDRS.map((addr) => (
                   <div
                     key={addr}
-                    className="flex items-center gap-1.5 bg-[#101a28] border border-[#263850] rounded-lg px-2 py-1"
+                    className="flex items-center gap-1.5 bg-[#2A2E33] border border-[#3A3F45] rounded-lg px-2 py-1"
                   >
-                    <span className="font-mono text-xs font-bold text-sky-300 w-10 shrink-0 tabular-nums">
+                    <span className="font-mono text-xs font-bold text-white w-10 shrink-0 tabular-nums">
                       {addr}
                     </span>
                     <input
@@ -450,7 +477,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                       value={symbols[addr] || ''}
                       onChange={(e) => onUpdateSymbol(addr, e.target.value.toUpperCase())}
                       placeholder="TAG"
-                      className="w-full min-h-[36px] bg-transparent text-xs font-mono text-slate-100 focus:outline-none"
+                      className="w-full min-h-[36px] bg-transparent text-xs font-mono text-[#E8EAED] placeholder:text-[#9AA0A6] focus:outline-none"
                     />
                   </div>
                 ))}
@@ -462,7 +489,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
             <div className="space-y-3">
               {/* Scan cycle rate */}
               <div className="space-y-1">
-                <span className="text-xs font-medium text-slate-300">PLC OB1 Scan Cycle</span>
+                <span className="text-xs font-medium text-[#9AA0A6]">PLC OB1 Scan Cycle</span>
                 <div className="grid grid-cols-3 gap-1.5">
                   {[50, 100, 250].map((ms) => (
                     <button
@@ -471,8 +498,8 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                       onClick={() => onChangeScanInterval(ms)}
                       className={`min-h-[44px] rounded-lg font-mono text-xs font-semibold border cursor-pointer ${
                         scanIntervalMs === ms
-                          ? 'bg-sky-600 text-white border-sky-400'
-                          : 'bg-[#1a2739] text-slate-300 border-[#2f435e]'
+                          ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
+                          : 'bg-[#2A2E33] hover:bg-[#3A3F45] text-[#9AA0A6] border-[#3A3F45]'
                       }`}
                     >
                       {ms} ms
@@ -483,15 +510,15 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
 
               {/* Schematic Theme */}
               <div className="space-y-1">
-                <span className="text-xs font-medium text-slate-300">Ladder Canvas Theme</span>
+                <span className="text-xs font-medium text-[#9AA0A6]">Ladder Canvas Theme</span>
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
                     onClick={() => onChangeTheme('dark')}
                     className={`min-h-[44px] px-3 rounded-lg text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer ${
                       theme === 'dark'
-                        ? 'bg-[#223957] text-sky-200 border-sky-400/70'
-                        : 'bg-[#1a2739] text-slate-300 border-[#2f435e]'
+                        ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
+                        : 'bg-[#2A2E33] hover:bg-[#3A3F45] text-[#9AA0A6] border-[#3A3F45]'
                     }`}
                   >
                     <Moon className="w-4 h-4" />
@@ -502,8 +529,8 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                     onClick={() => onChangeTheme('light')}
                     className={`min-h-[44px] px-3 rounded-lg text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer ${
                       theme === 'light'
-                        ? 'bg-[#223957] text-sky-200 border-sky-400/70'
-                        : 'bg-[#1a2739] text-slate-300 border-[#2f435e]'
+                        ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
+                        : 'bg-[#2A2E33] hover:bg-[#3A3F45] text-[#9AA0A6] border-[#3A3F45]'
                     }`}
                   >
                     <Sun className="w-4 h-4" />
@@ -517,7 +544,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                 <button
                   type="button"
                   onClick={onResetIO}
-                  className="min-h-[44px] px-3 rounded-lg bg-[#1c2b40] hover:bg-[#253955] text-amber-200 border border-amber-500/40 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
                   <span>Reset I/O & Memory</span>
@@ -527,7 +554,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                     <button
                       type="button"
                       onClick={onExportJSON}
-                      className="min-h-[44px] px-3 rounded-lg bg-[#1c2b40] hover:bg-[#253955] text-slate-100 border border-[#314764] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Download className="w-4 h-4" />
                       <span>Export JSON</span>
@@ -535,7 +562,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="min-h-[44px] px-3 rounded-lg bg-[#1c2b40] hover:bg-[#253955] text-slate-100 border border-[#314764] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Upload className="w-4 h-4" />
                       <span>Import JSON</span>
@@ -552,8 +579,69 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
               </div>
 
               {isVip && importError && (
-                <p className="text-xs text-red-400 font-medium">{importError}</p>
+                <p className="text-xs text-[#E8EAED] bg-[#2A2E33] border border-[#4A5058] rounded-lg px-2.5 py-1.5 font-medium">
+                  {importError}
+                </p>
               )}
+            </div>
+          )}
+
+          {section === 'contact' && (
+            <div className="space-y-3">
+              <div className="space-y-0.5">
+                <h3 className="text-xs font-semibold text-white">
+                  Contact Us
+                </h3>
+                <p className="text-xs text-[#9AA0A6]">
+                  Reach out on Telegram by tapping a contact below.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <a
+                  href="https://t.me/Varaleader"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[56px] p-3 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] flex items-center justify-between gap-3 transition-colors"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-lg bg-[#3A3F45] border border-[#4A5058] flex items-center justify-center text-[#E8EAED] shrink-0">
+                      <Send className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-mono font-bold text-white truncate">
+                        @Varaleader
+                      </div>
+                      <div className="text-[11px] text-[#9AA0A6] truncate">
+                        Telegram · t.me/Varaleader
+                      </div>
+                    </div>
+                  </div>
+                  <ExternalLink className="w-4 h-4 text-[#9AA0A6] shrink-0" />
+                </a>
+
+                <a
+                  href="https://t.me/mat4815"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[56px] p-3 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] flex items-center justify-between gap-3 transition-colors"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-lg bg-[#3A3F45] border border-[#4A5058] flex items-center justify-center text-[#E8EAED] shrink-0">
+                      <Send className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-mono font-bold text-white truncate">
+                        @mat4815
+                      </div>
+                      <div className="text-[11px] text-[#9AA0A6] truncate">
+                        Telegram · t.me/mat4815
+                      </div>
+                    </div>
+                  </div>
+                  <ExternalLink className="w-4 h-4 text-[#9AA0A6] shrink-0" />
+                </a>
+              </div>
             </div>
           )}
         </div>

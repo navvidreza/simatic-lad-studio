@@ -25,7 +25,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onBackToProjects,
 }) => {
   return (
-    <header className="w-full shrink-0 bg-[#111c2d] border-b border-[#263850] select-none z-30">
+    <header className="w-full shrink-0 bg-[#23272C] border-b border-[#3A3F45] select-none z-30">
       <div className="w-full max-w-6xl mx-auto px-2.5 sm:px-4 pt-1.5 pb-1.5 flex flex-col md:flex-row md:items-center md:justify-between gap-1.5 md:gap-4">
         {/* Brand line with Back to Projects */}
         <div className="flex items-center justify-between gap-2 min-w-0">
@@ -35,17 +35,17 @@ export const TopBar: React.FC<TopBarProps> = ({
                 type="button"
                 onClick={onBackToProjects}
                 aria-label="Back to Projects"
-                className="min-h-[36px] px-2.5 rounded-lg bg-[#192940] hover:bg-[#223756] text-sky-200 border border-[#314a6b] text-xs font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer transition-colors"
+                className="min-h-[36px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer transition-colors"
               >
-                <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                <ArrowLeft className="w-3.5 h-3.5 shrink-0 text-[#E8EAED]" />
                 <span>Projects</span>
               </button>
             )}
-            <h1 className="text-[13px] sm:text-sm font-bold tracking-tight text-slate-100 truncate">
+            <h1 className="text-[13px] sm:text-sm font-bold tracking-tight text-white truncate">
               {projectName || 'SIMATIC LAD Studio Mobile'}
             </h1>
           </div>
-          <span className="md:hidden text-[11px] font-mono tabular-nums text-slate-400 whitespace-nowrap shrink-0">
+          <span className="md:hidden text-[11px] font-mono tabular-nums text-[#9AA0A6] whitespace-nowrap shrink-0">
             OB1 · {isRunning ? 'RUN' : 'STOP'}
           </span>
         </div>
@@ -56,21 +56,17 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onToggleRun}
             aria-pressed={isRunning}
-            className={`min-h-[44px] px-3 rounded-lg font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer border ${
-              isRunning
-                ? 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-400/60 shadow-sm shadow-emerald-950/60'
-                : 'bg-[#1b2b42] hover:bg-[#243753] text-slate-100 border-[#344b69]'
-            }`}
+            className="run-button min-h-[44px] px-3 rounded-lg font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-opacity hover:opacity-90 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer border bg-[#22C55E] text-white border-[#22C55E]"
           >
             {isRunning ? (
               <>
-                <Square className="w-3.5 h-3.5 fill-current shrink-0" />
+                <Play className="w-3.5 h-3.5 fill-current shrink-0 text-white" />
                 <span>RUN</span>
               </>
             ) : (
               <>
-                <Play className="w-3.5 h-3.5 fill-current shrink-0" />
-                <span>RUN</span>
+                <Square className="w-3.5 h-3.5 fill-current shrink-0 text-white" />
+                <span>STOP</span>
               </>
             )}
           </button>
@@ -78,9 +74,9 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onNewNetwork}
-            className="min-h-[44px] px-3 rounded-lg bg-[#1d314c] hover:bg-[#253f61] text-sky-100 border border-[#35537a] font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Plus className="w-4 h-4 shrink-0" />
+            <Plus className="w-4 h-4 shrink-0 text-[#E8EAED]" />
             <span>New Network</span>
           </button>
 
@@ -92,8 +88,8 @@ export const TopBar: React.FC<TopBarProps> = ({
             title="Undo (Ctrl+Z)"
             className={`min-h-[44px] min-w-[44px] px-2.5 rounded-lg border flex items-center justify-center transition-colors whitespace-nowrap shrink-0 ${
               canUndo
-                ? 'bg-[#192638] hover:bg-[#23344d] text-slate-100 border-[#2f435e] active:scale-[0.97] cursor-pointer'
-                : 'bg-[#141e2d] text-slate-600 border-[#213044] cursor-not-allowed'
+                ? 'bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border-[#4A5058] active:scale-[0.97] cursor-pointer'
+                : 'bg-[#2A2E33] text-[#6E7681] border-[#3A3F45] cursor-not-allowed'
             }`}
           >
             <Undo2 className="w-4 h-4 shrink-0" />
@@ -107,8 +103,8 @@ export const TopBar: React.FC<TopBarProps> = ({
             title="Redo (Ctrl+Y)"
             className={`min-h-[44px] min-w-[44px] px-2.5 rounded-lg border flex items-center justify-center transition-colors whitespace-nowrap shrink-0 ${
               canRedo
-                ? 'bg-[#192638] hover:bg-[#23344d] text-slate-100 border-[#2f435e] active:scale-[0.97] cursor-pointer'
-                : 'bg-[#141e2d] text-slate-600 border-[#213044] cursor-not-allowed'
+                ? 'bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border-[#4A5058] active:scale-[0.97] cursor-pointer'
+                : 'bg-[#2A2E33] text-[#6E7681] border-[#3A3F45] cursor-not-allowed'
             }`}
           >
             <Redo2 className="w-4 h-4 shrink-0" />

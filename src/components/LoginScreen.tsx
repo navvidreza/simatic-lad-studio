@@ -21,17 +21,67 @@ import {
   registerLocalAccount,
   verifyLocalAccountLogin,
 } from '../engine/projectStorage';
-import { verifyBuiltinAccountLogin } from '../engine/offlineAuth';
 
 export type { AuthSession };
 
 interface LoginScreenProps {
-  onLoginSuccess: (session: AuthSession) => void;
+  onLoginSuccess: (session: AuthSession, rememberMe?: boolean) => void;
 }
 
 type AuthMode = 'signin' | 'signup';
 
 const GMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@gmail\.com$/i;
+
+const STAR_FIELD: Array<{
+  cx: number;
+  cy: number;
+  r: number;
+  opacity: number;
+  twinkle?: boolean;
+}> = [
+  { cx: 52, cy: 48, r: 1.1, opacity: 0.75 },
+  { cx: 118, cy: 92, r: 0.8, opacity: 0.55 },
+  { cx: 185, cy: 36, r: 1.4, opacity: 0.9, twinkle: true },
+  { cx: 248, cy: 118, r: 0.9, opacity: 0.6 },
+  { cx: 312, cy: 62, r: 1.2, opacity: 0.8 },
+  { cx: 388, cy: 28, r: 0.75, opacity: 0.5 },
+  { cx: 452, cy: 104, r: 1.3, opacity: 0.85, twinkle: true },
+  { cx: 526, cy: 52, r: 0.85, opacity: 0.6 },
+  { cx: 604, cy: 132, r: 1.1, opacity: 0.7 },
+  { cx: 678, cy: 42, r: 1.5, opacity: 0.95, twinkle: true },
+  { cx: 745, cy: 88, r: 0.8, opacity: 0.55 },
+  { cx: 816, cy: 34, r: 1.15, opacity: 0.8 },
+  { cx: 892, cy: 110, r: 0.95, opacity: 0.65 },
+  { cx: 964, cy: 56, r: 1.25, opacity: 0.85, twinkle: true },
+  { cx: 1038, cy: 142, r: 0.85, opacity: 0.5 },
+  { cx: 1112, cy: 38, r: 1.3, opacity: 0.88 },
+  { cx: 1186, cy: 94, r: 0.9, opacity: 0.6 },
+  { cx: 1260, cy: 48, r: 1.45, opacity: 0.9, twinkle: true },
+  { cx: 1335, cy: 124, r: 0.8, opacity: 0.55 },
+  { cx: 1396, cy: 66, r: 1.1, opacity: 0.75 },
+  { cx: 88, cy: 176, r: 0.8, opacity: 0.5 },
+  { cx: 162, cy: 214, r: 1.1, opacity: 0.65 },
+  { cx: 274, cy: 184, r: 1.35, opacity: 0.82, twinkle: true },
+  { cx: 348, cy: 238, r: 0.75, opacity: 0.45 },
+  { cx: 422, cy: 166, r: 1.0, opacity: 0.65 },
+  { cx: 504, cy: 222, r: 0.9, opacity: 0.55 },
+  { cx: 580, cy: 190, r: 1.3, opacity: 0.78 },
+  { cx: 656, cy: 248, r: 0.85, opacity: 0.48 },
+  { cx: 734, cy: 172, r: 1.15, opacity: 0.72, twinkle: true },
+  { cx: 842, cy: 212, r: 0.8, opacity: 0.52 },
+  { cx: 928, cy: 164, r: 1.2, opacity: 0.75 },
+  { cx: 1012, cy: 230, r: 0.9, opacity: 0.55 },
+  { cx: 1094, cy: 182, r: 1.35, opacity: 0.85, twinkle: true },
+  { cx: 1170, cy: 226, r: 0.75, opacity: 0.45 },
+  { cx: 1252, cy: 168, r: 1.05, opacity: 0.68 },
+  { cx: 1348, cy: 204, r: 1.2, opacity: 0.72 },
+  { cx: 134, cy: 294, r: 0.8, opacity: 0.42 },
+  { cx: 296, cy: 312, r: 1.05, opacity: 0.55 },
+  { cx: 486, cy: 288, r: 0.85, opacity: 0.46 },
+  { cx: 790, cy: 296, r: 1.1, opacity: 0.58 },
+  { cx: 988, cy: 314, r: 0.8, opacity: 0.42 },
+  { cx: 1216, cy: 284, r: 1.1, opacity: 0.54 },
+];
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const [mode, setMode] = useState<AuthMode>('signin');
@@ -39,6 +89,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   // Sign In state
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [showForgotHelp, setShowForgotHelp] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -64,6 +116,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     setError(null);
     setSignupError(null);
     setVerifyNotice(null);
+    setShowForgotHelp(false);
   };
 
   const handleSignInSubmit = async (e: React.FormEvent) => {
@@ -94,29 +147,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         const canonicalKey = data.username.trim().toLowerCase();
         clearPendingSignup();
         setPendingSignup(null);
-        onLoginSuccess({
-          username: data.username,
-          accountKey: canonicalKey,
-          token: data.token,
-          isVip: Boolean(data.isVip),
-        });
-        return;
-      }
-
-      // Offline fallback (APK / no server): built-in operator accounts
-      // navid / matin, verified locally against the same salted scrypt
-      // hashes as server.ts. No plaintext password is stored.
-      const builtinMatch = await verifyBuiltinAccountLogin(trimmedUser, password);
-      if (builtinMatch) {
-        const canonicalKey = builtinMatch.username.trim().toLowerCase();
-        clearPendingSignup();
-        setPendingSignup(null);
-        onLoginSuccess({
-          username: builtinMatch.username,
-          accountKey: canonicalKey,
-          token: `offline_${builtinMatch.username}`,
-          isVip: Boolean(builtinMatch.isVip),
-        });
+        onLoginSuccess(
+          {
+            username: data.username,
+            accountKey: canonicalKey,
+            token: data.token,
+            isVip: Boolean(data.isVip),
+          },
+          rememberMe
+        );
         return;
       }
 
@@ -126,44 +165,35 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         const canonicalKey = localMatch.gmail.trim().toLowerCase();
         clearPendingSignup();
         setPendingSignup(null);
-        onLoginSuccess({
-          username: localMatch.fullName || localMatch.gmail,
-          accountKey: canonicalKey,
-          token: `local_${localMatch.id}`,
-          isVip: Boolean(localMatch.isVip),
-        });
+        onLoginSuccess(
+          {
+            username: localMatch.fullName || localMatch.gmail,
+            accountKey: canonicalKey,
+            token: `local_${localMatch.id}`,
+            isVip: Boolean(localMatch.isVip),
+          },
+          rememberMe
+        );
         return;
       }
 
       setError(data?.error || 'Wrong username or password');
       setPassword('');
     } catch {
-      // Offline fallback (APK / no server): built-in operator accounts.
-      const builtinMatch = await verifyBuiltinAccountLogin(trimmedUser, password);
-      if (builtinMatch) {
-        const canonicalKey = builtinMatch.username.trim().toLowerCase();
-        clearPendingSignup();
-        setPendingSignup(null);
-        onLoginSuccess({
-          username: builtinMatch.username,
-          accountKey: canonicalKey,
-          token: `offline_${builtinMatch.username}`,
-          isVip: Boolean(builtinMatch.isVip),
-        });
-        return;
-      }
-
       const localMatch = verifyLocalAccountLogin(trimmedUser, password);
       if (localMatch) {
         const canonicalKey = localMatch.gmail.trim().toLowerCase();
         clearPendingSignup();
         setPendingSignup(null);
-        onLoginSuccess({
-          username: localMatch.fullName || localMatch.gmail,
-          accountKey: canonicalKey,
-          token: `local_${localMatch.id}`,
-          isVip: Boolean(localMatch.isVip),
-        });
+        onLoginSuccess(
+          {
+            username: localMatch.fullName || localMatch.gmail,
+            accountKey: canonicalKey,
+            token: `local_${localMatch.id}`,
+            isVip: Boolean(localMatch.isVip),
+          },
+          rememberMe
+        );
         return;
       }
       setError('Unable to sign in right now. Please try again.');
@@ -230,39 +260,151 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   };
 
   return (
-    <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden overflow-y-auto bg-[#0f1722] text-slate-100 flex flex-col items-center justify-center px-4 py-6">
-      <div className="w-full max-w-sm rounded-xl bg-[#162336] border border-[#2c4362] shadow-2xl overflow-hidden">
-        {/* Industrial SIMATIC Header */}
-        <div className="bg-[#1a2b42] border-b border-[#2c4362] px-5 py-4 flex items-center gap-3">
-          <div className="w-11 h-11 rounded-lg bg-[#0f1c2e] border border-sky-500/40 flex items-center justify-center text-sky-400 shrink-0">
-            <Cpu className="w-6 h-6" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-base font-bold tracking-tight text-slate-100 truncate">
-              SIMATIC LAD Studio Mobile
-            </h1>
-            <p className="text-xs text-sky-300/90 font-mono">
-              S7 Ladder Simulator · Operator Access
-            </p>
-          </div>
-        </div>
+    <div className="relative min-h-[100dvh] w-full max-w-full overflow-x-hidden overflow-y-auto bg-[#1F2328] text-[#E8EAED] flex flex-col items-center justify-center px-4 py-8">
+      {/* Monochrome Night Mountain & Evergreen Forest Starry-Sky Backdrop (CSS + Inline SVG) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 overflow-hidden select-none"
+      >
+        {/* Strict grey-black nocturnal sky gradient */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, #16191D 0%, #1F2328 32%, #23272C 60%, #2A2E33 82%, #1F2328 100%)',
+          }}
+        />
 
-        {/* Sign In / Sign Up Switcher */}
-        <div className="px-5 pt-4">
+        {/* Subtle monochrome moonlit horizon mist */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 80% 52% at 50% 62%, rgba(232, 234, 237, 0.08) 0%, rgba(58, 63, 69, 0.22) 42%, rgba(31, 35, 40, 0) 76%)',
+          }}
+        />
+
+        {/* Starry sky, crescent moon glow, layered alpine ridges, and pine forest silhouettes */}
+        <svg
+          className="absolute inset-0 w-full h-full"
+          viewBox="0 0 1440 900"
+          preserveAspectRatio="xMidYMax slice"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <radialGradient id="moonGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.34" />
+              <stop offset="45%" stopColor="#E8EAED" stopOpacity="0.11" />
+              <stop offset="100%" stopColor="#2A2E33" stopOpacity="0" />
+            </radialGradient>
+            <linearGradient id="farMountainGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#3A3F45" stopOpacity="0.88" />
+              <stop offset="100%" stopColor="#2A2E33" stopOpacity="0.96" />
+            </linearGradient>
+            <linearGradient id="midMountainGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#2F343A" />
+              <stop offset="100%" stopColor="#23272C" />
+            </linearGradient>
+            <linearGradient id="nearMountainGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#23272C" />
+              <stop offset="100%" stopColor="#1A1D21" />
+            </linearGradient>
+            <linearGradient id="mistBand" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#9AA0A6" stopOpacity="0" />
+              <stop offset="55%" stopColor="#9AA0A6" stopOpacity="0.12" />
+              <stop offset="100%" stopColor="#1F2328" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+
+          {/* Starfield */}
+          <g>
+            {STAR_FIELD.map((star, idx) => (
+              <circle
+                key={idx}
+                cx={star.cx}
+                cy={star.cy}
+                r={star.r}
+                fill="#E8EAED"
+                opacity={star.opacity}
+                className={star.twinkle ? 'animate-pulse' : undefined}
+              />
+            ))}
+          </g>
+
+          {/* Soft nocturnal moon halo & crescent in upper-right sky */}
+          <g transform="translate(1150, 145)">
+            <circle cx="0" cy="0" r="95" fill="url(#moonGlow)" />
+            <path
+              d="M 10 -24 A 24 24 0 1 0 24 14 A 19 19 0 1 1 10 -24 Z"
+              fill="#E8EAED"
+              opacity="0.88"
+            />
+          </g>
+
+          {/* Distant mountain range */}
+          <path
+            d="M0 635 L110 560 L215 596 L355 470 L495 572 L620 492 L760 568 L910 458 L1065 562 L1200 486 L1335 554 L1440 510 L1440 900 L0 900 Z"
+            fill="url(#farMountainGrad)"
+          />
+
+          {/* Subtle mist veil between distant & mid ranges */}
+          <rect x="0" y="510" width="1440" height="170" fill="url(#mistBand)" />
+
+          {/* Mid-ground alpine peaks */}
+          <path
+            d="M0 688 L95 618 L240 538 L378 634 L525 544 L675 642 L820 526 L985 628 L1135 548 L1285 626 L1440 562 L1440 900 L0 900 Z"
+            fill="url(#midMountainGrad)"
+          />
+          {/* Crisp moonlit ridge highlights */}
+          <path
+            d="M240 538 L315 588 M525 544 L608 598 M820 526 L908 582 M1135 548 L1212 588"
+            stroke="#9AA0A6"
+            strokeOpacity="0.28"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+
+          {/* Near mountain foothills */}
+          <path
+            d="M0 738 L165 662 L320 726 L485 654 L665 734 L860 668 L1045 732 L1235 656 L1440 722 L1440 900 L0 900 Z"
+            fill="url(#nearMountainGrad)"
+          />
+
+          {/* Foreground evergreen pine forest silhouette framing the bottom horizon */}
+          <path
+            d="M0 900 L0 790 L16 742 L30 784 L44 734 L60 782 L76 754 L92 788 L108 722 L124 778 L142 746 L158 790 L176 738 L194 786 L212 752 L228 792 L248 726 L266 782 L284 748 L302 794 L322 762 L340 796 L360 742 L378 790 L398 754 L416 798 L438 768 L458 804 L480 756 L498 800 L520 770 L542 806 L564 762 L584 804 L606 776 L628 810 L652 768 L674 808 L698 782 L720 814 L744 772 L766 808 L790 778 L814 812 L838 766 L860 804 L884 774 L908 808 L932 760 L954 800 L978 768 L1002 804 L1026 752 L1048 796 L1072 762 L1094 800 L1118 746 L1140 792 L1164 756 L1186 796 L1210 738 L1232 786 L1256 748 L1278 790 L1302 732 L1324 782 L1348 746 L1370 788 L1394 728 L1416 780 L1440 744 L1440 900 Z"
+            fill="#16191D"
+          />
+          <path
+            d="M0 900 L0 826 L28 794 L54 824 L82 788 L112 824 L140 796 L172 828 L206 792 L238 828 L272 798 L308 832 L344 804 L380 834 L418 808 L456 838 L496 814 L538 842 L580 818 L624 844 L670 822 L718 846 L766 820 L814 844 L862 818 L910 842 L958 814 L1006 838 L1054 810 L1102 836 L1150 806 L1198 834 L1246 800 L1294 830 L1342 796 L1390 826 L1440 792 L1440 900 Z"
+            fill="#121417"
+          />
+        </svg>
+      </div>
+
+      {/* Centred Frosted Glassmorphism Auth Card */}
+      <div className="relative z-10 w-full max-w-[390px] rounded-3xl bg-[#2A2E33]/80 backdrop-blur-xl border border-[#4A5058] shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden">
+        {/* Subtle Brand Strip + Sign In / Sign Up Switcher */}
+        <div className="px-6 pt-5 pb-1 space-y-3.5">
+          <div className="flex items-center justify-center gap-2 text-xs font-medium text-[#E8EAED] tracking-wide">
+            <Cpu className="w-4 h-4 text-[#E8EAED] shrink-0" />
+            <span className="truncate">SIMATIC LAD Studio Mobile</span>
+          </div>
+
           <div
             role="tablist"
             aria-label="Authentication mode"
-            className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#0d1623] border border-[#253a54]"
+            className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[#1F2328]/80 border border-[#3A3F45]"
           >
             <button
               type="button"
               role="tab"
               aria-selected={mode === 'signin'}
               onClick={() => handleModeSwitch('signin')}
-              className={`min-h-[44px] rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+              className={`min-h-[44px] rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                 mode === 'signin'
-                  ? 'bg-[#223957] text-sky-200 border border-sky-500/40'
-                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                  ? 'bg-[#3A3F45] text-white border border-[#4A5058] shadow-sm'
+                  : 'text-[#9AA0A6] hover:text-[#E8EAED] border border-transparent'
               }`}
             >
               <LogIn className="w-3.5 h-3.5 shrink-0" />
@@ -273,10 +415,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               role="tab"
               aria-selected={mode === 'signup'}
               onClick={() => handleModeSwitch('signup')}
-              className={`min-h-[44px] rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+              className={`min-h-[44px] rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                 mode === 'signup'
-                  ? 'bg-[#223957] text-sky-200 border border-sky-500/40'
-                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                  ? 'bg-[#3A3F45] text-white border border-[#4A5058] shadow-sm'
+                  : 'text-[#9AA0A6] hover:text-[#E8EAED] border border-transparent'
               }`}
             >
               <UserPlus className="w-3.5 h-3.5 shrink-0" />
@@ -286,77 +428,109 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         </div>
 
         {mode === 'signin' ? (
-          /* Existing Operator + Local Account Sign-in Form */
-          <form onSubmit={handleSignInSubmit} className="p-5 space-y-4" noValidate>
-            <div className="space-y-1.5">
-              <label
-                htmlFor="login-username"
-                className="block text-xs font-semibold tracking-wide text-slate-300"
-              >
-                Username or Gmail
-              </label>
-              <div className="relative flex items-center">
-                <User className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
-                <input
-                  id="login-username"
-                  name="username"
-                  type="text"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  value={username}
-                  onChange={(e) => {
-                    setUsername(e.target.value);
-                    if (error) setError(null);
-                  }}
-                  placeholder="Enter username or Gmail"
-                  disabled={isSubmitting}
-                  className="w-full min-h-[48px] pl-10 pr-3 rounded-lg bg-[#0d1623] border border-[#2d4462] focus:border-sky-400 focus:outline-none text-sm text-slate-100 placeholder:text-slate-500"
-                />
+          /* Glassmorphism Login Form */
+          <form onSubmit={handleSignInSubmit} className="px-6 pt-4 pb-6 space-y-4" noValidate>
+            <h1 className="text-3xl font-bold tracking-tight text-white text-center pb-1">
+              Login
+            </h1>
+
+            <div className="space-y-3">
+              <div>
+                <label htmlFor="login-username" className="sr-only">
+                  Username
+                </label>
+                <div className="relative flex items-center">
+                  <input
+                    id="login-username"
+                    name="username"
+                    type="text"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    value={username}
+                    onChange={(e) => {
+                      setUsername(e.target.value);
+                      if (error) setError(null);
+                    }}
+                    placeholder="Username"
+                    disabled={isSubmitting}
+                    className="w-full min-h-[48px] pl-11 pr-4 rounded-full bg-[#1F2328]/75 border border-[#4A5058] focus:border-[#E8EAED] focus:bg-[#1F2328]/90 focus:outline-none text-sm text-white placeholder:text-[#9AA0A6] transition-colors"
+                  />
+                  <User className="w-4 h-4 text-[#E8EAED] absolute left-4 pointer-events-none" />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="login-password" className="sr-only">
+                  Password
+                </label>
+                <div className="relative flex items-center">
+                  <input
+                    id="login-password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (error) setError(null);
+                    }}
+                    placeholder="Password"
+                    disabled={isSubmitting}
+                    className="w-full min-h-[48px] pl-11 pr-12 rounded-full bg-[#1F2328]/75 border border-[#4A5058] focus:border-[#E8EAED] focus:bg-[#1F2328]/90 focus:outline-none text-sm text-white placeholder:text-[#9AA0A6] transition-colors"
+                  />
+                  <Lock className="w-4 h-4 text-[#E8EAED] absolute left-4 pointer-events-none" />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-1.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-[#9AA0A6] hover:text-white cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
             </div>
 
-            <div className="space-y-1.5">
+            {/* Remember me & Forgot password? on one row */}
+            <div className="flex items-center justify-between gap-2 text-xs">
               <label
-                htmlFor="login-password"
-                className="block text-xs font-semibold tracking-wide text-slate-300"
+                htmlFor="login-remember-me"
+                className="min-h-[44px] flex items-center gap-2 text-[#E8EAED] cursor-pointer select-none whitespace-nowrap"
               >
-                Password
-              </label>
-              <div className="relative flex items-center">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
                 <input
-                  id="login-password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    if (error) setError(null);
-                  }}
-                  placeholder="Enter password"
-                  disabled={isSubmitting}
-                  className="w-full min-h-[48px] pl-10 pr-12 rounded-lg bg-[#0d1623] border border-[#2d4462] focus:border-sky-400 focus:outline-none text-sm text-slate-100 placeholder:text-slate-500 font-mono"
+                  id="login-remember-me"
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="h-4 w-4 rounded border-[#4A5058] bg-[#1F2328] accent-[#E8EAED] cursor-pointer"
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-1 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md text-slate-400 hover:text-slate-200 cursor-pointer"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
+                <span>Remember me</span>
+              </label>
+
+              <button
+                type="button"
+                onClick={() => setShowForgotHelp((prev) => !prev)}
+                className="min-h-[44px] flex items-center text-[#E8EAED] hover:text-white hover:underline underline-offset-2 font-medium cursor-pointer whitespace-nowrap"
+              >
+                Forgot password?
+              </button>
             </div>
+
+            {showForgotHelp && (
+              <div className="rounded-2xl bg-[#1F2328]/85 border border-[#3A3F45] px-3.5 py-2.5 text-xs text-[#E8EAED] leading-relaxed">
+                Operator passwords for built-in accounts are managed on the server. Local accounts
+                can create a new account under Register.
+              </div>
+            )}
 
             {error && (
               <div
                 role="alert"
-                className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-red-950/70 border border-red-500/60 text-xs font-medium text-red-200"
+                className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-[#1F2328]/90 border border-[#4A5058] text-xs font-medium text-white"
               >
-                <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                <AlertCircle className="w-4 h-4 text-[#E8EAED] shrink-0" />
                 <span>{error}</span>
               </div>
             )}
@@ -364,29 +538,43 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full min-h-[48px] px-4 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white border border-sky-400/60 text-sm font-semibold flex items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer"
+              className="w-full min-h-[48px] px-6 rounded-full bg-[#3A3F45] hover:bg-[#464C54] disabled:opacity-60 text-white border border-[#4A5058] text-sm font-bold shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
             >
-              <LogIn className="w-4 h-4 shrink-0" />
-              <span>{isSubmitting ? 'Signing in…' : 'Sign In'}</span>
+              <span>{isSubmitting ? 'Signing in…' : 'Login'}</span>
             </button>
+
+            <p className="text-center text-xs text-[#9AA0A6] pt-1">
+              Don&apos;t have an account?{' '}
+              <button
+                type="button"
+                onClick={() => handleModeSwitch('signup')}
+                className="font-bold text-white hover:text-[#E8EAED] underline underline-offset-2 cursor-pointer"
+              >
+                Register
+              </button>
+            </p>
           </form>
         ) : pendingSignup ? (
           /* Verification-code entry step (placeholder pending Arvan API wiring) */
-          <form onSubmit={handleVerifyCodeSubmit} className="p-5 space-y-4" noValidate>
-            <div className="rounded-lg bg-[#0f1c2e] border border-sky-500/40 p-3.5 space-y-1.5">
-              <div className="flex items-center gap-2 text-xs font-bold text-sky-200">
-                <CheckCircle2 className="w-4 h-4 text-sky-400 shrink-0" />
+          <form onSubmit={handleVerifyCodeSubmit} className="px-6 pt-4 pb-6 space-y-4" noValidate>
+            <h1 className="text-2xl font-bold tracking-tight text-white text-center">
+              Verify Gmail
+            </h1>
+
+            <div className="rounded-2xl bg-[#1F2328]/80 border border-[#3A3F45] p-3.5 space-y-1.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-white">
+                <CheckCircle2 className="w-4 h-4 text-[#E8EAED] shrink-0" />
                 <span>Verification code step queued</span>
               </div>
-              <p className="text-xs text-slate-200 leading-relaxed">
+              <p className="text-xs text-[#E8EAED] leading-relaxed">
                 A verification code will be sent to{' '}
-                <span className="font-mono font-semibold text-sky-300 break-all">
+                <span className="font-mono font-semibold text-white break-all">
                   {pendingSignup.gmail}
                 </span>{' '}
                 for <span className="font-semibold">{pendingSignup.fullName}</span> (
                 {pendingSignup.isVip ? 'VIP account' : 'Normal account'}).
               </p>
-              <p className="text-[11px] text-amber-200/90 leading-snug pt-1 border-t border-[#233854]">
+              <p className="text-[11px] text-[#9AA0A6] leading-snug pt-1 border-t border-[#3A3F45]">
                 Placeholder mode: pending sign-up and VIP status are stored locally only. Email
                 sending and server-side approval will be connected later via the Arvan API.
               </p>
@@ -395,12 +583,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             <div className="space-y-1.5">
               <label
                 htmlFor="signup-code"
-                className="block text-xs font-semibold tracking-wide text-slate-300"
+                className="block text-xs font-semibold tracking-wide text-[#E8EAED] pl-1"
               >
                 Verification Code
               </label>
               <div className="relative flex items-center">
-                <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
+                <KeyRound className="w-4 h-4 text-[#E8EAED] absolute left-4 pointer-events-none" />
                 <input
                   id="signup-code"
                   name="verificationCode"
@@ -414,7 +602,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                     if (verifyNotice) setVerifyNotice(null);
                   }}
                   placeholder="Enter 6-digit code"
-                  className="w-full min-h-[48px] pl-10 pr-3 rounded-lg bg-[#0d1623] border border-[#2d4462] focus:border-sky-400 focus:outline-none text-sm text-slate-100 placeholder:text-slate-500 font-mono tracking-widest"
+                  className="w-full min-h-[48px] pl-11 pr-4 rounded-full bg-[#1F2328]/75 border border-[#4A5058] focus:border-[#E8EAED] focus:bg-[#1F2328]/90 focus:outline-none text-sm text-white placeholder:text-[#9AA0A6] font-mono tracking-widest"
                 />
               </div>
             </div>
@@ -422,16 +610,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             {verifyNotice && (
               <div
                 role="status"
-                className="flex items-start gap-2 px-3 py-2.5 rounded-lg bg-amber-950/60 border border-amber-500/50 text-xs text-amber-100 leading-snug"
+                className="flex items-start gap-2 px-3.5 py-2.5 rounded-2xl bg-[#1F2328]/90 border border-[#4A5058] text-xs text-[#E8EAED] leading-snug"
               >
-                <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <AlertCircle className="w-4 h-4 text-[#E8EAED] shrink-0 mt-0.5" />
                 <span>{verifyNotice}</span>
               </div>
             )}
 
             <button
               type="submit"
-              className="w-full min-h-[48px] px-4 rounded-lg bg-sky-600 hover:bg-sky-500 text-white border border-sky-400/60 text-sm font-semibold flex items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer"
+              className="w-full min-h-[48px] px-6 rounded-full bg-[#3A3F45] hover:bg-[#464C54] text-white border border-[#4A5058] text-sm font-bold shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
             >
               <span>Verify Code</span>
             </button>
@@ -440,7 +628,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               <button
                 type="button"
                 onClick={handleEditSignUp}
-                className="min-h-[44px] px-3 rounded-lg bg-[#101c2c] hover:bg-[#192b42] text-slate-200 border border-[#2c4362] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] px-3 rounded-full bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
                 <span>New Sign Up</span>
@@ -448,7 +636,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               <button
                 type="button"
                 onClick={() => handleModeSwitch('signin', pendingSignup.gmail)}
-                className="min-h-[44px] px-3 rounded-lg bg-[#101c2c] hover:bg-[#192b42] text-sky-200 border border-[#2c4362] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] px-3 rounded-full bg-[#3A3F45] hover:bg-[#464C54] text-white border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <LogIn className="w-3.5 h-3.5 shrink-0" />
                 <span>Sign In</span>
@@ -456,116 +644,113 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             </div>
           </form>
         ) : (
-          /* Sign Up Form with Admin VIP checkbox */
-          <form onSubmit={handleSignUpSubmit} className="p-5 space-y-3.5" noValidate>
-            <div className="space-y-1.5">
-              <label
-                htmlFor="signup-fullname"
-                className="block text-xs font-semibold tracking-wide text-slate-300"
-              >
-                Full Name
-              </label>
-              <div className="relative flex items-center">
-                <User className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
-                <input
-                  id="signup-fullname"
-                  name="fullName"
-                  type="text"
-                  autoComplete="name"
-                  value={fullName}
-                  onChange={(e) => {
-                    setFullName(e.target.value);
-                    if (signupError) setSignupError(null);
-                  }}
-                  placeholder="Enter full name"
-                  className="w-full min-h-[48px] pl-10 pr-3 rounded-lg bg-[#0d1623] border border-[#2d4462] focus:border-sky-400 focus:outline-none text-sm text-slate-100 placeholder:text-slate-500"
-                />
-              </div>
-            </div>
+          /* Sign Up Form with Admin VIP checkbox in frosted glass card */
+          <form onSubmit={handleSignUpSubmit} className="px-6 pt-4 pb-6 space-y-3.5" noValidate>
+            <h1 className="text-3xl font-bold tracking-tight text-white text-center pb-1">
+              Register
+            </h1>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="signup-gmail"
-                className="block text-xs font-semibold tracking-wide text-slate-300"
-              >
-                Gmail Address
-              </label>
-              <div className="relative flex items-center">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
-                <input
-                  id="signup-gmail"
-                  name="gmail"
-                  type="email"
-                  autoComplete="email"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  value={gmail}
-                  onChange={(e) => {
-                    setGmail(e.target.value);
-                    if (signupError) setSignupError(null);
-                  }}
-                  placeholder="name@gmail.com"
-                  className="w-full min-h-[48px] pl-10 pr-3 rounded-lg bg-[#0d1623] border border-[#2d4462] focus:border-sky-400 focus:outline-none text-sm text-slate-100 placeholder:text-slate-500 font-mono"
-                />
+            <div className="space-y-3">
+              <div>
+                <label htmlFor="signup-fullname" className="sr-only">
+                  Full Name
+                </label>
+                <div className="relative flex items-center">
+                  <User className="w-4 h-4 text-[#E8EAED] absolute left-4 pointer-events-none" />
+                  <input
+                    id="signup-fullname"
+                    name="fullName"
+                    type="text"
+                    autoComplete="name"
+                    value={fullName}
+                    onChange={(e) => {
+                      setFullName(e.target.value);
+                      if (signupError) setSignupError(null);
+                    }}
+                    placeholder="Full name"
+                    className="w-full min-h-[48px] pl-11 pr-4 rounded-full bg-[#1F2328]/75 border border-[#4A5058] focus:border-[#E8EAED] focus:bg-[#1F2328]/90 focus:outline-none text-sm text-white placeholder:text-[#9AA0A6] transition-colors"
+                  />
+                </div>
               </div>
-            </div>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="signup-password"
-                className="block text-xs font-semibold tracking-wide text-slate-300"
-              >
-                Password
-              </label>
-              <div className="relative flex items-center">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
-                <input
-                  id="signup-password"
-                  name="signupPassword"
-                  type={showSignupPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  value={signupPassword}
-                  onChange={(e) => {
-                    setSignupPassword(e.target.value);
-                    if (signupError) setSignupError(null);
-                  }}
-                  placeholder="Create password"
-                  className="w-full min-h-[48px] pl-10 pr-12 rounded-lg bg-[#0d1623] border border-[#2d4462] focus:border-sky-400 focus:outline-none text-sm text-slate-100 placeholder:text-slate-500 font-mono"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowSignupPassword((prev) => !prev)}
-                  aria-label={showSignupPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-1 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md text-slate-400 hover:text-slate-200 cursor-pointer"
-                >
-                  {showSignupPassword ? (
-                    <EyeOff className="w-4 h-4" />
-                  ) : (
-                    <Eye className="w-4 h-4" />
-                  )}
-                </button>
+              <div>
+                <label htmlFor="signup-gmail" className="sr-only">
+                  Gmail Address
+                </label>
+                <div className="relative flex items-center">
+                  <Mail className="w-4 h-4 text-[#E8EAED] absolute left-4 pointer-events-none" />
+                  <input
+                    id="signup-gmail"
+                    name="gmail"
+                    type="email"
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    value={gmail}
+                    onChange={(e) => {
+                      setGmail(e.target.value);
+                      if (signupError) setSignupError(null);
+                    }}
+                    placeholder="name@gmail.com"
+                    className="w-full min-h-[48px] pl-11 pr-4 rounded-full bg-[#1F2328]/75 border border-[#4A5058] focus:border-[#E8EAED] focus:bg-[#1F2328]/90 focus:outline-none text-sm text-white placeholder:text-[#9AA0A6] font-mono transition-colors"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="signup-password" className="sr-only">
+                  Password
+                </label>
+                <div className="relative flex items-center">
+                  <Lock className="w-4 h-4 text-[#E8EAED] absolute left-4 pointer-events-none" />
+                  <input
+                    id="signup-password"
+                    name="signupPassword"
+                    type={showSignupPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    value={signupPassword}
+                    onChange={(e) => {
+                      setSignupPassword(e.target.value);
+                      if (signupError) setSignupError(null);
+                    }}
+                    placeholder="Create password"
+                    className="w-full min-h-[48px] pl-11 pr-12 rounded-full bg-[#1F2328]/75 border border-[#4A5058] focus:border-[#E8EAED] focus:bg-[#1F2328]/90 focus:outline-none text-sm text-white placeholder:text-[#9AA0A6] transition-colors"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowSignupPassword((prev) => !prev)}
+                    aria-label={showSignupPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-1.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-[#9AA0A6] hover:text-white cursor-pointer"
+                  >
+                    {showSignupPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
 
             {/* Admin VIP toggle */}
             <label
               htmlFor="signup-vip-checkbox"
-              className="flex items-start gap-2.5 min-h-[44px] p-2.5 rounded-lg bg-[#0d1623] border border-[#253a54] cursor-pointer select-none"
+              className="flex items-start gap-2.5 min-h-[44px] p-3 rounded-2xl bg-[#1F2328]/75 border border-[#3A3F45] cursor-pointer select-none"
             >
               <input
                 id="signup-vip-checkbox"
                 type="checkbox"
                 checked={signupIsVip}
                 onChange={(e) => setSignupIsVip(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-[#35537a] bg-[#132033] text-sky-500 focus:ring-sky-400 cursor-pointer shrink-0"
+                className="mt-0.5 h-4 w-4 rounded border-[#4A5058] bg-[#1F2328] accent-[#E8EAED] cursor-pointer shrink-0"
               />
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-                  <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                  <Crown className="w-3.5 h-3.5 text-[#E8EAED] shrink-0" />
                   <span>VIP account</span>
                 </div>
-                <p className="text-[11px] text-slate-400 leading-snug mt-0.5">
+                <p className="text-[11px] text-[#9AA0A6] leading-snug mt-0.5">
                   Admin setting: grants access to JSON Export / Import (unchecked = normal account).
                 </p>
               </div>
@@ -574,23 +759,29 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             {signupError && (
               <div
                 role="alert"
-                className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-red-950/70 border border-red-500/60 text-xs font-medium text-red-200"
+                className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-[#1F2328]/90 border border-[#4A5058] text-xs font-medium text-white"
               >
-                <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                <AlertCircle className="w-4 h-4 text-[#E8EAED] shrink-0" />
                 <span>{signupError}</span>
               </div>
             )}
 
             <button
               type="submit"
-              className="w-full min-h-[48px] px-4 rounded-lg bg-sky-600 hover:bg-sky-500 text-white border border-sky-400/60 text-sm font-semibold flex items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer"
+              className="w-full min-h-[48px] px-6 rounded-full bg-[#3A3F45] hover:bg-[#464C54] text-white border border-[#4A5058] text-sm font-bold shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
             >
-              <UserPlus className="w-4 h-4 shrink-0" />
               <span>Create Account</span>
             </button>
 
-            <p className="text-[11px] text-slate-400 text-center leading-snug">
-              Registration & VIP flag save locally; Arvan API approval will be connected later.
+            <p className="text-center text-xs text-[#9AA0A6] pt-0.5">
+              Already have an account?{' '}
+              <button
+                type="button"
+                onClick={() => handleModeSwitch('signin')}
+                className="font-bold text-white hover:text-[#E8EAED] underline underline-offset-2 cursor-pointer"
+              >
+                Login
+              </button>
             </p>
           </form>
         )}

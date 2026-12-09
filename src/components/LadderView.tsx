@@ -47,9 +47,10 @@ interface LadderViewProps {
   onNewNetwork?: () => void;
 }
 
-const WIRE_ON = '#22c55e';
-const WIRE_OFF_DARK = '#64748b';
-const WIRE_OFF_LIGHT = '#475569';
+const WIRE_ON_DARK = '#22C55E';
+const WIRE_ON_LIGHT = '#22C55E';
+const WIRE_OFF_DARK = '#5A6068';
+const WIRE_OFF_LIGHT = '#9AA0A6';
 
 function fmtSec(ms: number): string {
   return `${(Math.max(0, ms) / 1000).toFixed(1)}s`;
@@ -140,10 +141,11 @@ const ElementTile: React.FC<ElementTileProps> = ({
   const pinSOn = isRunning && Boolean(power?.pinSPower);
   const pinCDOn = isRunning && Boolean(power?.pinCDPower);
 
+  const wireOn = theme === 'dark' ? WIRE_ON_DARK : WIRE_ON_LIGHT;
   const wireOff = theme === 'dark' ? WIRE_OFF_DARK : WIRE_OFF_LIGHT;
-  const strokeIn = pIn ? WIRE_ON : wireOff;
-  const strokeOut = pOut ? WIRE_ON : wireOff;
-  const strokeSymbol = active ? WIRE_ON : theme === 'dark' ? '#cbd5e1' : '#1e293b';
+  const strokeIn = pIn ? wireOn : wireOff;
+  const strokeOut = pOut ? wireOn : wireOff;
+  const strokeSymbol = active ? wireOn : theme === 'dark' ? '#E8EAED' : '#23272C';
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -185,10 +187,10 @@ const ElementTile: React.FC<ElementTileProps> = ({
     const pinChipClass = (on: boolean) =>
       `text-[9px] font-mono font-semibold mr-1 px-1 py-0.5 rounded border leading-none ${
         on
-          ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-300'
+          ? 'border-[#22C55E] bg-[#22C55E] text-white'
           : theme === 'dark'
-            ? 'border-[#334863] bg-[#142030] text-slate-300'
-            : 'border-slate-300 bg-slate-100 text-slate-700'
+            ? 'border-[#3A3F45] bg-[#1F2328] text-[#9AA0A6]'
+            : 'border-[#9AA0A6] bg-[#F3F4F6] text-[#3A3F45]'
       }`;
 
     return (
@@ -197,10 +199,12 @@ const ElementTile: React.FC<ElementTileProps> = ({
         onClick={handleClick}
         className={`relative group flex flex-col items-center justify-center min-h-[82px] px-0.5 py-1 rounded-md transition-all cursor-pointer shrink-0 select-none ${
           isSelected
-            ? 'ring-2 ring-sky-400 bg-sky-500/12'
+            ? theme === 'dark'
+              ? 'ring-2 ring-[#E8EAED] bg-[#3A3F45]/45'
+              : 'ring-2 ring-[#23272C] bg-[#E8EAED]/70'
             : theme === 'dark'
-              ? 'hover:bg-slate-700/25'
-              : 'hover:bg-slate-200/70'
+              ? 'hover:bg-[#3A3F45]/30'
+              : 'hover:bg-[#E8EAED]/60'
         }`}
       >
         {/* Operand address above box (Flip-flops, Timers, Counters) */}
@@ -208,10 +212,12 @@ const ElementTile: React.FC<ElementTileProps> = ({
           <span
             className={`text-[11px] font-mono font-bold leading-none mb-1 tabular-nums ${
               active
-                ? 'text-emerald-400'
+                ? theme === 'dark'
+                  ? 'text-[#22C55E]'
+                  : 'text-[#22C55E]'
                 : theme === 'dark'
-                  ? 'text-sky-300'
-                  : 'text-blue-700'
+                  ? 'text-[#E8EAED]'
+                  : 'text-[#2A2E33]'
             }`}
           >
             {el.address}
@@ -232,7 +238,7 @@ const ElementTile: React.FC<ElementTileProps> = ({
                 </span>
                 <div
                   className="h-[2px] w-2"
-                  style={{ backgroundColor: pin2On ? WIRE_ON : wireOff }}
+                  style={{ backgroundColor: pin2On ? wireOn : wireOff }}
                 />
               </div>
             )}
@@ -247,7 +253,7 @@ const ElementTile: React.FC<ElementTileProps> = ({
                   </span>
                   <div
                     className="h-[2px] w-2"
-                    style={{ backgroundColor: pinSOn ? WIRE_ON : wireOff }}
+                    style={{ backgroundColor: pinSOn ? wireOn : wireOff }}
                   />
                 </div>
                 <div className="flex items-center mt-[7px]">
@@ -257,7 +263,7 @@ const ElementTile: React.FC<ElementTileProps> = ({
                   </span>
                   <div
                     className="h-[2px] w-2"
-                    style={{ backgroundColor: pin2On ? WIRE_ON : wireOff }}
+                    style={{ backgroundColor: pin2On ? wireOn : wireOff }}
                   />
                 </div>
                 {el.type === 'S_CUD' && (
@@ -268,7 +274,7 @@ const ElementTile: React.FC<ElementTileProps> = ({
                     </span>
                     <div
                       className="h-[2px] w-2"
-                      style={{ backgroundColor: pinCDOn ? WIRE_ON : wireOff }}
+                      style={{ backgroundColor: pinCDOn ? wireOn : wireOff }}
                     />
                   </div>
                 )}
@@ -280,19 +286,21 @@ const ElementTile: React.FC<ElementTileProps> = ({
           <div
             className={`min-w-[84px] max-w-[126px] rounded border overflow-hidden text-left shadow-sm ${
               active
-                ? 'border-emerald-500/80'
+                ? theme === 'dark'
+                  ? 'border-[#22C55E]'
+                  : 'border-[#22C55E]'
                 : theme === 'dark'
-                  ? 'border-[#3e5675]'
-                  : 'border-slate-400'
-            } ${theme === 'dark' ? 'bg-[#19283b]' : 'bg-white'}`}
+                  ? 'border-[#4A5058]'
+                  : 'border-[#9AA0A6]'
+            } ${theme === 'dark' ? 'bg-[#1F2328]' : 'bg-white'}`}
           >
             <div
               className={`px-1.5 py-0.5 text-center text-[10px] font-mono font-bold tracking-wide border-b whitespace-nowrap ${
                 active
-                  ? 'bg-emerald-600/90 text-white border-emerald-500'
+                  ? 'bg-[#22C55E] text-white border-[#22C55E]'
                   : theme === 'dark'
-                    ? 'bg-[#253b57] text-sky-100 border-[#39516f]'
-                    : 'bg-[#1e3a5f] text-white border-slate-400'
+                    ? 'bg-[#23272C] text-[#E8EAED] border-[#3A3F45]'
+                    : 'bg-[#3A3F45] text-white border-[#9AA0A6]'
               }`}
             >
               {headerTitle}
@@ -302,18 +310,18 @@ const ElementTile: React.FC<ElementTileProps> = ({
               {isFlipFlop && (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={pIn ? 'text-emerald-400 font-bold' : theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}>
+                    <span className={pIn ? (theme === 'dark' ? 'text-[#22C55E] font-bold' : 'text-[#22C55E] font-bold') : theme === 'dark' ? 'text-[#9AA0A6]' : 'text-[#3A3F45]'}>
                       {el.type === 'SR' ? 'S' : 'R'}
                     </span>
-                    <span className={pOut ? 'text-emerald-400 font-bold' : theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}>
+                    <span className={pOut ? (theme === 'dark' ? 'text-[#22C55E] font-bold' : 'text-[#22C55E] font-bold') : theme === 'dark' ? 'text-[#9AA0A6]' : 'text-[#3A3F45]'}>
                       Q {active ? '1' : '0'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={pin2On ? 'text-emerald-400 font-bold' : theme === 'dark' ? 'text-slate-400' : 'text-slate-600'}>
+                    <span className={pin2On ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : theme === 'dark' ? 'text-[#9AA0A6]' : 'text-[#5A6068]'}>
                       {el.type === 'SR' ? 'R1' : 'S1'}
                     </span>
-                    <span className="text-[8.5px] text-slate-500">
+                    <span className="text-[8.5px] text-[#9AA0A6]">
                       {el.type === 'SR' ? 'R-dom' : 'S-dom'}
                     </span>
                   </div>
@@ -323,14 +331,14 @@ const ElementTile: React.FC<ElementTileProps> = ({
               {isEdgeBox && (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={theme === 'dark' ? 'text-sky-300' : 'text-blue-700'}>
+                    <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
                       IN:{el.address}
                     </span>
-                    <span className={active ? 'text-emerald-400 font-bold' : 'text-slate-400'}>
+                    <span className={active ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>
                       Q {active ? '1' : '0'}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-2 text-slate-400">
+                  <div className="flex items-center justify-between gap-2 text-[#9AA0A6]">
                     <span>M:{el.edgeBit || 'M1.0'}</span>
                   </div>
                 </>
@@ -339,19 +347,19 @@ const ElementTile: React.FC<ElementTileProps> = ({
               {isS5Timer && (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={pIn ? 'text-emerald-400 font-bold' : 'text-slate-300'}>S</span>
-                    <span className={pOut ? 'text-emerald-400 font-bold' : 'text-slate-300'}>
+                    <span className={pIn ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>S</span>
+                    <span className={pOut ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>
                       Q {active ? '1' : '0'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-400">{getTimerTV(el)}</span>
-                    <span className={theme === 'dark' ? 'text-amber-300' : 'text-amber-700'}>
+                    <span className="text-[#9AA0A6]">{getTimerTV(el)}</span>
+                    <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
                       BI:{fmtSec(remainingMs)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-2 text-slate-400">
-                    <span className={pin2On ? 'text-emerald-400 font-bold' : ''}>
+                  <div className="flex items-center justify-between gap-2 text-[#9AA0A6]">
+                    <span className={pin2On ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : ''}>
                       R:{el.pin2?.address || '-'}
                     </span>
                     <span>ET:{fmtSec(etMs)}</span>
@@ -362,14 +370,14 @@ const ElementTile: React.FC<ElementTileProps> = ({
               {isIECTimer && (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={pIn ? 'text-emerald-400 font-bold' : 'text-slate-300'}>IN</span>
-                    <span className={pOut ? 'text-emerald-400 font-bold' : 'text-slate-300'}>
+                    <span className={pIn ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>IN</span>
+                    <span className={pOut ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>
                       Q {active ? '1' : '0'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-400">{getTimerTV(el)}</span>
-                    <span className={theme === 'dark' ? 'text-amber-300' : 'text-amber-700'}>
+                    <span className="text-[#9AA0A6]">{getTimerTV(el)}</span>
+                    <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
                       {fmtSec(etMs)}
                     </span>
                   </div>
@@ -379,25 +387,25 @@ const ElementTile: React.FC<ElementTileProps> = ({
               {isS5Counter && (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={pIn ? 'text-emerald-400 font-bold' : 'text-slate-300'}>
+                    <span className={pIn ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>
                       {el.type === 'S_CD' ? 'CD' : 'CU'}
                     </span>
-                    <span className={pOut ? 'text-emerald-400 font-bold' : 'text-slate-300'}>
+                    <span className={pOut ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>
                       Q {active ? '1' : '0'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={pinSOn ? 'text-emerald-400 font-bold' : 'text-slate-400'}>
+                    <span className={pinSOn ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>
                       S (PV:{pv})
                     </span>
-                    <span className={theme === 'dark' ? 'text-amber-300 font-bold' : 'text-amber-700 font-bold'}>
+                    <span className={theme === 'dark' ? 'text-[#E8EAED] font-bold' : 'text-[#23272C] font-bold'}>
                       CV:{cv}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-2 text-slate-400">
-                    <span className={pin2On ? 'text-emerald-400 font-bold' : ''}>R</span>
+                  <div className="flex items-center justify-between gap-2 text-[#9AA0A6]">
+                    <span className={pin2On ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : ''}>R</span>
                     {el.type === 'S_CUD' && (
-                      <span className={pinCDOn ? 'text-emerald-400 font-bold' : ''}>CD</span>
+                      <span className={pinCDOn ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : ''}>CD</span>
                     )}
                   </div>
                 </>
@@ -406,18 +414,18 @@ const ElementTile: React.FC<ElementTileProps> = ({
               {isIECCounter && (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={pIn ? 'text-emerald-400 font-bold' : 'text-slate-300'}>
+                    <span className={pIn ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>
                       {el.type === 'CTD' ? 'CD' : 'CU'}
                     </span>
-                    <span className={pOut ? 'text-emerald-400 font-bold' : 'text-slate-300'}>
+                    <span className={pOut ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>
                       Q {active ? '1' : '0'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={pin2On ? 'text-emerald-400 font-bold' : 'text-slate-400'}>
+                    <span className={pin2On ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>
                       {el.type === 'CTD' ? 'LD' : 'R'}
                     </span>
-                    <span className={theme === 'dark' ? 'text-amber-300 font-bold' : 'text-amber-700 font-bold'}>
+                    <span className={theme === 'dark' ? 'text-[#E8EAED] font-bold' : 'text-[#23272C] font-bold'}>
                       {cv}/{pv}
                     </span>
                   </div>
@@ -427,16 +435,16 @@ const ElementTile: React.FC<ElementTileProps> = ({
               {isCompare && (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={theme === 'dark' ? 'text-sky-300' : 'text-blue-700'}>
+                    <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
                       {el.in1 || 'MW0'}
                     </span>
-                    <span className="text-slate-400">={fmtNum(power?.in1Val)}</span>
+                    <span className="text-[#9AA0A6]">={fmtNum(power?.in1Val)}</span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={theme === 'dark' ? 'text-sky-300' : 'text-blue-700'}>
+                    <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
                       {el.in2 || '10'}
                     </span>
-                    <span className={active ? 'text-emerald-400 font-bold' : 'text-slate-400'}>
+                    <span className={active ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>
                       ={fmtNum(power?.in2Val)}
                     </span>
                   </div>
@@ -446,16 +454,16 @@ const ElementTile: React.FC<ElementTileProps> = ({
               {isUnary && (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={theme === 'dark' ? 'text-sky-300' : 'text-blue-700'}>
+                    <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
                       IN:{el.in1 || 'MW0'}
                     </span>
-                    <span className={theme === 'dark' ? 'text-amber-300' : 'text-amber-700'}>
+                    <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
                       {el.out || 'MW2'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-400">={fmtNum(power?.in1Val)}</span>
-                    <span className={active ? 'text-emerald-400 font-bold' : 'text-slate-300'}>
+                    <span className="text-[#9AA0A6]">={fmtNum(power?.in1Val)}</span>
+                    <span className={active ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#3A3F45]'}>
                       ={fmtNum(power?.outVal ?? evaluation.memory.words[el.out || 'MW2'])}
                     </span>
                   </div>
@@ -472,18 +480,18 @@ const ElementTile: React.FC<ElementTileProps> = ({
                 !isUnary && (
                   <>
                     <div className="flex items-center justify-between gap-2">
-                      <span className={theme === 'dark' ? 'text-sky-300' : 'text-blue-700'}>
+                      <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
                         1:{el.in1 || 'MW0'}
                       </span>
-                      <span className={theme === 'dark' ? 'text-amber-300' : 'text-amber-700'}>
+                      <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
                         {el.out || 'MW2'}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className={theme === 'dark' ? 'text-sky-300' : 'text-blue-700'}>
+                      <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
                         2:{el.in2 || '1'}
                       </span>
-                      <span className={active ? 'text-emerald-400 font-bold' : 'text-slate-300'}>
+                      <span className={active ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#3A3F45]'}>
                         ={fmtNum(power?.outVal ?? evaluation.memory.words[el.out || 'MW2'])}
                       </span>
                     </div>
@@ -501,7 +509,7 @@ const ElementTile: React.FC<ElementTileProps> = ({
         {symbol && showTopAddr && (
           <span
             className={`text-[9px] font-mono truncate max-w-[100px] mt-0.5 ${
-              theme === 'dark' ? 'text-slate-400' : 'text-slate-500'
+              theme === 'dark' ? 'text-[#9AA0A6]' : 'text-[#5A6068]'
             }`}
           >
             {symbol}
@@ -543,23 +551,23 @@ const ElementTile: React.FC<ElementTileProps> = ({
       onClick={handleClick}
       className={`relative group flex flex-col items-center justify-center min-h-[58px] min-w-[68px] px-0.5 py-1 rounded-md transition-all cursor-pointer shrink-0 select-none ${
         isSelected
-          ? 'ring-2 ring-sky-400 bg-sky-500/15'
+          ? theme === 'dark'
+            ? 'ring-2 ring-[#E8EAED] bg-[#3A3F45]/45'
+            : 'ring-2 ring-[#23272C] bg-[#E8EAED]/70'
           : theme === 'dark'
-            ? 'hover:bg-slate-700/25'
-            : 'hover:bg-slate-200/70'
+            ? 'hover:bg-[#3A3F45]/30'
+            : 'hover:bg-[#E8EAED]/60'
       }`}
     >
       <span
         className={`text-[11px] font-mono font-bold leading-none mb-1 tabular-nums ${
           active
-            ? 'text-emerald-400'
+            ? theme === 'dark'
+              ? 'text-[#22C55E]'
+              : 'text-[#22C55E]'
             : theme === 'dark'
-              ? isCoil
-                ? 'text-amber-300'
-                : 'text-sky-300'
-              : isCoil
-                ? 'text-amber-700'
-                : 'text-blue-700'
+              ? 'text-[#E8EAED]'
+              : 'text-[#2A2E33]'
         }`}
       >
         {labelTop}
@@ -656,7 +664,7 @@ const ElementTile: React.FC<ElementTileProps> = ({
 
       <span
         className={`text-[9px] font-mono leading-none mt-0.5 truncate max-w-[74px] h-[11px] ${
-          theme === 'dark' ? 'text-slate-400' : 'text-slate-500'
+          theme === 'dark' ? 'text-[#9AA0A6]' : 'text-[#5A6068]'
         }`}
       >
         {subMeta}
@@ -694,6 +702,7 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
   const pIn = isRunning && Boolean(power?.powerIn);
   const pOut = isRunning && Boolean(power?.powerOut);
   const active = isRunning && Boolean(power?.active);
+  const wireOn = theme === 'dark' ? WIRE_ON_DARK : WIRE_ON_LIGHT;
   const wireOff = theme === 'dark' ? WIRE_OFF_DARK : WIRE_OFF_LIGHT;
 
   const specs = getBoxPinSpecs(el.type);
@@ -719,13 +728,17 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
 
   const symbol = symbols[el.address];
   const boxBorder = active
-    ? 'border-emerald-500/85'
+    ? theme === 'dark'
+      ? 'border-[#22C55E]'
+      : 'border-[#22C55E]'
     : isAnyBoxSelected
-      ? 'border-sky-400'
+      ? theme === 'dark'
+        ? 'border-[#E8EAED]'
+        : 'border-[#23272C]'
       : theme === 'dark'
-        ? 'border-[#3e5675]'
-        : 'border-slate-400';
-  const boxBg = theme === 'dark' ? 'bg-[#19283b]' : 'bg-white';
+        ? 'border-[#4A5058]'
+        : 'border-[#9AA0A6]';
+  const boxBg = theme === 'dark' ? 'bg-[#1F2328]' : 'bg-white';
 
   const selectBoxMain = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -752,10 +765,12 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
         <span
           className={`font-bold ${
             pOut
-              ? 'text-emerald-400'
+              ? theme === 'dark'
+                ? 'text-[#22C55E]'
+                : 'text-[#22C55E]'
               : theme === 'dark'
-                ? 'text-slate-300'
-                : 'text-slate-700'
+                ? 'text-[#9AA0A6]'
+                : 'text-[#3A3F45]'
           }`}
         >
           Q {active ? '1' : '0'}
@@ -765,42 +780,42 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
     if (rowIdx === 1) {
       if (isFlipFlop) {
         return (
-          <span className="text-[8.5px] text-slate-500">
+          <span className="text-[8.5px] text-[#9AA0A6]">
             {el.type === 'SR' ? 'R-dom' : 'S-dom'}
           </span>
         );
       }
       if (isS5Timer) {
         return (
-          <span className={theme === 'dark' ? 'text-amber-300' : 'text-amber-700'}>
+          <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
             BI:{fmtSec(remainingMs)}
           </span>
         );
       }
       if (isIECTimer) {
         return (
-          <span className={theme === 'dark' ? 'text-amber-300' : 'text-amber-700'}>
+          <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
             ET:{fmtSec(etMs)}
           </span>
         );
       }
       if (isS5Counter) {
         return (
-          <span className={theme === 'dark' ? 'text-amber-300 font-bold' : 'text-amber-700 font-bold'}>
+          <span className={theme === 'dark' ? 'text-[#E8EAED] font-bold' : 'text-[#23272C] font-bold'}>
             CV:{cv}
           </span>
         );
       }
       if (isIECCounter) {
         return (
-          <span className={theme === 'dark' ? 'text-amber-300 font-bold' : 'text-amber-700 font-bold'}>
+          <span className={theme === 'dark' ? 'text-[#E8EAED] font-bold' : 'text-[#23272C] font-bold'}>
             {cv}/{pv}
           </span>
         );
       }
     }
     if (rowIdx === 2 && isS5Counter) {
-      return <span className="text-[8.5px] text-slate-400">PV:{pv}</span>;
+      return <span className="text-[8.5px] text-[#9AA0A6]">PV:{pv}</span>;
     }
     return null;
   };
@@ -831,10 +846,12 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
             <span
               className={`text-[11px] font-mono font-bold leading-none tabular-nums ${
                 active
-                  ? 'text-emerald-400'
+                  ? theme === 'dark'
+                    ? 'text-[#22C55E]'
+                    : 'text-[#22C55E]'
                   : theme === 'dark'
-                    ? 'text-sky-300'
-                    : 'text-blue-700'
+                    ? 'text-[#E8EAED]'
+                    : 'text-[#23272C]'
               }`}
             >
               {el.address}
@@ -845,12 +862,12 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
             onClick={selectBoxMain}
             className={`h-[20px] min-w-[96px] px-2 flex items-center justify-center rounded-t border-t border-x text-[10px] font-mono font-bold tracking-wide cursor-pointer ${
               active
-                ? 'bg-emerald-600/90 text-white border-emerald-500'
+                ? 'bg-[#22C55E] text-white border-[#22C55E]'
                 : isAnyBoxSelected
-                  ? 'bg-[#2a4a73] text-sky-100 border-sky-400'
+                  ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
                   : theme === 'dark'
-                    ? 'bg-[#253b57] text-sky-100 border-[#3e5675]'
-                    : 'bg-[#1e3a5f] text-white border-slate-400'
+                    ? 'bg-[#23272C] text-[#E8EAED] border-[#4A5058]'
+                    : 'bg-[#3A3F45] text-white border-[#9AA0A6]'
             }`}
           >
             {el.type}
@@ -865,10 +882,10 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
           const pinOn = getPinPower(spec.key);
           const leftBusColor = isFirst
             ? pIn
-              ? WIRE_ON
+              ? wireOn
               : wireOff
             : isRunning
-              ? WIRE_ON
+              ? wireOn
               : wireOff;
           const isPinSelected =
             selection.networkId === networkId &&
@@ -899,7 +916,9 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
                   onClick={selectPinRow(spec.key, false)}
                   className={`flex items-center flex-1 py-0.5 rounded-l transition-colors ${
                     isPinSelected
-                      ? 'bg-sky-500/12 ring-1 ring-inset ring-sky-400/75'
+                      ? theme === 'dark'
+                        ? 'bg-[#3A3F45]/50 ring-1 ring-inset ring-[#E8EAED]/75'
+                        : 'bg-[#E8EAED] ring-1 ring-inset ring-[#23272C]/75'
                       : ''
                   }`}
                 >
@@ -923,10 +942,10 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
                       onClick={selectPinRow(spec.key, 'instructions')}
                       className={`min-h-[44px] min-w-[56px] px-2 rounded-md border border-dashed text-[11px] font-mono font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                         isPinSelected
-                          ? 'border-sky-400 bg-sky-500/15 text-sky-200'
+                          ? 'border-[#E8EAED] bg-[#3A3F45] text-white'
                           : theme === 'dark'
-                            ? 'border-[#3a5272] bg-[#131e2c] text-slate-400 hover:border-sky-400/70'
-                            : 'border-slate-400 bg-slate-50 text-slate-600'
+                            ? 'border-[#4A5058] bg-[#3A3F45] text-[#E8EAED] hover:border-[#E8EAED]'
+                            : 'border-[#9AA0A6] bg-[#F3F4F6] text-[#2A2E33]'
                       }`}
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -935,7 +954,7 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
                   )}
                   <div
                     className="flex-1 min-w-[12px] h-[2.5px]"
-                    style={{ backgroundColor: pinOn ? WIRE_ON : wireOff }}
+                    style={{ backgroundColor: pinOn ? wireOn : wireOff }}
                   />
                 </div>
               </div>
@@ -944,7 +963,7 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
               <div
                 onClick={selectBoxMain}
                 className={`min-w-[96px] px-1.5 border-x flex items-center justify-between gap-2 font-mono text-[10px] tabular-nums cursor-pointer ${boxBg} ${boxBorder} ${
-                  isBoxSelected ? 'bg-sky-500/10' : ''
+                  isBoxSelected ? (theme === 'dark' ? 'bg-[#3A3F45]/35' : 'bg-[#E8EAED]/60') : ''
                 }`}
               >
                 <button
@@ -953,12 +972,14 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
                   title={`Edit ${spec.label} pin row`}
                   className={`min-h-[44px] min-w-[30px] px-1 -ml-1 rounded flex items-center justify-start font-bold cursor-pointer transition-colors ${
                     isPinSelected
-                      ? 'text-sky-300 bg-sky-500/20'
+                      ? 'text-white bg-[#3A3F45]'
                       : pinOn
-                        ? 'text-emerald-400'
+                        ? theme === 'dark'
+                          ? 'text-[#22C55E]'
+                          : 'text-[#22C55E]'
                         : theme === 'dark'
-                          ? 'text-slate-200 hover:text-sky-300'
-                          : 'text-slate-800 hover:text-blue-700'
+                          ? 'text-[#E8EAED] hover:text-white'
+                          : 'text-[#23272C] hover:text-black'
                   }`}
                 >
                   {spec.label}
@@ -976,7 +997,7 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
             type="button"
             onClick={selectBoxMain}
             className={`h-[20px] min-w-[96px] px-1.5 flex items-center justify-center rounded-b border-b border-x text-[8.5px] font-mono whitespace-nowrap cursor-pointer ${boxBg} ${boxBorder} ${
-              theme === 'dark' ? 'text-slate-400' : 'text-slate-500'
+              theme === 'dark' ? 'text-[#9AA0A6]' : 'text-[#5A6068]'
             }`}
           >
             {footerText}
@@ -985,7 +1006,7 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
             {symbol && (
               <span
                 className={`text-[9px] font-mono truncate max-w-[104px] leading-none ${
-                  theme === 'dark' ? 'text-slate-400' : 'text-slate-500'
+                  theme === 'dark' ? 'text-[#9AA0A6]' : 'text-[#5A6068]'
                 }`}
               >
                 {symbol}
@@ -998,7 +1019,7 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
       {/* Right Q output wire aligned with block centerline */}
       <div
         className="h-[2.5px] w-3.5 shrink-0"
-        style={{ backgroundColor: pOut ? WIRE_ON : wireOff }}
+        style={{ backgroundColor: pOut ? wireOn : wireOff }}
       />
     </div>
   );
@@ -1031,6 +1052,7 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
   onAddParallelLeg,
   depth = 0,
 }) => {
+  const wireOn = theme === 'dark' ? WIRE_ON_DARK : WIRE_ON_LIGHT;
   const wireOff = theme === 'dark' ? WIRE_OFF_DARK : WIRE_OFF_LIGHT;
 
   return (
@@ -1046,7 +1068,7 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                     style={{
                       backgroundColor:
                         isRunning && evaluation.nodePower[node.id]?.powerIn
-                          ? WIRE_ON
+                          ? wireOn
                           : wireOff,
                     }}
                   />
@@ -1077,7 +1099,7 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                   style={{
                     backgroundColor:
                       isRunning && evaluation.nodePower[node.id]?.powerIn
-                        ? WIRE_ON
+                        ? wireOn
                         : wireOff,
                   }}
                 />
@@ -1136,7 +1158,7 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
             {idx > 0 && (
               <div
                 className="h-[2.5px] w-2 shrink-0"
-                style={{ backgroundColor: brInOn ? WIRE_ON : wireOff }}
+                style={{ backgroundColor: brInOn ? wireOn : wireOff }}
               />
             )}
 
@@ -1169,7 +1191,7 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                           style={{
                             top: isFirst ? '50%' : 0,
                             bottom: isLast ? '50%' : 0,
-                            backgroundColor: brInOn ? WIRE_ON : wireOff,
+                            backgroundColor: brInOn ? wireOn : wireOff,
                           }}
                         />
                         <div
@@ -1179,7 +1201,7 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                               !isBranchClosed && !isFirst
                                 ? wireOff
                                 : legInOn
-                                  ? WIRE_ON
+                                  ? wireOn
                                   : wireOff,
                           }}
                         />
@@ -1211,10 +1233,10 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                             title="Tap to add an instruction or choose where to close this branch"
                             className={`min-h-[44px] min-w-[78px] px-2.5 rounded-md border border-dashed text-[11px] font-mono font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors shrink-0 ${
                               isEmptyLegSelected
-                                ? 'border-sky-400 bg-sky-500/20 text-sky-200 ring-2 ring-sky-400/70'
+                                ? 'border-[#E8EAED] bg-[#3A3F45] text-white ring-2 ring-[#E8EAED]/60'
                                 : theme === 'dark'
-                                  ? 'border-[#3a5272] bg-[#131e2c] text-slate-400 hover:border-sky-400/70 hover:text-sky-200'
-                                  : 'border-slate-400 bg-slate-50 text-slate-600 hover:border-blue-500'
+                                  ? 'border-[#4A5058] bg-[#3A3F45] text-[#E8EAED] hover:border-[#E8EAED] hover:text-white'
+                                  : 'border-[#9AA0A6] bg-[#F3F4F6] text-[#2A2E33] hover:border-[#23272C]'
                             }`}
                           >
                             <Plus className="w-3.5 h-3.5" />
@@ -1241,14 +1263,14 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                           <div
                             className="flex-1 min-w-[10px] h-[2.5px]"
                             style={{
-                              backgroundColor: legOutOn ? WIRE_ON : wireOff,
+                              backgroundColor: legOutOn ? wireOn : wireOff,
                             }}
                           />
                         ) : (
                           <div className="flex items-center shrink-0 pl-1">
                             <div
                               className="w-3 h-0 border-t-2 border-dashed"
-                              style={{ borderColor: '#f59e0b' }}
+                              style={{ borderColor: '#9AA0A6' }}
                             />
                             <button
                               type="button"
@@ -1256,10 +1278,10 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                               title="Open branch — tap to choose where to connect / close"
                               className={`min-h-[36px] px-2 rounded-md border text-[10px] font-mono font-bold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                                 isBranchEndSelected
-                                  ? 'bg-amber-500/25 border-amber-400 text-amber-200 ring-2 ring-amber-400/70'
+                                  ? 'bg-[#3A3F45] border-[#E8EAED] text-white ring-2 ring-[#E8EAED]/60'
                                   : theme === 'dark'
-                                    ? 'bg-amber-950/50 border-amber-500/70 text-amber-300 hover:bg-amber-900/60'
-                                    : 'bg-amber-50 border-amber-500 text-amber-800 hover:bg-amber-100'
+                                    ? 'bg-[#3A3F45] border-[#4A5058] text-[#E8EAED] hover:bg-[#464C54]'
+                                    : 'bg-[#E8EAED] border-[#9AA0A6] text-[#23272C] hover:bg-[#D1D5DB]'
                               }`}
                             >
                               <span className="w-2 h-2 rounded-full border-2 border-current inline-block shrink-0" />
@@ -1277,13 +1299,13 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                             style={{
                               top: isFirst ? '50%' : 0,
                               bottom: isLast ? '50%' : 0,
-                              backgroundColor: brOutOn ? WIRE_ON : wireOff,
+                              backgroundColor: brOutOn ? wireOn : wireOff,
                             }}
                           />
                           <div
                             className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-[2.5px]"
                             style={{
-                              backgroundColor: legOutOn ? WIRE_ON : wireOff,
+                              backgroundColor: legOutOn ? wireOn : wireOff,
                             }}
                           />
                           {/* Visible tappable join dot right on the closing point */}
@@ -1298,12 +1320,12 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                               <span
                                 className={`w-3 h-3 rounded-full border-2 transition-transform group-hover:scale-125 ${
                                   isBranchEndSelected
-                                    ? 'bg-sky-400 border-white ring-2 ring-sky-400/70 scale-125'
+                                    ? 'bg-white border-[#1F2328] ring-2 ring-[#E8EAED] scale-125'
                                     : brOutOn
-                                      ? 'bg-emerald-400 border-emerald-950 shadow-[0_0_6px_rgba(34,197,94,0.85)]'
+                                      ? 'bg-[#22C55E] border-[#1F2328]'
                                       : theme === 'dark'
-                                        ? 'bg-sky-500 border-[#0f1722]'
-                                        : 'bg-blue-600 border-white'
+                                        ? 'bg-[#9AA0A6] border-[#1F2328]'
+                                        : 'bg-[#5A6068] border-white'
                                 }`}
                               />
                             </button>
@@ -1315,7 +1337,7 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                             <div
                               className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-[2.5px]"
                               style={{
-                                backgroundColor: legOutOn ? WIRE_ON : wireOff,
+                                backgroundColor: legOutOn ? wireOn : wireOff,
                               }}
                             />
                           )}
@@ -1336,17 +1358,11 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                     : 'Branch is open (unclosed) — tap to choose closing point'
                 }
                 className={`absolute right-0 -bottom-6 min-h-[24px] px-2 py-0.5 rounded text-[9px] font-mono font-semibold flex items-center gap-1 cursor-pointer transition-colors border whitespace-nowrap z-10 ${
-                  !isBranchClosed
-                    ? isBranchEndSelected
-                      ? 'bg-amber-500/25 border-amber-400 text-amber-200 ring-1 ring-amber-400'
-                      : theme === 'dark'
-                        ? 'bg-amber-950/60 border-amber-600/60 text-amber-300 hover:border-amber-400'
-                        : 'bg-amber-50 border-amber-400 text-amber-800 hover:bg-amber-100'
-                    : isBranchEndSelected
-                      ? 'bg-sky-500/25 border-sky-400 text-sky-200 ring-1 ring-sky-400'
-                      : theme === 'dark'
-                        ? 'bg-[#101c2c] border-[#2d4463] text-sky-300/90 hover:border-sky-400'
-                        : 'bg-sky-50 border-sky-300 text-blue-700 hover:border-blue-500'
+                  isBranchEndSelected
+                    ? 'bg-[#3A3F45] border-[#E8EAED] text-white ring-1 ring-[#E8EAED]'
+                    : theme === 'dark'
+                      ? 'bg-[#3A3F45] border-[#4A5058] text-[#E8EAED] hover:border-[#E8EAED]'
+                      : 'bg-[#E8EAED] border-[#9AA0A6] text-[#23272C] hover:border-[#23272C]'
                 }`}
               >
                 <span
@@ -1354,7 +1370,7 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                     !isBranchClosed
                       ? 'border border-current bg-transparent'
                       : brOutOn
-                        ? 'bg-emerald-400'
+                        ? 'bg-[#22C55E]'
                         : 'bg-current'
                   }`}
                 />
@@ -1407,12 +1423,13 @@ export const LadderView: React.FC<LadderViewProps> = ({
   onOpenSiemensRules,
   onNewNetwork,
 }) => {
+  const wireOn = theme === 'dark' ? WIRE_ON_DARK : WIRE_ON_LIGHT;
   const wireOff = theme === 'dark' ? WIRE_OFF_DARK : WIRE_OFF_LIGHT;
 
   return (
     <main
       className={`flex-1 w-full max-w-full overflow-y-auto overflow-x-hidden tia-scroll ${
-        theme === 'dark' ? 'bg-[#0f1722]' : 'bg-[#eef2f6]'
+        theme === 'dark' ? 'bg-[#1F2328]' : 'bg-[#F3F4F6]'
       }`}
     >
       <div className="w-full max-w-6xl mx-auto px-2 sm:px-4 py-2.5 space-y-2.5 pb-6">
@@ -1420,21 +1437,21 @@ export const LadderView: React.FC<LadderViewProps> = ({
           <div
             className={`rounded-xl border border-dashed p-6 text-center space-y-3 ${
               theme === 'dark'
-                ? 'bg-[#15202e] border-[#2e435e] text-slate-200'
-                : 'bg-white border-slate-300 text-slate-800'
+                ? 'bg-[#2A2E33] border-[#4A5058] text-white'
+                : 'bg-white border-[#9AA0A6] text-[#1F2328]'
             }`}
           >
             <p className="text-sm font-semibold">Empty Project — 0 Networks</p>
-            <p className="text-xs text-slate-400">
+            <p className={`text-xs ${theme === 'dark' ? 'text-[#9AA0A6]' : 'text-[#5A6068]'}`}>
               Add your first ladder network to start building from scratch.
             </p>
             {onNewNetwork && (
               <button
                 type="button"
                 onClick={onNewNetwork}
-                className="min-h-[44px] px-4 rounded-lg bg-sky-600 hover:bg-sky-500 text-white border border-sky-400/60 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] px-4 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Plus className="w-4 h-4 shrink-0" />
+                <Plus className="w-4 h-4 text-[#E8EAED] shrink-0" />
                 <span>New Network</span>
               </button>
             )}
@@ -1455,35 +1472,35 @@ export const LadderView: React.FC<LadderViewProps> = ({
               className={`w-full rounded-lg border transition-colors overflow-hidden ${
                 theme === 'dark'
                   ? isNetSelected
-                    ? 'bg-[#162131] border-sky-500/60'
-                    : 'bg-[#15202e] border-[#25364c]'
+                    ? 'bg-[#2A2E33] border-[#E8EAED]/65'
+                    : 'bg-[#2A2E33] border-[#3A3F45]'
                   : isNetSelected
-                    ? 'bg-white border-sky-600'
-                    : 'bg-white border-slate-300'
+                    ? 'bg-white border-[#23272C]'
+                    : 'bg-white border-[#9AA0A6]'
               }`}
             >
               <div
                 className={`px-3 py-2 flex items-center justify-between gap-2 border-b ${
                   theme === 'dark'
                     ? isNetSelected
-                      ? 'bg-[#1c2c42] border-[#2e4461]'
-                      : 'bg-[#1a2738] border-[#25364c]'
+                      ? 'bg-[#23272C] border-[#4A5058]'
+                      : 'bg-[#23272C] border-[#3A3F45]'
                     : isNetSelected
-                      ? 'bg-sky-50 border-sky-200'
-                      : 'bg-slate-100 border-slate-200'
+                      ? 'bg-[#E8EAED] border-[#9AA0A6]'
+                      : 'bg-[#F3F4F6] border-[#D1D5DB]'
                 }`}
               >
                 <div className="min-w-0 flex items-baseline gap-2">
                   <span
                     className={`text-xs font-mono font-bold tabular-nums shrink-0 ${
-                      theme === 'dark' ? 'text-sky-400' : 'text-blue-700'
+                      theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'
                     }`}
                   >
                     NW {idx + 1}
                   </span>
                   <h2
                     className={`text-xs sm:text-sm font-semibold truncate ${
-                      theme === 'dark' ? 'text-slate-100' : 'text-slate-900'
+                      theme === 'dark' ? 'text-white' : 'text-[#1F2328]'
                     }`}
                   >
                     {net.title || `Network ${idx + 1}`}
@@ -1498,25 +1515,17 @@ export const LadderView: React.FC<LadderViewProps> = ({
                     }}
                     title={`Siemens LAD Rules: ${errCount} error(s), ${warnCount} warning(s), ${infoCount} note(s)`}
                     aria-label={`Siemens Rules for NW ${idx + 1}: ${errCount} errors, ${warnCount} warnings`}
-                    className={`min-h-[30px] px-1.5 rounded-md border text-[10px] font-mono font-bold tabular-nums flex items-center gap-1 cursor-pointer transition-colors shrink-0 ${
-                      errCount > 0
-                        ? theme === 'dark'
-                          ? 'bg-red-950/70 border-red-500/70 text-red-300 hover:bg-red-900/70'
-                          : 'bg-red-50 border-red-400 text-red-700 hover:bg-red-100'
-                        : warnCount > 0
-                          ? theme === 'dark'
-                            ? 'bg-amber-950/70 border-amber-500/70 text-amber-300 hover:bg-amber-900/70'
-                            : 'bg-amber-50 border-amber-400 text-amber-800 hover:bg-amber-100'
-                          : theme === 'dark'
-                            ? 'bg-emerald-950/50 border-emerald-600/50 text-emerald-300 hover:bg-emerald-900/50'
-                            : 'bg-emerald-50 border-emerald-400 text-emerald-700 hover:bg-emerald-100'
+                    className={`min-h-[30px] px-2 rounded-md border text-[10px] font-mono font-bold tabular-nums flex items-center gap-1 cursor-pointer transition-colors shrink-0 ${
+                      errCount > 0 || warnCount > 0
+                        ? 'bg-[#3A3F45] border-[#E8EAED] text-white hover:bg-[#464C54]'
+                        : 'bg-[#3A3F45] border-[#4A5058] text-[#E8EAED] hover:bg-[#464C54]'
                     }`}
                   >
                     {errCount > 0 ? (
                       <>
                         <AlertCircle className="w-3 h-3 shrink-0" />
                         <span>{errCount}E</span>
-                        {warnCount > 0 && <span className="text-amber-300">·{warnCount}W</span>}
+                        {warnCount > 0 && <span className="text-[#9AA0A6]">·{warnCount}W</span>}
                       </>
                     ) : warnCount > 0 ? (
                       <>
@@ -1531,12 +1540,10 @@ export const LadderView: React.FC<LadderViewProps> = ({
                     )}
                   </button>
                   <span
-                    className={`text-[11px] font-mono tabular-nums shrink-0 ${
-                      isRunning
-                        ? netHeaderRloOn
-                          ? 'text-emerald-400 font-semibold'
-                          : 'text-slate-400'
-                        : 'text-slate-500'
+                    className={`min-h-[30px] px-2 rounded-md border text-[10px] font-mono font-semibold tabular-nums flex items-center shrink-0 ${
+                      isRunning && netHeaderRloOn
+                        ? 'bg-[#3A3F45] border-[#E8EAED] text-white'
+                        : 'bg-[#3A3F45] border-[#4A5058] text-[#E8EAED]'
                     }`}
                   >
                     {isRunning ? (netHeaderRloOn ? 'RLO 1' : 'RLO 0') : 'STOP'}
@@ -1554,12 +1561,10 @@ export const LadderView: React.FC<LadderViewProps> = ({
                         : `Delete Network NW ${idx + 1}`
                     }
                     aria-label={`Delete Network NW ${idx + 1}`}
-                    className={`min-h-[36px] px-2.5 rounded-md border text-[11px] font-semibold flex items-center gap-1 transition-colors shrink-0 ${
+                    className={`delete-button min-h-[36px] px-2.5 rounded-md border text-[11px] font-semibold flex items-center gap-1 transition-colors shrink-0 bg-[#EF4444] text-white border-[#EF4444] ${
                       networks.length <= 1
-                        ? 'opacity-35 cursor-not-allowed bg-[#1b2432] border-[#2c3a4f] text-slate-500'
-                        : theme === 'dark'
-                          ? 'bg-red-600/85 hover:bg-red-500 text-white border-red-400/70 cursor-pointer'
-                          : 'bg-red-600 hover:bg-red-700 text-white border-red-700 cursor-pointer'
+                        ? 'opacity-45 cursor-not-allowed'
+                        : 'hover:opacity-90 cursor-pointer'
                     }`}
                   >
                     <Trash2 className="w-3.5 h-3.5 shrink-0" />
@@ -1572,8 +1577,8 @@ export const LadderView: React.FC<LadderViewProps> = ({
                 <div
                   className={`px-3 py-1 text-[11px] leading-snug border-b ${
                     theme === 'dark'
-                      ? 'text-slate-400 bg-[#131d2b] border-[#213044]'
-                      : 'text-slate-600 bg-slate-50 border-slate-200'
+                      ? 'text-[#9AA0A6] bg-[#23272C] border-[#3A3F45]'
+                      : 'text-[#5A6068] bg-[#F3F4F6] border-[#D1D5DB]'
                   }`}
                 >
                   {net.comment}
@@ -1584,13 +1589,13 @@ export const LadderView: React.FC<LadderViewProps> = ({
                 <div className="flex items-stretch min-w-full px-2.5 py-3">
                   <div
                     className="w-[4px] rounded-full shrink-0 self-stretch min-h-[58px]"
-                    style={{ backgroundColor: isRunning ? WIRE_ON : wireOff }}
+                    style={{ backgroundColor: isRunning ? wireOn : wireOff }}
                   />
 
                   <div className="flex items-center shrink-0">
                     <div
                       className="h-[2.5px] w-3"
-                      style={{ backgroundColor: isRunning ? WIRE_ON : wireOff }}
+                      style={{ backgroundColor: isRunning ? wireOn : wireOff }}
                     />
                   </div>
 
@@ -1603,10 +1608,10 @@ export const LadderView: React.FC<LadderViewProps> = ({
                       }}
                       className={`min-h-[46px] px-3.5 rounded-md border border-dashed text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${
                         isNetSelected
-                          ? 'border-sky-400 bg-sky-500/10 text-sky-300'
+                          ? 'border-[#E8EAED] bg-[#3A3F45] text-white'
                           : theme === 'dark'
-                            ? 'border-[#364d6b] text-slate-400 hover:border-sky-400/60'
-                            : 'border-slate-400 text-slate-500 hover:border-blue-500'
+                            ? 'border-[#4A5058] bg-[#3A3F45]/60 text-[#E8EAED] hover:border-[#E8EAED]'
+                            : 'border-[#9AA0A6] text-[#3A3F45] hover:border-[#23272C]'
                       }`}
                     >
                       <Plus className="w-4 h-4" />
@@ -1627,14 +1632,14 @@ export const LadderView: React.FC<LadderViewProps> = ({
                       />
                       <div
                         className="flex-1 min-w-[16px] h-[2.5px]"
-                        style={{ backgroundColor: netOutOn ? WIRE_ON : wireOff }}
+                        style={{ backgroundColor: netOutOn ? wireOn : wireOff }}
                       />
                     </div>
                   )}
 
                   <div
                     className={`w-[3px] rounded-full shrink-0 self-stretch min-h-[58px] ${
-                      theme === 'dark' ? 'bg-[#334863]' : 'bg-slate-400'
+                      theme === 'dark' ? 'bg-[#5A6068]' : 'bg-[#9AA0A6]'
                     }`}
                   />
                 </div>

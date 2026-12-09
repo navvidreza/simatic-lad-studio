@@ -6,9 +6,6 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
-    // Relative asset paths so the built app also works when served from a
-    // Capacitor WebView (capacitor://localhost) inside the Android APK.
-    base: './',
     plugins: [
       react(),
       tailwindcss(),

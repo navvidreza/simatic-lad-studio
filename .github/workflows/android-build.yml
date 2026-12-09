@@ -1,0 +1,69 @@
+# Builds a debug (unsigned) Android APK from the SIMATIC LAD Studio Mobile
+# web app and attaches it as a downloadable workflow artifact.
+# Free on GitHub Actions (public repo). No Docker Hub, no publishing, no payment.
+#
+# How it is used:
+# 1. Upload this file to the repo at .github/workflows/android-build.yml
+#    (GitHub website upload — the connector cannot write workflow files).
+# 2. Upload the new app source over the repo (see ../UPLOAD_TO_GITHUB.md).
+# 3. Run it from the repo's Actions tab (workflow_dispatch), or push to main.
+# 4. Download "simatic-lad-studio-debug-apk" from the finished run and
+#    install app-debug.apk on the phone (allow "Install unknown apps").
+name: Build Android APK (debug)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - 'vite.config.ts'
+      - '.github/workflows/android-build.yml'
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Type-check and build web app
+        run: |
+          npx tsc --noEmit
+          npm run build
+
+      - name: Add Android platform and sync web assets
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Build debug APK
+        run: cd android && ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: simatic-lad-studio-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

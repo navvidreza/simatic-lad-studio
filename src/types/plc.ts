@@ -278,3 +278,36 @@ export interface RuleViolation {
   sourceRef: string;
 }
 
+export interface SavedProjectRecord {
+  id: string;
+  name: string;
+  updatedAt: number;
+  snapshot: ProjectSnapshot;
+}
+
+export interface PendingSignupRecord {
+  fullName: string;
+  gmail: string;
+  isVip: boolean;
+  status: 'pending_verification';
+  createdAt: number;
+}
+
+export interface LocalAccountRecord {
+  id: string;
+  fullName: string;
+  gmail: string;
+  saltHex: string;
+  hashHex: string;
+  isVip: boolean;
+  status: 'pending_verification';
+  createdAt: number;
+}
+
+export interface AuthSession {
+  username: string;
+  accountKey: string;
+  token: string;
+  isVip: boolean;
+}
+

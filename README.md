@@ -1,1 +1,20 @@
-PGRpdiBhbGlnbj0iY2VudGVyIj4KPGltZyB3aWR0aD0iMTIwMCIgaGVpZ2h0PSI0NzUiIGFsdD0iR0hCYW5uZXIiIHNyYz0iaHR0cHM6Ly9haS5nb29nbGUuZGV2L3N0YXRpYy9zaXRlLWFzc2V0cy9pbWFnZXMvc2hhcmUtYWlzLTUxMzMxNTMxOC5wbmciIC8+CjwvZGl2PgoKIyBSdW4gYW5kIGRlcGxveSB5b3VyIEFJIFN0dWRpbyBhcHAKClRoaXMgY29udGFpbnMgZXZlcnl0aGluZyB5b3UgbmVlZCB0byBydW4geW91ciBhcHAgbG9jYWxseS4KClZpZXcgeW91ciBhcHAgaW4gQUkgU3R1ZGlvOiBodHRwczovL2FpLnN0dWRpby9hcHBzL2U1YjgwNDM4LWY0OGMtNDE5MC1hNGIwLTE4ZDU0MjUxNmZkOQoKIyMgUnVuIExvY2FsbHkKCioqUHJlcmVxdWlzaXRlczoqKiAgTm9kZS5qcwoKCjEuIEluc3RhbGwgZGVwZW5kZW5jaWVzOgogICBgbnBtIGluc3RhbGxgCjIuIFNldCB0aGUgYEdFTUlOSV9BUElfS0VZYCBpbiBbLmVudi5sb2NhbF0oLmVudi5sb2NhbCkgdG8geW91ciBHZW1pbmkgQVBJIGtleQozLiBSdW4gdGhlIGFwcDoKICAgYG5wbSBydW4gZGV2YAo=
+<div align="center">
+<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
+</div>
+
+# Run and deploy your AI Studio app
+
+This contains everything you need to run your app locally.
+
+View your app in AI Studio: https://ai.studio/apps/e5b80438-f48c-4190-a4b0-18d542516fd9
+
+## Run Locally
+
+**Prerequisites:**  Node.js
+
+
+1. Install dependencies:
+   `npm install`
+2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
+3. Run the app:
+   `npm run dev`

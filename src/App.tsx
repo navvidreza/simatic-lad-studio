@@ -10,6 +10,7 @@ import {
   PlcMemory,
   PresetProgram,
   ProjectSnapshot,
+  SavedProjectRecord,
   SchematicTheme,
   SelectionTarget,
 } from './types/plc';
@@ -60,8 +61,18 @@ import { EditDrawer } from './components/EditDrawer';
 import { MenuDrawer, MenuSection } from './components/MenuDrawer';
 import { BottomNav } from './components/BottomNav';
 import { AuthSession, LoginScreen } from './components/LoginScreen';
+import { SplashScreen } from './components/SplashScreen';
+import { ProjectsScreen } from './components/ProjectsScreen';
+import {
+  clearAuthSession,
+  createNewSavedProject,
+  deleteSavedProject,
+  loadAuthSession,
+  loadSavedProjects,
+  saveAuthSession,
+  updateSavedProjectSnapshot,
+} from './engine/projectStorage';
 
-const STORAGE_KEY = 'simatic_lad_studio_mobile_v1';
 const MAX_HISTORY = 50;
 
 interface HistoryState {
@@ -70,40 +81,31 @@ interface HistoryState {
   future: ProjectSnapshot[];
 }
 
-function loadInitialProject(): ProjectSnapshot {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as ProjectSnapshot;
-      if (parsed && Array.isArray(parsed.networks) && parsed.networks.length > 0) {
-        return {
-          networks: migrateNetworks(parsed.networks),
-          symbols: parsed.symbols || {},
-          words: parsed.words,
-          customIO: Array.isArray(parsed.customIO) ? parsed.customIO : undefined,
-        };
-      }
-    }
-  } catch {
-    // Ignore storage read issues and fall back to starter preset
-  }
-  const starter = PRESET_PROGRAMS[0];
-  return {
-    networks: migrateNetworks(structuredClone(starter.networks)),
-    symbols: { ...starter.symbols },
-    words: starter.words ? { ...starter.words } : undefined,
-  };
-}
-
 interface SimaticWorkspaceProps {
+  project: SavedProjectRecord;
+  onSaveProject: (projectId: string, snapshot: ProjectSnapshot) => void;
+  onBackToProjects: () => void;
   username: string;
+  isVip: boolean;
   onLogout: () => void;
 }
 
-function SimaticWorkspace({ username, onLogout }: SimaticWorkspaceProps) {
+function SimaticWorkspace({
+  project,
+  onSaveProject,
+  onBackToProjects,
+  username,
+  isVip,
+  onLogout,
+}: SimaticWorkspaceProps) {
   const [history, setHistory] = useState<HistoryState>(() => ({
     past: [],
-    present: loadInitialProject(),
+    present: {
+      networks: migrateNetworks(structuredClone(project.snapshot.networks)),
+      symbols: { ...(project.snapshot.symbols || {}) },
+      words: project.snapshot.words ? { ...project.snapshot.words } : undefined,
+      customIO: project.snapshot.customIO ? [...project.snapshot.customIO] : undefined,
+    },
     future: [],
   }));
 
@@ -155,14 +157,15 @@ function SimaticWorkspace({ username, onLogout }: SimaticWorkspaceProps) {
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Persist project snapshot to localStorage
+  // Persist active project snapshot to saved projects in localStorage on edits
+  const didMountProjectRef = useRef(false);
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(history.present));
-    } catch {
-      // Ignore quota errors
+    if (!didMountProjectRef.current) {
+      didMountProjectRef.current = true;
+      return;
     }
-  }, [history.present]);
+    onSaveProject(project.id, history.present);
+  }, [project.id, history.present, onSaveProject]);
 
   // Run an immediate single PLC scan step
   const runScanStep = useCallback((dtMs: number) => {
@@ -892,6 +895,7 @@ function SimaticWorkspace({ username, onLogout }: SimaticWorkspaceProps) {
   );
 
   const handleExportJSON = useCallback(() => {
+    if (!isVip) return;
     const payload: ProjectSnapshot = {
       ...history.present,
       words: { ...memoryRef.current.words },
@@ -906,10 +910,11 @@ function SimaticWorkspace({ username, onLogout }: SimaticWorkspaceProps) {
     a.click();
     URL.revokeObjectURL(url);
     showToast('Project exported as simatic-lad-project.json');
-  }, [history.present, showToast]);
+  }, [isVip, history.present, showToast]);
 
   const handleImportJSON = useCallback(
     (jsonText: string) => {
+      if (!isVip) return;
       const raw = JSON.parse(jsonText);
       const imported = normalizeImportedProject(raw);
       commitProject(() => ({
@@ -923,7 +928,7 @@ function SimaticWorkspace({ username, onLogout }: SimaticWorkspaceProps) {
       setActiveTab('io');
       showToast('Project imported');
     },
-    [commitProject, showToast]
+    [isVip, commitProject, showToast]
   );
 
   // Keyboard shortcuts (F8 branch, F9 extend, Ctrl+Z/Y undo/redo, Delete)
@@ -1022,15 +1027,17 @@ function SimaticWorkspace({ username, onLogout }: SimaticWorkspaceProps) {
 
   return (
     <div className="w-full max-w-full h-[100dvh] overflow-hidden flex flex-col bg-[#0f1722] text-slate-100">
-      {/* Top Bar: App Name + strictly 4 controls (RUN, New Network, Undo, Redo) */}
+      {/* Top Bar: Back to Projects + Project Title + 4 controls (RUN, New Network, Undo, Redo) */}
       <TopBar
         isRunning={isRunning}
         canUndo={history.past.length > 0}
         canRedo={history.future.length > 0}
+        projectName={project.name}
         onToggleRun={handleToggleRun}
         onNewNetwork={handleNewNetwork}
         onUndo={handleUndo}
         onRedo={handleRedo}
+        onBackToProjects={onBackToProjects}
       />
 
       {/* Full-width Ladder Workspace (isolated horizontal scroll inside networks, zero page overflow) */}
@@ -1046,6 +1053,7 @@ function SimaticWorkspace({ username, onLogout }: SimaticWorkspaceProps) {
         onAddParallelLeg={handleAddParallelLeg}
         onRequestDeleteNetwork={handleRequestDeleteNetwork}
         onOpenSiemensRules={handleOpenSiemensRules}
+        onNewNetwork={handleNewNetwork}
       />
 
       {/* Transient non-blocking feedback banner */}
@@ -1169,7 +1177,9 @@ function SimaticWorkspace({ username, onLogout }: SimaticWorkspaceProps) {
           onExportJSON={handleExportJSON}
           onImportJSON={handleImportJSON}
           username={username}
+          isVip={isVip}
           onLogout={onLogout}
+          onBackToProjects={onBackToProjects}
         />
       )}
 
@@ -1241,13 +1251,66 @@ function SimaticWorkspace({ username, onLogout }: SimaticWorkspaceProps) {
 }
 
 export default function App() {
-  // Keep login state strictly in React memory (never persisted across reloads).
-  const [authSession, setAuthSession] = useState<AuthSession | null>(null);
+  // Always show VARA splash on every fresh load.
+  const [showSplash, setShowSplash] = useState<boolean>(true);
+  // Restore persisted non-password session from localStorage until the user presses Log out.
+  const [authSession, setAuthSession] = useState<AuthSession | null>(() => loadAuthSession());
+  // Per-account saved projects loaded for the signed-in account and cleared on logout.
+  const [projects, setProjects] = useState<SavedProjectRecord[]>(() =>
+    authSession ? loadSavedProjects(authSession.accountKey) : []
+  );
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+
+  const accountKey = authSession?.accountKey ?? null;
+
+  const handleSaveProject = useCallback(
+    (projectId: string, snapshot: ProjectSnapshot) => {
+      if (!accountKey) return;
+      setProjects((prev) =>
+        updateSavedProjectSnapshot(accountKey, prev, projectId, snapshot)
+      );
+    },
+    [accountKey]
+  );
+
+  const handleCreateProject = useCallback(
+    (name: string) => {
+      if (!accountKey) return;
+      const { project, projects: nextList } = createNewSavedProject(
+        accountKey,
+        projects,
+        name
+      );
+      setProjects(nextList);
+      setActiveProjectId(project.id);
+    },
+    [accountKey, projects]
+  );
+
+  const handleDeleteProject = useCallback(
+    (projectId: string) => {
+      if (!accountKey) return;
+      setProjects((prev) => deleteSavedProject(accountKey, prev, projectId));
+      setActiveProjectId((prevId) => (prevId === projectId ? null : prevId));
+    },
+    [accountKey]
+  );
+
+  const handleOpenProject = useCallback((projectId: string) => {
+    setActiveProjectId(projectId);
+  }, []);
+
+  const handleBackToProjects = useCallback(() => {
+    setActiveProjectId(null);
+  }, []);
 
   const handleLogout = useCallback(() => {
     const token = authSession?.token;
+    clearAuthSession();
     setAuthSession(null);
-    if (token) {
+    setProjects([]);
+    setActiveProjectId(null);
+    if (token && !token.startsWith('local_')) {
       void fetch('/api/auth/logout', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
@@ -1257,10 +1320,52 @@ export default function App() {
     }
   }, [authSession?.token]);
 
-  if (!authSession) {
-    return <LoginScreen onLoginSuccess={setAuthSession} />;
+  if (showSplash) {
+    return <SplashScreen onComplete={() => setShowSplash(false)} />;
   }
 
-  return <SimaticWorkspace username={authSession.username} onLogout={handleLogout} />;
+  if (!authSession) {
+    return (
+      <LoginScreen
+        onLoginSuccess={(session) => {
+          saveAuthSession(session);
+          const accountProjects = loadSavedProjects(session.accountKey);
+          setActiveProjectId(null);
+          setProjects(accountProjects);
+          setAuthSession(session);
+        }}
+      />
+    );
+  }
+
+  const activeProject = activeProjectId
+    ? projects.find((p) => p.id === activeProjectId) ?? null
+    : null;
+
+  if (!activeProject) {
+    return (
+      <ProjectsScreen
+        key={authSession.accountKey}
+        username={authSession.username}
+        projects={projects}
+        onCreateProject={handleCreateProject}
+        onOpenProject={handleOpenProject}
+        onDeleteProject={handleDeleteProject}
+        onLogout={handleLogout}
+      />
+    );
+  }
+
+  return (
+    <SimaticWorkspace
+      key={`${authSession.accountKey}:${activeProject.id}`}
+      project={activeProject}
+      onSaveProject={handleSaveProject}
+      onBackToProjects={handleBackToProjects}
+      username={authSession.username}
+      isVip={authSession.isVip}
+      onLogout={handleLogout}
+    />
+  );
 }
 

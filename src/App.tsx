@@ -111,12 +111,15 @@ function SimaticWorkspace({
 
   const { networks, symbols } = history.present;
 
-  const [isRunning, setIsRunning] = useState<boolean>(true);
+  const [isRunning, setIsRunning] = useState<boolean>(false);
   const [scanIntervalMs, setScanIntervalMs] = useState<number>(50);
   const [activeTab, setActiveTab] = useState<BottomTab>('io');
   const [menuSection, setMenuSection] = useState<MenuSection>('stl');
   const [switchMode, setSwitchMode] = useState<InputSwitchMode>('latch');
   const [isIOMinimized, setIsIOMinimized] = useState<boolean>(false);
+  const [isInstructionsMinimized, setIsInstructionsMinimized] = useState<boolean>(false);
+  const [isEditMinimized, setIsEditMinimized] = useState<boolean>(false);
+  const [isMenuMinimized, setIsMenuMinimized] = useState<boolean>(false);
   const [theme, setTheme] = useState<SchematicTheme>('dark');
   const [toast, setToast] = useState<string | null>(null);
   const [pendingDeleteNetworkId, setPendingDeleteNetworkId] = useState<string | null>(null);
@@ -144,7 +147,7 @@ function SimaticWorkspace({
   isRunningRef.current = isRunning;
 
   const [evaluation, setEvaluation] = useState<EvaluationResult>(() =>
-    evaluateProgram(networks, memoryRef.current, 0, true)
+    evaluateProgram(networks, memoryRef.current, 0, false)
   );
 
   const showToast = useCallback((msg: string) => {
@@ -351,6 +354,7 @@ function SimaticWorkspace({
     }));
     setSelection({ networkId: newNetId, nodeId: null });
     setActiveTab('instructions');
+    setIsInstructionsMinimized(false);
     showToast('Added new network');
   }, [commitProject, showToast]);
 
@@ -359,8 +363,10 @@ function SimaticWorkspace({
       setSelection(target);
       if (openPanel === 'instructions') {
         setActiveTab('instructions');
+        setIsInstructionsMinimized(false);
       } else if (openPanel === 'edit' || (openPanel === true && target.nodeId)) {
         setActiveTab('edit');
+        setIsEditMinimized(false);
       }
     },
     []
@@ -370,6 +376,7 @@ function SimaticWorkspace({
     setSelection({ networkId, nodeId: null });
     setMenuSection('rules');
     setActiveTab('menu');
+    setIsMenuMinimized(false);
   }, []);
 
   const handleToolbarAction = useCallback(
@@ -403,6 +410,7 @@ function SimaticWorkspace({
               : {}),
           });
           setActiveTab('instructions');
+          setIsInstructionsMinimized(false);
           showToast(
             pinTargetName
               ? `Open branch created in ${pinTargetName} pin — choose closing point & instruction`
@@ -472,6 +480,7 @@ function SimaticWorkspace({
             : {}),
         });
         setActiveTab('instructions');
+        setIsInstructionsMinimized(false);
         showToast('Empty parallel branch added — tap an instruction');
       }
     },
@@ -557,6 +566,7 @@ function SimaticWorkspace({
 
   const handleOpenInstructionsForPin = useCallback(() => {
     setActiveTab('instructions');
+    setIsInstructionsMinimized(false);
   }, []);
 
   const handleSelectChildInPin = useCallback(
@@ -889,6 +899,7 @@ function SimaticWorkspace({
       memoryRef.current = createInitialMemory(preset.words);
       setSelection({ networkId: clonedNets[0]?.id ?? '', nodeId: null });
       setActiveTab('io');
+      setIsIOMinimized(false);
       showToast(`Loaded: ${preset.name}`);
     },
     [commitProject, showToast]
@@ -926,6 +937,7 @@ function SimaticWorkspace({
       memoryRef.current = createInitialMemory(imported.words);
       setSelection({ networkId: imported.networks[0].id, nodeId: null });
       setActiveTab('io');
+      setIsIOMinimized(false);
       showToast('Project imported');
     },
     [isVip, commitProject, showToast]
@@ -1026,7 +1038,7 @@ function SimaticWorkspace({
   ]);
 
   return (
-    <div className="w-full max-w-full h-[100dvh] overflow-hidden flex flex-col bg-[#0f1722] text-slate-100">
+    <div className="w-full max-w-full h-[100dvh] overflow-hidden flex flex-col bg-[#1F2328] text-[#E8EAED]">
       {/* Top Bar: Back to Projects + Project Title + 4 controls (RUN, New Network, Undo, Redo) */}
       <TopBar
         isRunning={isRunning}
@@ -1061,7 +1073,7 @@ function SimaticWorkspace({
         <div
           role="status"
           aria-live="polite"
-          className="pointer-events-none fixed top-[82px] left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-24px)] px-3.5 py-1.5 rounded-lg bg-[#192b42]/95 border border-sky-400/50 text-xs font-medium text-sky-100 shadow-lg text-center leading-snug"
+          className="pointer-events-none fixed top-[82px] left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-24px)] px-3.5 py-1.5 rounded-lg bg-[#2A2E33]/95 border border-[#4A5058] text-xs font-medium text-[#E8EAED] shadow-lg text-center leading-snug"
         >
           {toast}
         </div>
@@ -1069,6 +1081,7 @@ function SimaticWorkspace({
 
       {/* Immediate "Close branch / Connect to…" bar whenever an empty slot or unclosed branch is active while picking instructions */}
       {activeTab === 'instructions' &&
+        !isInstructionsMinimized &&
         activeBranchClosingInfo &&
         (Boolean(selectedEmptyBranch) || !activeBranchClosingInfo.isClosed) && (
           <BranchClosePicker
@@ -1089,6 +1102,8 @@ function SimaticWorkspace({
           onTrigger={handleToolbarAction}
           selectedLabel={selectedLabel}
           deleteLabel="Delete Branch"
+          isMinimized={isInstructionsMinimized}
+          onToggleMinimize={() => setIsInstructionsMinimized((prev) => !prev)}
           onDeleteSelected={
             selectedEmptyBranch
               ? handleDeleteEmptyBranchLeg
@@ -1156,6 +1171,8 @@ function SimaticWorkspace({
           onMoveNetwork={handleMoveNetwork}
           onClearNetwork={handleClearNetwork}
           onDeleteNetwork={() => handleRequestDeleteNetwork(activeSelection.networkId)}
+          isMinimized={isEditMinimized}
+          onToggleMinimize={() => setIsEditMinimized((prev) => !prev)}
         />
       )}
 
@@ -1180,6 +1197,8 @@ function SimaticWorkspace({
           isVip={isVip}
           onLogout={onLogout}
           onBackToProjects={onBackToProjects}
+          isMinimized={isMenuMinimized}
+          onToggleMinimize={() => setIsMenuMinimized((prev) => !prev)}
         />
       )}
 
@@ -1203,26 +1222,26 @@ function SimaticWorkspace({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-xl bg-[#162336] border border-[#314a6b] shadow-2xl p-4 space-y-3"
+            className="w-full max-w-sm rounded-xl bg-[#2A2E33] border border-[#3A3F45] shadow-2xl p-4 space-y-3"
           >
             <div className="flex items-start gap-2.5">
-              <div className="w-9 h-9 rounded-lg bg-red-600/20 border border-red-500/50 text-red-400 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-lg bg-[#3A3F45] border border-[#4A5058] text-[#E8EAED] flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div className="min-w-0">
                 <h3
                   id="delete-network-dialog-title"
-                  className="text-sm font-bold text-slate-100"
+                  className="text-sm font-bold text-white"
                 >
                   Delete Network NW{pendingDeleteNetworkInfo.index + 1}?
                 </h3>
-                <p className="text-xs font-mono text-sky-300 mt-0.5 break-words">
+                <p className="text-xs font-mono text-[#E8EAED] mt-0.5 break-words">
                   NW {pendingDeleteNetworkInfo.index + 1} · {pendingDeleteNetworkInfo.title}
                 </p>
               </div>
             </div>
 
-            <p className="text-xs text-slate-300 leading-relaxed">
+            <p className="text-xs text-[#9AA0A6] leading-relaxed">
               This removes the entire network and renumbers the remaining networks in order. You can still Undo if needed.
             </p>
 
@@ -1230,14 +1249,14 @@ function SimaticWorkspace({
               <button
                 type="button"
                 onClick={() => setPendingDeleteNetworkId(null)}
-                className="flex-1 min-h-[44px] px-3 rounded-lg bg-[#1e3048] hover:bg-[#273d5b] text-slate-200 border border-[#365070] text-xs font-semibold cursor-pointer"
+                className="flex-1 min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmDeleteNetwork}
-                className="flex-1 min-h-[44px] px-3 rounded-lg bg-red-600 hover:bg-red-500 text-white border border-red-400/70 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                className="delete-button flex-1 min-h-[44px] px-3 rounded-lg bg-[#EF4444] hover:opacity-90 text-white border border-[#EF4444] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Trash2 className="w-4 h-4 shrink-0" />
                 <span>Delete Network</span>
@@ -1327,8 +1346,12 @@ export default function App() {
   if (!authSession) {
     return (
       <LoginScreen
-        onLoginSuccess={(session) => {
-          saveAuthSession(session);
+        onLoginSuccess={(session, rememberMe = true) => {
+          if (rememberMe) {
+            saveAuthSession(session);
+          } else {
+            clearAuthSession();
+          }
           const accountProjects = loadSavedProjects(session.accountKey);
           setActiveProjectId(null);
           setProjects(accountProjects);

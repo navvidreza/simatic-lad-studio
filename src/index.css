@@ -5,6 +5,23 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+:root {
+  --theme-bg: #1F2328;
+  --theme-bar: #23272C;
+  --theme-card: #2A2E33;
+  --theme-button: #3A3F45;
+  --theme-button-hover: #464C54;
+  --theme-border: #3A3F45;
+  --theme-text: #E8EAED;
+  --theme-text-muted: #9AA0A6;
+
+  /* فقط همین چهار رنگ استثنا هستند — بقیه اپ خاکستری-مشکی می‌ماند */
+  --theme-run: #22C55E;        /* دکمه RUN / استارت */
+  --theme-energized: #22C55E;  /* جریان برق در مدار */
+  --theme-delete: #EF4444;     /* دکمه‌های Delete */
+  --theme-io-on: #22C55E;      /* ورودی/خروجی روشن، مثل I0.0 */
+}
+
 @layer base {
   html,
   body,
@@ -16,13 +33,15 @@
     overscroll-behavior: none;
     -webkit-tap-highlight-color: transparent;
     font-family: var(--font-sans);
+    background-color: #1F2328;
+    color: #E8EAED;
   }
 }
 
 /* Custom sleek industrial scrollbars for horizontal toolbars & ladder */
 .tia-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #334863 transparent;
+  scrollbar-color: #3A3F45 transparent;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -36,7 +55,7 @@
 }
 
 .tia-scroll::-webkit-scrollbar-thumb {
-  background-color: #334863;
+  background-color: #3A3F45;
   border-radius: 3px;
 }
 
@@ -51,4 +70,96 @@
 
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* --- چهار استثنای رنگی که نوید گفت --- */
+
+/* ۱) دکمه RUN / استارت — سبز */
+.run-button {
+  background-color: var(--theme-run) !important;
+  color: #ffffff !important;
+  border-color: var(--theme-run) !important;
+}
+
+/* ۲) جریان برق در مدار — سبز */
+.energized,
+.wire-energized,
+.rung-energized {
+  color: var(--theme-energized) !important;
+  border-color: var(--theme-energized) !important;
+  background-color: var(--theme-energized) !important;
+}
+
+/* ۳) دکمه‌های Delete — قرمز */
+.delete-button {
+  background-color: var(--theme-delete) !important;
+  color: #ffffff !important;
+  border-color: var(--theme-delete) !important;
+}
+
+/* ۴) ورودی/خروجی روشن، مثل I0.0 — سبز */
+.io-on {
+  background-color: var(--theme-io-on) !important;
+  color: #ffffff !important;
+  border-color: var(--theme-io-on) !important;
+}
+
+@keyframes splashLogoReveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.76) translateY(14px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.02) translateY(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes splashRingReveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes splashTextReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.splash-logo-animate {
+  animation: splashLogoReveal 2.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.splash-ring-animate {
+  animation: splashRingReveal 2.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.splash-text-animate {
+  opacity: 0;
+  animation: splashTextReveal 1.8s cubic-bezier(0.16, 1, 0.3, 1) 0.45s forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-logo-animate,
+  .splash-ring-animate,
+  .splash-text-animate {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
 }

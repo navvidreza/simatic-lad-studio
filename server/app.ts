@@ -1,0 +1,578 @@
+/// <reference types="node" />
+// SIMATIC LAD Studio Mobile — auth/admin API app factory.
+//
+// Builds the Express app used by:
+//  1. server.ts (local dev / Docker) — serves the API + the built Vite SPA.
+//  2. api/index.ts (Vercel serverless) — serves the API; Vercel serves
+//     the SPA itself from dist/, same origin, so no CORS is needed there.
+//
+// The file store is LOCAL-DEV ONLY. On Vercel (serverless, no disk)
+// Supabase Postgres (SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY) is the
+// required durable store — see server/store.ts and supabase/schema.sql.
+//
+// Auth model:
+//  - Built-in operators navid / matin: scrypt hashes hard-coded below
+//    (unchanged from the Arvan build). They are always approved VIP admins.
+//  - Signed-up users: stored via the store layer (server/store.ts).
+//    Default store is a JSON file (data/accounts.json); if SUPABASE_URL +
+//    SUPABASE_SERVICE_ROLE_KEY are set, Supabase Postgres is used instead
+//    (durable on Vercel serverless, where there is no persistent disk).
+//    Sign-ups start as `pending` and CANNOT log in until Navid (or matin)
+//    approves them in the admin panel (/admin). Approval can set VIP and
+//    an expiry date; suspend / reject / expiry block login again.
+//  - Sessions are persisted in the store (only a sha256 of the token is
+//    kept), so a serverless cold start no longer forces every
+//    user to log in again — the token in the browser still validates.
+//
+// Env vars:
+//  PORT (default 3000; local only), NODE_ENV, CORS_ORIGINS
+//  (comma-separated, default: GitHub Pages + varaholding.ir + Vercel + localhost),
+//  SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (optional, recommended),
+//  ADMIN_TOKEN (optional bootstrap admin secret for the /api/admin API;
+//  when unset, only navid/matin sessions can use admin endpoints).
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import type { Express, NextFunction, Request, Response } from 'express';
+import { createStore, type Store, type StoreData, type StoredUser } from './store.ts';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+interface AccountRecord {
+  username: string;
+  salt: string;
+  hashHex: string;
+  isVip: boolean;
+}
+
+interface SessionRecord {
+  username: string;
+  accountKey: string;
+  isVip: boolean;
+  createdAt: number;
+  expiresAt: number;
+}
+
+// Salted scrypt password hashes (keylen = 64 bytes). No plaintext passwords are stored in code.
+const DEFAULT_ACCOUNTS: AccountRecord[] = [
+  {
+    username: 'navid',
+    salt: 'c0fdb07d898f3d2e7e7ceed6cadf1c08',
+    hashHex:
+      'de52666e3b21593e251c1c269f97dabb482c62c44a52d00adffee1776ea44acf95518590d2b3f67a6194521a855c109faa20c76b7d1772c28f072742d6bf918b',
+    isVip: true,
+  },
+  {
+    username: 'matin',
+    salt: '7281670b9e8b079af699b11c1f9d6bf7',
+    hashHex:
+      'dc9144ff3bc18cc1a2896c87fa64439f3b7716005d4ff15072e7f2b76a750cebf216a5cd5fa93db35192e102529bf70daec99c4d29fda58ef39dc6c1b6eb79f8',
+    isVip: true,
+  },
+];
+
+const ADMIN_USERNAMES = new Set(['navid', 'matin']);
+
+// Dummy account record used when username is not found so scrypt timing stays consistent.
+const DUMMY_SALT = '0123456789abcdef0123456789abcdef';
+const DUMMY_HASH = Buffer.alloc(64, 0);
+
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+const MAX_SESSIONS = 500;
+const GMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@gmail\.com$/i;
+
+// Simple per-IP failed login rate limiter (25 failed attempts per 60 seconds)
+const RATE_WINDOW_MS = 60 * 1000;
+const MAX_FAILED_ATTEMPTS = 25;
+const failedAttempts = new Map<string, { count: number; resetAt: number }>();
+
+function getClientIp(req: Request): string {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.length > 0) {
+    return fwd.split(',')[0].trim();
+  }
+  return req.socket.remoteAddress || 'unknown';
+}
+
+function isRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const entry = failedAttempts.get(ip);
+  if (!entry) return false;
+  if (now >= entry.resetAt) {
+    failedAttempts.delete(ip);
+    return false;
+  }
+  return entry.count >= MAX_FAILED_ATTEMPTS;
+}
+
+function recordFailedAttempt(ip: string): void {
+  const now = Date.now();
+  const entry = failedAttempts.get(ip);
+  if (!entry || now >= entry.resetAt) {
+    failedAttempts.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
+  } else {
+    entry.count += 1;
+  }
+}
+
+function clearFailedAttempts(ip: string): void {
+  failedAttempts.delete(ip);
+}
+
+function extractBearerToken(req: Request): string | null {
+  const auth = req.headers.authorization;
+  if (typeof auth === 'string' && auth.startsWith('Bearer ')) {
+    const token = auth.slice(7).trim();
+    return token.length > 0 ? token : null;
+  }
+  return null;
+}
+
+function hashToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+function scryptHash(password: string, salt: string): Buffer {
+  return crypto.scryptSync(password, salt, 64);
+}
+
+function newId(prefix: string): string {
+  return `${prefix}_${Date.now().toString(36)}${crypto.randomBytes(6).toString('hex')}`;
+}
+
+function publicUser(u: StoredUser) {
+  return {
+    id: u.id,
+    fullName: u.fullName,
+    gmail: u.gmail,
+    username: u.username,
+    isVip: u.isVip,
+    vipRequested: u.vipRequested,
+    status: u.status,
+    expiresAt: u.expiresAt,
+    createdAt: u.createdAt,
+    updatedAt: u.updatedAt,
+  };
+}
+
+function pruneSessions(data: StoreData): void {
+  const now = Date.now();
+  data.sessions = data.sessions.filter((s) => s.expiresAt > now);
+  while (data.sessions.length >= MAX_SESSIONS) data.sessions.shift();
+}
+
+export async function createApp(): Promise<{ app: Express; storeKind: string }> {
+  const store: Store = createStore();
+  console.log(`Auth store: ${store.kind}`);
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '16kb' }));
+
+  // CORS: the static SPA lives on another origin (GitHub Pages / custom
+  // domain), so the API must allow it. Default allow-list covers the
+  // planned hosts; override with CORS_ORIGINS (comma-separated, or "*").
+  const corsOrigins = (process.env.CORS_ORIGINS ??
+    'https://navvidreza.github.io,https://varaholding.ir,https://www.varaholding.ir,https://simatic-lad-studio.vercel.app,http://localhost:3000,http://localhost:5173')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const corsAll = corsOrigins.includes('*');
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const origin = req.headers.origin;
+    if (origin && (corsAll || corsOrigins.includes(origin))) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Admin-Token');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
+  app.use('/api/auth', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
+  async function findSession(token: string): Promise<SessionRecord | null> {
+    const data = await store.load();
+    const rec = data.sessions.find((s) => s.tokenHash === hashToken(token));
+    if (!rec || Date.now() >= rec.expiresAt) return null;
+    return {
+      username: rec.username,
+      accountKey: rec.accountKey,
+      isVip: rec.isVip,
+      createdAt: rec.createdAt,
+      expiresAt: rec.expiresAt,
+    };
+  }
+
+  async function createSession(username: string, accountKey: string, isVip: boolean) {
+    const data = await store.load();
+    pruneSessions(data);
+    const token = crypto.randomBytes(32).toString('hex');
+    const now = Date.now();
+    data.sessions.push({
+      tokenHash: hashToken(token),
+      username,
+      accountKey,
+      isVip,
+      createdAt: now,
+      expiresAt: now + SESSION_TTL_MS,
+    });
+    await store.save(data);
+    return token;
+  }
+
+  async function destroySession(token: string) {
+    const data = await store.load();
+    const before = data.sessions.length;
+    data.sessions = data.sessions.filter((s) => s.tokenHash !== hashToken(token));
+    if (data.sessions.length !== before) await store.save(data);
+  }
+
+  function verifyBuiltIn(username: string, password: string): AccountRecord | null {
+    const normalized = username.trim().toLowerCase();
+    const account = DEFAULT_ACCOUNTS.find((a) => a.username === normalized) ?? null;
+    const salt = account ? account.salt : DUMMY_SALT;
+    const expected = account ? Buffer.from(account.hashHex, 'hex') : DUMMY_HASH;
+    const derived = scryptHash(password, salt);
+    const ok = derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+    return account && ok ? account : null;
+  }
+
+  // Admin auth: a navid/matin session, or the ADMIN_TOKEN bootstrap secret.
+  async function requireAdmin(req: Request, res: Response): Promise<boolean> {
+    const adminToken = process.env.ADMIN_TOKEN ?? '';
+    const supplied = req.headers['x-admin-token'];
+    if (adminToken && typeof supplied === 'string' && supplied === adminToken) return true;
+    const token = extractBearerToken(req);
+    if (token) {
+      const session = await findSession(token);
+      if (session && ADMIN_USERNAMES.has(session.username.toLowerCase())) return true;
+    }
+    res.status(403).json({ error: 'Admin access required' });
+    return false;
+  }
+
+  app.get('/api/health', (_req, res) => {
+    res.status(200).json({ ok: true, store: store.kind, time: new Date().toISOString() });
+  });
+
+  // ---------------------------------------------------------- sign-up (pending)
+  app.post('/api/auth/signup', async (req: Request, res: Response) => {
+    const body = req.body as Record<string, unknown> | undefined;
+    const fullName = typeof body?.fullName === 'string' ? body.fullName.trim() : '';
+    const gmail = typeof body?.gmail === 'string' ? body.gmail.trim().toLowerCase() : '';
+    const password = typeof body?.password === 'string' ? body.password : '';
+    const vipRequested = body?.isVip === true;
+
+    if (!fullName || fullName.length > 100) {
+      res.status(400).json({ error: 'Please enter your full name.' });
+      return;
+    }
+    if (!GMAIL_REGEX.test(gmail)) {
+      res.status(400).json({ error: 'Please enter a valid @gmail.com address.' });
+      return;
+    }
+    if (!password || password.length < 6 || password.length > 200) {
+      res.status(400).json({ error: 'Password must be at least 6 characters.' });
+      return;
+    }
+    if (ADMIN_USERNAMES.has(gmail)) {
+      res.status(409).json({ error: 'This account already exists.' });
+      return;
+    }
+
+    const data = await store.load();
+    const existing = data.users.find((u) => u.gmail === gmail);
+    if (existing) {
+      if (existing.status === 'pending') {
+        res.status(200).json({ ok: true, status: 'pending', message: 'Registration already received; waiting for approval.' });
+        return;
+      }
+      res.status(409).json({ error: 'This Gmail is already registered.' });
+      return;
+    }
+
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hashHex = scryptHash(password, salt).toString('hex');
+    const now = Date.now();
+    const user: StoredUser = {
+      id: newId('usr'),
+      fullName,
+      gmail,
+      username: gmail,
+      salt,
+      hashHex,
+      isVip: false,
+      vipRequested,
+      status: 'pending',
+      expiresAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    data.users.push(user);
+    await store.save(data);
+    res.status(201).json({ ok: true, status: 'pending', message: 'Registration received. Navid must approve it before you can sign in.' });
+  });
+
+  // ---------------------------------------------------------- login (approved only)
+  app.post('/api/auth/login', async (req: Request, res: Response) => {
+    const ip = getClientIp(req);
+    if (isRateLimited(ip)) {
+      res.status(429).json({ error: 'Too many login attempts. Please wait a minute and try again.' });
+      return;
+    }
+
+    const body = req.body as Record<string, unknown> | undefined;
+    const username = typeof body?.username === 'string' ? body.username : '';
+    const password = typeof body?.password === 'string' ? body.password : '';
+
+    if (!username.trim() || !password || username.length > 100 || password.length > 200) {
+      recordFailedAttempt(ip);
+      res.status(401).json({ error: 'Wrong username or password' });
+      return;
+    }
+
+    // Built-in operators: always approved, VIP, admins.
+    const builtIn = verifyBuiltIn(username, password);
+    if (builtIn) {
+      clearFailedAttempts(ip);
+      const token = await createSession(builtIn.username, builtIn.username, true);
+      res.status(200).json({ token, username: builtIn.username, isVip: true });
+      return;
+    }
+
+    // Stored (signed-up) users: must be approved, not suspended/rejected/expired.
+    const data = await store.load();
+    const identifier = username.trim().toLowerCase();
+    const user = data.users.find((u) => u.gmail === identifier || u.username === identifier);
+    if (user) {
+      const derived = scryptHash(password, user.salt);
+      const expected = Buffer.from(user.hashHex, 'hex');
+      if (derived.length === expected.length && crypto.timingSafeEqual(derived, expected)) {
+        if (user.status === 'pending') {
+          res.status(403).json({ error: 'Your registration is waiting for approval.', errorCode: 'pending_approval' });
+          return;
+        }
+        if (user.status === 'suspended') {
+          res.status(403).json({ error: 'This account is suspended.', errorCode: 'suspended' });
+          return;
+        }
+        if (user.status === 'rejected') {
+          res.status(403).json({ error: 'This registration was rejected.', errorCode: 'rejected' });
+          return;
+        }
+        if (user.expiresAt != null && Date.now() >= user.expiresAt) {
+          res.status(403).json({ error: 'This account has expired.', errorCode: 'expired' });
+          return;
+        }
+        clearFailedAttempts(ip);
+        const token = await createSession(user.username, user.gmail, user.isVip);
+        res.status(200).json({ token, username: user.fullName || user.gmail, isVip: user.isVip });
+        return;
+      }
+    }
+
+    recordFailedAttempt(ip);
+    res.status(401).json({ error: 'Wrong username or password' });
+  });
+
+  app.get('/api/auth/me', async (req: Request, res: Response) => {
+    const token = extractBearerToken(req);
+    if (!token) {
+      res.status(401).json({ error: 'Not authenticated' });
+      return;
+    }
+    const session = await findSession(token);
+    if (!session) {
+      res.status(401).json({ error: 'Session expired' });
+      return;
+    }
+    res.status(200).json({ username: session.username, isVip: session.isVip });
+  });
+
+  app.post('/api/auth/logout', async (req: Request, res: Response) => {
+    const token = extractBearerToken(req);
+    if (token) await destroySession(token);
+    res.status(200).json({ ok: true });
+  });
+
+  // ---------------------------------------------------------- admin API
+  app.get('/api/admin/summary', async (req, res) => {
+    if (!(await requireAdmin(req, res))) return;
+    const data = await store.load();
+    const count = (s: string) => data.users.filter((u) => u.status === s).length;
+    res.status(200).json({
+      total: data.users.length,
+      pending: count('pending'),
+      approved: count('approved'),
+      suspended: count('suspended'),
+      rejected: count('rejected'),
+      vip: data.users.filter((u) => u.isVip && u.status === 'approved').length,
+      builtInAdmins: ['navid', 'matin'],
+      store: store.kind,
+    });
+  });
+
+  app.get('/api/admin/users', async (req, res) => {
+    if (!(await requireAdmin(req, res))) return;
+    const data = await store.load();
+    const users = [...data.users].sort((a, b) => b.createdAt - a.createdAt);
+    res.status(200).json({ users: users.map(publicUser) });
+  });
+
+  async function setStatus(req: Request, res: Response, status: StoredUser['status']) {
+    if (!(await requireAdmin(req, res))) return;
+    const data = await store.load();
+    const user = data.users.find((u) => u.id === req.params.id);
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    user.status = status;
+    user.updatedAt = Date.now();
+    if (status !== 'approved') {
+      data.sessions = data.sessions.filter((s) => s.accountKey !== user.gmail && s.username !== user.username);
+    }
+    await store.save(data);
+    res.status(200).json({ user: publicUser(user) });
+  }
+
+  app.post('/api/admin/users/:id/approve', async (req, res) => {
+    if (!(await requireAdmin(req, res))) return;
+    const body = req.body as Record<string, unknown> | undefined;
+    const data = await store.load();
+    const user = data.users.find((u) => u.id === req.params.id);
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    user.status = 'approved';
+    if (body?.isVip === true) user.isVip = true;
+    if (body?.isVip === false) user.isVip = false;
+    if (typeof body?.expiresInMonths === 'number' && body.expiresInMonths > 0) {
+      user.expiresAt = Date.now() + body.expiresInMonths * 30 * 24 * 60 * 60 * 1000;
+    }
+    if (body?.expiresAt === null) user.expiresAt = null;
+    user.updatedAt = Date.now();
+    await store.save(data);
+    res.status(200).json({ user: publicUser(user) });
+  });
+  app.post('/api/admin/users/:id/reject', (req, res) => void setStatus(req, res, 'rejected'));
+  app.post('/api/admin/users/:id/suspend', (req, res) => void setStatus(req, res, 'suspended'));
+  app.post('/api/admin/users/:id/reactivate', (req, res) => void setStatus(req, res, 'approved'));
+
+  app.patch('/api/admin/users/:id', async (req, res) => {
+    if (!(await requireAdmin(req, res))) return;
+    const body = req.body as Record<string, unknown> | undefined;
+    const data = await store.load();
+    const user = data.users.find((u) => u.id === req.params.id);
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    if (typeof body?.fullName === 'string' && body.fullName.trim()) user.fullName = body.fullName.trim();
+    if (typeof body?.isVip === 'boolean') user.isVip = body.isVip;
+    if (body?.expiresAt === null || typeof body?.expiresAt === 'number') user.expiresAt = body.expiresAt as number | null;
+    if (typeof body?.status === 'string' && ['pending', 'approved', 'suspended', 'rejected'].includes(body.status)) {
+      user.status = body.status as StoredUser['status'];
+    }
+    user.updatedAt = Date.now();
+    await store.save(data);
+    res.status(200).json({ user: publicUser(user) });
+  });
+
+  app.post('/api/admin/users', async (req, res) => {
+    if (!(await requireAdmin(req, res))) return;
+    const body = req.body as Record<string, unknown> | undefined;
+    const fullName = typeof body?.fullName === 'string' ? body.fullName.trim() : '';
+    const gmail = typeof body?.gmail === 'string' ? body.gmail.trim().toLowerCase() : '';
+    const password = typeof body?.password === 'string' ? body.password : '';
+    if (!fullName || !GMAIL_REGEX.test(gmail) || !password || password.length < 6) {
+      res.status(400).json({ error: 'Full name, a valid @gmail.com address and a password of 6+ characters are required.' });
+      return;
+    }
+    const data = await store.load();
+    if (data.users.some((u) => u.gmail === gmail)) {
+      res.status(409).json({ error: 'This Gmail is already registered.' });
+      return;
+    }
+    const salt = crypto.randomBytes(16).toString('hex');
+    const now = Date.now();
+    const user: StoredUser = {
+      id: newId('usr'),
+      fullName,
+      gmail,
+      username: gmail,
+      salt,
+      hashHex: scryptHash(password, salt).toString('hex'),
+      isVip: body?.isVip === true,
+      vipRequested: false,
+      status: 'approved',
+      expiresAt: typeof body?.expiresInMonths === 'number' && body.expiresInMonths > 0
+        ? now + body.expiresInMonths * 30 * 24 * 60 * 60 * 1000
+        : null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    data.users.push(user);
+    await store.save(data);
+    res.status(201).json({ user: publicUser(user) });
+  });
+
+  app.post('/api/admin/users/:id/reset-password', async (req, res) => {
+    if (!(await requireAdmin(req, res))) return;
+    const body = req.body as Record<string, unknown> | undefined;
+    const password = typeof body?.password === 'string' ? body.password : '';
+    if (!password || password.length < 6) {
+      res.status(400).json({ error: 'New password must be at least 6 characters.' });
+      return;
+    }
+    const data = await store.load();
+    const user = data.users.find((u) => u.id === req.params.id);
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    user.salt = crypto.randomBytes(16).toString('hex');
+    user.hashHex = scryptHash(password, user.salt).toString('hex');
+    user.updatedAt = Date.now();
+    data.sessions = data.sessions.filter((s) => s.accountKey !== user.gmail);
+    await store.save(data);
+    res.status(200).json({ ok: true });
+  });
+
+  app.delete('/api/admin/users/:id', async (req, res) => {
+    if (!(await requireAdmin(req, res))) return;
+    const data = await store.load();
+    const idx = data.users.findIndex((u) => u.id === req.params.id);
+    if (idx < 0) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    const [removed] = data.users.splice(idx, 1);
+    data.sessions = data.sessions.filter((s) => s.accountKey !== removed.gmail);
+    await store.save(data);
+    res.status(200).json({ ok: true });
+  });
+
+  // ---------------------------------------------------------- admin web panel
+  // Connected admin UI (replaces the old artifact's separate registry for
+  // the free route). The artifact admin-panel-simatic-lad is NOT modified.
+  const adminPage = path.resolve(__dirname, 'admin.html');
+  app.get('/admin', (_req, res) => {
+    if (fs.existsSync(adminPage)) res.sendFile(adminPage);
+    else res.status(404).json({ error: 'Admin panel not found' });
+  });
+
+  return { app, storeKind: store.kind };
+}

@@ -291,16 +291,31 @@ export async function createApp(): Promise<{ app: Express; storeKind: string }> 
     res.status(200).json({ ok: true, store: store.kind, time: new Date().toISOString() });
   });
 
+  // Username rules (sign-up + admin create): 3-20 chars, lowercase
+  // letters, digits or underscore. Usernames are unique across all
+  // accounts, including the built-in navid/matin accounts.
+  const USERNAME_REGEX = /^[a-z0-9_]{3,20}$/;
+  function usernameTaken(data: { users: StoredUser[] }, username: string): boolean {
+    const u = username.toLowerCase();
+    if (ADMIN_USERNAMES.has(u)) return true;
+    return data.users.some((x) => x.username.toLowerCase() === u);
+  }
+
   // ---------------------------------------------------------- sign-up (pending)
   app.post('/api/auth/signup', async (req: Request, res: Response) => {
     const body = req.body as Record<string, unknown> | undefined;
     const fullName = typeof body?.fullName === 'string' ? body.fullName.trim() : '';
     const gmail = typeof body?.gmail === 'string' ? body.gmail.trim().toLowerCase() : '';
+    const username = typeof body?.username === 'string' ? body.username.trim().toLowerCase() : '';
     const password = typeof body?.password === 'string' ? body.password : '';
     const vipRequested = body?.isVip === true;
 
     if (!fullName || fullName.length > 100) {
       res.status(400).json({ error: 'Please enter your full name.' });
+      return;
+    }
+    if (!USERNAME_REGEX.test(username)) {
+      res.status(400).json({ error: 'Please choose a username: 3-20 characters, letters, numbers or underscore.' });
       return;
     }
     if (!GMAIL_REGEX.test(gmail)) {
@@ -317,6 +332,10 @@ export async function createApp(): Promise<{ app: Express; storeKind: string }> 
     }
 
     const data = await store.load();
+    if (usernameTaken(data, username)) {
+      res.status(409).json({ error: 'This username is already taken. Please choose another one.', errorCode: 'username_taken' });
+      return;
+    }
     const existing = data.users.find((u) => u.gmail === gmail);
     if (existing) {
       if (existing.status === 'pending') {
@@ -334,7 +353,7 @@ export async function createApp(): Promise<{ app: Express; storeKind: string }> 
       id: newId('usr'),
       fullName,
       gmail,
-      username: gmail,
+      username,
       salt,
       hashHex,
       isVip: false,
@@ -522,11 +541,22 @@ export async function createApp(): Promise<{ app: Express; storeKind: string }> 
     const fullName = typeof body?.fullName === 'string' ? body.fullName.trim() : '';
     const gmail = typeof body?.gmail === 'string' ? body.gmail.trim().toLowerCase() : '';
     const password = typeof body?.password === 'string' ? body.password : '';
+    const username = typeof body?.username === 'string' && body.username.trim()
+      ? body.username.trim().toLowerCase()
+      : gmail;
     if (!fullName || !GMAIL_REGEX.test(gmail) || !password || password.length < 6) {
       res.status(400).json({ error: 'Full name, a valid @gmail.com address and a password of 6+ characters are required.' });
       return;
     }
+    if (!USERNAME_REGEX.test(username)) {
+      res.status(400).json({ error: 'Username must be 3-20 characters: letters, numbers or underscore.' });
+      return;
+    }
     const data = await store.load();
+    if (usernameTaken(data, username)) {
+      res.status(409).json({ error: 'This username is already taken. Please choose another one.', errorCode: 'username_taken' });
+      return;
+    }
     if (data.users.some((u) => u.gmail === gmail)) {
       res.status(409).json({ error: 'This Gmail is already registered.' });
       return;
@@ -537,7 +567,7 @@ export async function createApp(): Promise<{ app: Express; storeKind: string }> 
       id: newId('usr'),
       fullName,
       gmail,
-      username: gmail,
+      username,
       salt,
       hashHex: scryptHash(password, salt).toString('hex'),
       isVip: body?.isVip === true,

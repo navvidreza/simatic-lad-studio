@@ -1,0 +1,52 @@
+# Netlify deployment config for SIMATIC LAD Studio Mobile (free route).
+#
+# Free plan: $0 forever, 300 credits/month, no credit card required at
+# signup, no phone/SMS verification (email verification only). This is
+# why Netlify was chosen after Render (blocked: demands a credit card)
+# and Vercel (blocked: SMS login verification rejects Iranian numbers).
+# Caveat (from Netlify's own support forum): an account can be flagged
+# as spam by Netlify's anti-fraud system and then asked for Stripe ID
+# verification — that is not a routine signup step, but if it happens,
+# Navid must complete it himself or contact Netlify support.
+#
+# What this deploys:
+#   dist/            static Vite SPA (projects stay in each device's localStorage)
+#   /.netlify/functions/api    auth/admin API (Express app, server/app.ts)
+#   /.netlify/functions/admin  connected admin panel (/admin, server/admin.html)
+#   Supabase Postgres (free) is the durable store — set SUPABASE_URL +
+#   SUPABASE_SERVICE_ROLE_KEY in the Netlify dashboard (see DEPLOY.md).
+#   The file store is local-dev only and is NOT durable on serverless.
+#
+# Site name: set it to "simatic-lad-studio" in the Netlify dashboard
+# (Site settings -> Site details -> Change site name) so the URL is
+# https://simatic-lad-studio.netlify.app (otherwise Netlify assigns a
+# random name and the CORS list in server/app.ts must be updated).
+
+[build]
+  command = "npm ci --legacy-peer-deps && npm run build"
+  publish = "dist"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  # server/admin.html is read from disk by the Express app for /admin;
+  # esbuild does not bundle it, so it must be shipped with the functions.
+  included_files = ["server/admin.html"]
+
+# API: /api/* -> the api function (rewrite, status 200 keeps the URL).
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+
+# Admin panel: /admin -> the admin function (rewrite, status 200).
+[[redirects]]
+  from = "/admin"
+  to = "/.netlify/functions/admin"
+  status = 200
+
+# SPA fallback: any other path serves the app shell (client-side routing).
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

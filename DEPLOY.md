@@ -1,15 +1,16 @@
 # Free hosting — deploy runbook (SIMATIC LAD Studio Mobile)
 
-Cost: $0 / 0 تومان. No Arvan, no VPS, no paid account, **no credit card**.
+Cost: $0 / 0 تومان. No Arvan, no VPS, no paid account, **no credit card,
+no phone/SMS verification**.
 
-## Architecture (chosen: everything on Vercel)
+## Architecture (chosen: everything on Netlify)
 
 ```
-Vercel Hobby (free, no card) — one deployment, one origin
-https://simatic-lad-studio.vercel.app/
+Netlify Free (no card, no phone check) — one deployment, one origin
+https://simatic-lad-studio.netlify.app/
   ├── dist/            static Vite SPA (projects stay in each device's localStorage)
-  ├── /api/*          serverless functions (api/index.ts) — auth/admin API
-  └── /admin           serverless function (api/admin.ts) — connected admin panel
+  ├── /api/*          serverless function (netlify/functions/api.ts) — auth/admin API
+  └── /admin           serverless function (netlify/functions/admin.ts) — connected admin panel
                            │
                            ▼
                     Supabase Postgres (free)
@@ -26,72 +27,88 @@ https://simatic-lad-studio.vercel.app/
   never force re-login.
 - Projects: unchanged — per-device localStorage, never on the server.
 
-## Why Vercel, not Render
+## Why Netlify, not Render or Vercel
 
-Render was the first choice, but it is **blocked**: on 2026-12-10 it
-demanded a credit card on file for identity verification (temporary
-$1 authorisation) before creating even a free service, and Navid has
-no international card. Nothing was created on Render and no card was
-entered. Vercel Hobby is free and needs no card; Navid already has a
-Vercel account via Google sign-in (famlysmna@gmail.com, connected
-2026-12-03, unused until now). `render.yaml` was deleted from this
-repo — do not recreate it.
+- **Render is blocked** (2026-12-10): it demands a credit card on file
+  for identity verification (temporary $1 authorisation) before creating
+  even a free service, and Navid has no international card. Nothing was
+  created on Render and no card was entered.
+- **Vercel is blocked** (2026-12-10): its login SMS verification does
+  not accept Iranian phone numbers; no project was created. The Vercel
+  route files (`vercel.json`, `api/`) are still in the repo as a fallback
+  — do not delete them, and do not try Vercel again until the phone
+  issue is resolved.
+- **Netlify Free is $0 forever** (300 credits/month, auto-recharge
+  disabled by default — verified on netlify.com/pricing, 2026-12-10):
+  sign-up with GitHub needs **no credit card and no phone/SMS
+  verification** (email verification only). Caveat from Netlify's own
+  support forum: an account can be flagged as spam by Netlify's
+  anti-fraud system and then asked for Stripe ID verification — that is
+  not a routine signup step, but if it happens Navid must complete it
+  himself or contact Netlify support; there is no workaround from here.
 
 ## Known free-tier limits (do not promise Navid otherwise)
 
-1. **Vercel Hobby has no sleep** (unlike Render free): cold starts are
-   ~1–3 s, not ~60 s. Serverless functions have a max duration
-   (configured 30 s here — if Vercel ever rejects that value on Hobby,
-   delete the `maxDuration` lines from vercel.json; the API calls are
-   fast and do not need it).
-2. **No persistent disk on serverless.** The file store
-   (`data/accounts.json` locally) is **local-dev only** — on Vercel it
+1. **No persistent disk on serverless.** The file store
+   (`data/accounts.json` locally) is **local-dev only** — on Netlify it
    lives in the OS temp dir and can vanish at any time. **Supabase
    (step 3) is required before inviting anyone**, otherwise approved
    users can disappear.
+2. **Netlify Functions on the free plan have a 10 s execution limit.**
+   The API calls are fast (single Supabase/PostgREST round-trips), so
+   this is fine; a slow Supabase cold start on the very first request
+   after idle could in theory approach it — if a request ever times out,
+   retry once.
 3. **No email verification yet.** Sign-up shows "waiting for approval";
    no code is emailed. That is the same placeholder as before, now with
    real server-side approval behind it.
-4. Hobby limits are generous for this app (100 GB bandwidth/month);
-   the user list is tiny (tens of accounts).
+4. Free-plan credits (300/month) cover this app easily: the user list
+   is tiny (tens of accounts) and logins are infrequent.
 
 ## Step 0 — put this code in GitHub (parent, browser)
 
 The working copy is `workspace/free-hosting/simatic-lad-studio-free/`.
 It is NOT pushed yet. Push it to `navvidreza/simatic-lad-studio`
-(main branch). Changed vs the pushed Render version (HEAD 815f93b):
+(main branch). Changed vs the pushed Vercel version
+(commits 94e398c/a7ffb1c/a2131f2/7e2ed01/39d7c73):
 
-- NEW: `vercel.json`, `api/index.ts`, `api/admin.ts`, `server/app.ts`,
-  `VERCEL-TEST-REPORT.md`
-- CHANGED: `server.ts` (thin launcher), `server/store.ts` (Vercel
-  temp-dir file store + warning), `src/config.ts` (comment),
-  `.env.example`, `.github/workflows/pages.yml` (comments),
-  `DEPLOY.md` (this file)
-- DELETED: `render.yaml` (Render is blocked — do not restore it)
+- NEW: `netlify.toml`, `netlify/functions/api.ts`,
+  `netlify/functions/admin.ts`, `NETLIFY-TEST-REPORT.md`
+- CHANGED: `server/app.ts` (CORS: Netlify origin added; /admin file
+  lookup tries several locations), `server/store.ts` (serverless
+  detection: NETLIFY/AWS_LAMBDA_FUNCTION_NAME), `src/config.ts`
+  (comment), `.env.example`, `DEPLOY.md` (this file)
+- CHANGED: `package.json` + `package-lock.json`
+  (new dependency `serverless-http` — wraps the Express app for
+  Netlify Functions)
 
-Keep `Dockerfile` (Arvan) in the repo — it is unused by this route
-and harmless. Do NOT commit `.env` or `data/` (they are gitignored).
+Keep `vercel.json`, `api/` (Vercel fallback) and `Dockerfile` (Arvan)
+in the repo — they are unused by this route and harmless. Do NOT
+commit `.env` or `data/` (they are gitignored).
 
-## Step 1 — Vercel project (parent, browser; Navid's Google sign-in)
+## Step 1 — Netlify project (parent, browser; Navid's GitHub sign-in)
 
-1. Sign in to Vercel (vercel.com) with **Google, famlysmna@gmail.com**
-   — Navid's existing account. No card is asked for on Hobby.
-2. Add New → Project → Import Git Repository →
-   `navvidreza/simatic-lad-studio`. Framework Preset should detect
-   **Vite**; `vercel.json` already sets the build command
-   (`npm ci --legacy-peer-deps && npm run build`) and output
-   directory (`dist`). No environment variables are needed for the
-   first deploy.
-3. Deploy. Note the production URL — expected
-   `https://simatic-lad-studio.vercel.app` (the exact subdomain
-   depends on the project name Vercel assigns; use the real one).
-4. Check `https://<your-app>.vercel.app/api/health` →
+1. Sign in to Netlify (netlify.com) with **GitHub, navvidreza** — the
+   free account. No card is asked for; no phone/SMS step exists at
+   signup (only email verification if asked).
+2. Add new project → Import an existing project → GitHub →
+   `navvidreza/simatic-lad-studio`. `netlify.toml` already sets the
+   build command (`npm ci --legacy-peer-deps && npm run build`) and
+   publish directory (`dist`). No environment variables are needed for
+   the first deploy.
+3. Deploy. Note the production URL — Netlify assigns a random name
+   unless the site name is set; set it to `simatic-lad-studio` in
+   Site settings → Site details → Change site name, so the URL is
+   `https://simatic-lad-studio.netlify.app` (the CORS default in
+   `server/app.ts` already allows exactly that origin; if a different
+   name is kept, add it to `CORS_ORIGINS` in the Netlify env vars).
+4. Check `https://<your-app>.netlify.app/api/health` →
    `{"ok":true,"store":"file",...}` (store is `file` until step 3).
    Open the site: splash → Login.
 
 ## Step 2 — first smoke test (parent, browser)
 
-1. Open the Vercel URL on a phone: splash → Login.
+1. Open the Netlify URL on a phone: splash → Login.
 2. Sign in as navid/matin with their existing passwords (unchanged).
    **The parent must NOT guess or enter Navid's password — Navid
    tests this himself.**
@@ -108,9 +125,9 @@ parent, using Navid's authorised sign-in):
    `app_users` and `app_sessions`).
 3. Project Settings → API → copy **Project URL** and the
    **service_role** key (secret — never put it in the frontend or git).
-4. Vercel → project → Settings → Environment Variables → add
+4. Netlify → project → Site settings → Environment variables → add
    `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, then redeploy
-   (Deployments → ⋯ → Redeploy).
+   (Deploys → Trigger deploy → Deploy site).
 5. Check `/api/health` → `"store":"supabase"`.
 6. Existing file-store users do NOT migrate automatically. If anyone
    registered before this step, they must re-register (or Navid
@@ -118,16 +135,16 @@ parent, using Navid's authorised sign-in):
 
 ## Step 4 — GitHub Pages (optional fallback; parent, browser)
 
-Only if Navid also wants the Pages address. The Vercel URL already
+Only if Navid also wants the Pages address. The Netlify URL already
 serves the whole app, so this is optional.
 
 1. Repo → Settings → Pages → Build and deployment → Source:
    **GitHub Actions**.
 2. Settings → Secrets and variables → Actions → Variables → New:
-   name `API_URL`, value the Vercel URL from step 1 (no trailing `/`).
+   name `API_URL`, value the Netlify URL from step 1 (no trailing `/`).
 3. Push to `main` (or re-run the `pages.yml` workflow). The site is
    `https://navvidreza.github.io/simatic-lad-studio/`.
-4. CORS already allows `navvidreza.github.io` to call the Vercel API.
+4. CORS already allows `navvidreza.github.io` to call the Netlify API.
 
 ## Step 5 — custom domain varaholding.ir (optional; needs Navid)
 
@@ -135,16 +152,16 @@ Domain `varaholding.ir` was registered 2026-12-10 (IRNIC, 1 year).
 It is in its 1–10 day IRNIC reservation period, so DNS cannot be
 managed until it is released — do not attempt this step before then.
 
-- Vercel → project → Settings → Domains → add `varaholding.ir`
-  (and `www.varaholding.ir`), then set the DNS records Vercel shows
-  (A / CNAME) in the domain panel. Vercel provisions free SSL.
+- Netlify → project → Domain management → Add a domain →
+  `varaholding.ir` (and `www.varaholding.ir`), then set the DNS
+  records Netlify shows in the domain panel. Netlify provisions free SSL.
 - CORS already allows `varaholding.ir` and `www.varaholding.ir`.
 
 ## Step 6 — approval flow test (Navid)
 
-1. On the Vercel site, Register with a test Gmail → screen says
+1. On the Netlify site, Register with a test Gmail → screen says
    "Waiting for Approval".
-2. Open `https://<your-app>.vercel.app/admin`, log in as navid → the
+2. Open `https://<your-app>.netlify.app/admin`, log in as navid → the
    test user is listed as `pending` → Approve (optionally VIP / expiry).
 3. The test user can now sign in; before approval the same login
    returns "waiting for approval". Suspend/reject/expire block login.
@@ -152,26 +169,28 @@ managed until it is released — do not attempt this step before then.
 
 ## What was tested locally (2026-12-10, file store)
 
-See `VERCEL-TEST-REPORT.md` in this folder for the exact commands and
-results: `npm run build` passes; the Vercel entry points
-(`api/index.ts`, `api/admin.ts`) were exercised through a local
-harness mimicking Vercel routing — health, sign-up → pending,
+See `NETLIFY-TEST-REPORT.md` in this folder for the exact commands and
+results: `npm run build` passes; the Netlify function entries
+(`netlify/functions/api.ts`, `netlify/functions/admin.ts`) were
+exercised through a local harness mimicking Netlify routing (both the
+redirect path `/api/...` and the direct function path
+`/.netlify/functions/api/...`) — health, sign-up → pending,
 login-before-approval → 403 `pending_approval`, admin approve via
 `ADMIN_TOKEN`, login-after-approval → 200, `/api/auth/me`, logout,
-suspend → 403, session surviving a server restart, `/admin` page 200,
-CORS allowing the Vercel + GitHub Pages origins and blocking an
-unrelated origin. The local launcher (`server.ts`, production mode)
-was also verified serving the built SPA + API. Built-in navid/matin
-login was NOT tested locally — their passwords are not recorded
-anywhere and must not be guessed; Navid tests them on the deployed
-site (step 2.2). The Supabase store was type-checked only (no
-Supabase project exists yet) — smoke-test it after step 3
+suspend → 403, session surviving a function-instance restart,
+`/admin` page 200, CORS allowing the Netlify + GitHub Pages origins
+and blocking an unrelated origin. The local launcher (`server.ts`,
+production mode) was also verified serving the built SPA + API.
+Built-in navid/matin login was NOT tested locally — their passwords
+are not recorded anywhere and must not be guessed; Navid tests them
+on the deployed site (step 2.2). The Supabase store was type-checked
+only (no Supabase project exists yet) — smoke-test it after step 3
 (`/api/health` should report `"store":"supabase"`).
 
 ## What this build deliberately does NOT do
 
-- Does not touch ArvanCloud, Render, the Telegram bot PLC simulator,
-  or any other AI Studio app.
+- Does not touch ArvanCloud, Render, Vercel, the Telegram bot PLC
+  simulator, or any other AI Studio app.
 - Does not change PLC logic (S_CU counter bug is still open, untouched).
 - Does not modify the existing admin artifact `admin-panel-simatic-lad`
   (it keeps its own separate registry). The connected panel for this

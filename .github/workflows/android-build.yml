@@ -123,7 +123,7 @@ jobs:
           s = s.replace(/versionName \"[^\"]*\"/, 'versionName \"1.0.' + run + '\"');
           if (!s.includes('signingConfigs')) {
             s = s.replace(/(buildTypes\s*\{)/, 'signingConfigs {\n        release {\n            storeFile file(\"release.keystore\")\n            storePassword System.getenv(\"ANDROID_KEYSTORE_PASSWORD\")\n            keyAlias System.getenv(\"ANDROID_KEY_ALIAS\")\n            keyPassword System.getenv(\"ANDROID_KEY_PASSWORD\")\n            storeType \"pkcs12\"\n        }\n    }\n    \$1');
-            s = s.replace(/(release\s*\{\s*\n(\s*)minifyEnabled false)/, '\$1\$2signingConfig signingConfigs.release');
+            s = s.replace(/(release\s*\{\s*\n(\s*)minifyEnabled false)/, '\$1\\n$2signingConfig signingConfigs.release');
           }
           fs.writeFileSync('android/app/build.gradle', s);
           console.log('versionCode=' + run + ' versionName=1.0.' + run);

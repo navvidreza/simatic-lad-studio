@@ -85,7 +85,7 @@ const DEFAULT_ACCOUNTS: AccountRecord[] = [
     username: 'navid',
     salt: 'c0fdb07d898f3d2e7e7ceed6cadf1c08',
     hashHex:
-      'de52666e3b21593e251c1c269f97dabb482c62c44a52d00adffee1776ea44acf95518590d2b3f67a6194521a855c109faa20c76b7d1772c28f072742d6bf918b',
+      'c6a13e30940f31a849ea34e3f63234a0d194dfa2cccae2e64451df2e18e8169b732271fe0dcdc27424909f922f96c8f9aaebade919a00edb1eb53f9305641bd7',
     isVip: true,
   },
   {

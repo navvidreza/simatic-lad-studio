@@ -6,3 +6,5 @@ coverage/
 *.log
 .env*
 !.env.example
+# Free-hosting auth store (contains password hashes + session tokens).
+data/

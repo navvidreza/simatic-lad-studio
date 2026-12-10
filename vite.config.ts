@@ -6,6 +6,9 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // Base path for static hosting. Default '/' (custom domain / same-origin).
+    // GitHub Pages project site: build with VITE_BASE_PATH=/simatic-lad-studio/
+    base: process.env.VITE_BASE_PATH || '/',
     plugins: [
       react(),
       tailwindcss(),

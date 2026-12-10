@@ -1,0 +1,34 @@
+# Render free web service for the SIMATIC LAD Studio Mobile auth/admin API.
+# Deploy: Render Dashboard -> New -> Web Service -> connect the
+# navvidreza/simatic-lad-studio repo (or this folder's repo) -> Render
+# detects this file. Free plan: 512 MB RAM, sleeps after 15 min idle,
+# 750 instance-hours/month, no persistent disk (see README).
+# The static SPA is NOT served from here in production; it lives on
+# GitHub Pages and calls this API (VITE_API_URL at Pages build time).
+services:
+  - type: web
+    name: simatic-lad-studio-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci --legacy-peer-deps && npm run build
+    startCommand: node server.ts
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      # Render sets PORT itself; do not hard-code it.
+      - key: CORS_ORIGINS
+        value: "https://navvidreza.github.io,https://varaholding.ir,https://www.varaholding.ir"
+      # Optional but RECOMMENDED (durable store). Leave unset to use the
+      # JSON file store (lost on Render restart). Fill in the Render
+      # dashboard after creating the free Supabase project:
+      # - key: SUPABASE_URL
+      #   sync: false
+      # - key: SUPABASE_SERVICE_ROLE_KEY
+      #   sync: false
+      # Optional bootstrap admin secret (strong random string). When set,
+      # /api/admin also accepts header X-Admin-Token with this value.
+      # When unset, only navid/matin sessions can use admin endpoints.
+      # - key: ADMIN_TOKEN
+      #   sync: false

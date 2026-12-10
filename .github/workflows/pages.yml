@@ -1,12 +1,12 @@
 name: Deploy static SPA to GitHub Pages
 # Static frontend for SIMATIC LAD Studio Mobile (free route).
-# The API is a separate Render free service; this workflow only builds
+# The API is a separate Vercel deployment; this workflow only builds
 # and publishes the Vite SPA. Requires, in the repo:
 #   Settings -> Pages -> Build and deployment -> Source: GitHub Actions
 #   Settings -> Secrets and variables -> Actions -> Variables:
-#     API_URL = https://<render-service-name>.onrender.com
+#     API_URL = https://<vercel-deployment>.vercel.app
 #   (If API_URL is unset, the build uses same-origin /api, i.e. the API
-#   must serve the SPA itself — that is the Render/Docker fallback.)
+#   must serve the SPA itself — that is the Vercel/Docker fallback.)
 # The repo for this is navvidreza/simatic-lad-studio; its Pages site is
 # https://navvidreza.github.io/simatic-lad-studio/ (project site, no
 # navvidreza.github.io repo access needed).

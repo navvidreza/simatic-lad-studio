@@ -197,8 +197,11 @@ export async function createApp(): Promise<{ app: Express; storeKind: string }> 
   // CORS: the static SPA lives on another origin (GitHub Pages / custom
   // domain), so the API must allow it. Default allow-list covers the
   // planned hosts; override with CORS_ORIGINS (comma-separated, or "*").
+  // Capacitor APK origins must be included: the APK's WebView sends
+  // Origin capacitor://localhost (Android) — without it the WebView
+  // blocks every API response and sign-up falls back to local-only.
   const corsOrigins = (process.env.CORS_ORIGINS ??
-    'https://navvidreza.github.io,https://varaholding.ir,https://www.varaholding.ir,https://simatic-lad-studio.netlify.app,https://simatic-lad-studio.vercel.app,http://localhost:3000,http://localhost:5173')
+    'https://navvidreza.github.io,https://varaholding.ir,https://www.varaholding.ir,https://simatic-lad-studio.netlify.app,https://simatic-lad-studio.vercel.app,http://localhost:3000,http://localhost:5173,capacitor://localhost,http://localhost,https://localhost')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);

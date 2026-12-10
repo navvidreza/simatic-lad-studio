@@ -2,8 +2,8 @@
 //
 // Two backends, one interface:
 //  - FileStore (default): a single JSON file, data/accounts.json.
-//    Works with zero setup and is what local testing uses. On Vercel
-//    (serverless, no persistent disk) this file is NOT durable — it
+//    Works with zero setup and is what local testing uses. On serverless
+//    (Netlify, no persistent disk) this file is NOT durable — it
 //    lives in the OS temp dir and can vanish at any time. Local dev
 //    only; production MUST use Supabase below.
 //  - SupabaseStore (REQUIRED for production): the same data in two
@@ -12,11 +12,13 @@
 //    when SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are set; see
 //    supabase/schema.sql. No Supabase account exists yet — Navid (or the
 //    parent agent) must create the free project and paste the keys into
-//    the Vercel project env vars. Until then the file store is used.
+//    the Netlify project env vars. Until then the file store is used.
 //
 // Render is NOT used: Render demands a credit card on file for identity
 // verification even for the free plan, and Navid has no international
-// card (blocked 2026-12-10). Vercel Hobby is free and needs no card.
+// card (blocked 2026-12-10). Vercel is NOT used either: its login SMS
+// verification does not accept Iranian phone numbers (blocked
+// 2026-12-10). The host is Netlify (free, no card, no phone check).
 // Render's own free Postgres is deliberately NOT used either: its free
 // database expires after 30 days, which would silently delete the
 // authorised-users list.
@@ -72,9 +74,9 @@ function normalise(data: unknown): StoreData {
 }
 
 // ---------------------------------------------------------------- file store
-// LOCAL DEV ONLY. On Vercel (serverless) there is no persistent disk, so
-// the file store is NOT durable there — Supabase is required in
-// production (see createStore below). On Vercel the file is kept under
+// LOCAL DEV ONLY. On serverless (Netlify/Vercel) there is no persistent
+// disk, so the file store is NOT durable there — Supabase is required in
+// production (see createStore below). On serverless the file is kept under
 // the OS temp dir so the API at least starts without crashing if
 // Supabase is not configured yet; data in it can vanish at any time.
 import fs from 'node:fs';
@@ -88,7 +90,7 @@ export class FileStore implements Store {
   constructor(filePath?: string) {
     this.filePath =
       filePath ??
-      (process.env.VERCEL
+      (isServerless()
         ? path.join(os.tmpdir(), 'simatic-lad-studio', 'accounts.json')
         : path.resolve(process.cwd(), 'data', 'accounts.json'));
   }
@@ -271,12 +273,19 @@ export function createStore(): Store {
         'SUPABASE_SERVICE_ROLE_KEY); falling back to the file store.'
     );
   }
-  if (process.env.VERCEL) {
+  if (isServerless()) {
     console.warn(
-      'WARNING: running on Vercel without Supabase — the file store ' +
+      'WARNING: running on serverless without Supabase — the file store ' +
         'is NOT durable on serverless (data can vanish at any time). ' +
         'Set SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY before inviting users.'
     );
   }
   return new FileStore();
+}
+
+/** True when running inside a serverless function (Netlify/Vercel). */
+function isServerless(): boolean {
+  return Boolean(
+    process.env.NETLIFY || process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
+  );
 }

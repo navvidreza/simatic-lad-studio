@@ -3,10 +3,14 @@
 //
 // Builds the Express app used by:
 //  1. server.ts (local dev / Docker) — serves the API + the built Vite SPA.
-//  2. api/index.ts (Vercel serverless) — serves the API; Vercel serves
-//     the SPA itself from dist/, same origin, so no CORS is needed there.
+//  2. netlify/functions/api.ts + admin.ts (Netlify serverless) — serve
+//     the API and the /admin panel; Netlify serves the SPA itself from
+//     dist/, same origin, so no CORS is needed there.
+//  3. api/index.ts + api/admin.ts (Vercel serverless, kept as a fallback
+//     — Vercel login is blocked for Navid: its SMS verification rejects
+//     Iranian phone numbers. Render is blocked too: it demands a card.)
 //
-// The file store is LOCAL-DEV ONLY. On Vercel (serverless, no disk)
+// The file store is LOCAL-DEV ONLY. On serverless (no disk)
 // Supabase Postgres (SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY) is the
 // required durable store — see server/store.ts and supabase/schema.sql.
 //
@@ -16,7 +20,7 @@
 //  - Signed-up users: stored via the store layer (server/store.ts).
 //    Default store is a JSON file (data/accounts.json); if SUPABASE_URL +
 //    SUPABASE_SERVICE_ROLE_KEY are set, Supabase Postgres is used instead
-//    (durable on Vercel serverless, where there is no persistent disk).
+//    (durable on serverless, where there is no persistent disk).
 //    Sign-ups start as `pending` and CANNOT log in until Navid (or matin)
 //    approves them in the admin panel (/admin). Approval can set VIP and
 //    an expiry date; suspend / reject / expiry block login again.
@@ -26,7 +30,7 @@
 //
 // Env vars:
 //  PORT (default 3000; local only), NODE_ENV, CORS_ORIGINS
-//  (comma-separated, default: GitHub Pages + varaholding.ir + Vercel + localhost),
+//  (comma-separated, default: GitHub Pages + varaholding.ir + Netlify + Vercel + localhost),
 //  SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (optional, recommended),
 //  ADMIN_TOKEN (optional bootstrap admin secret for the /api/admin API;
 //  when unset, only navid/matin sessions can use admin endpoints).
@@ -39,8 +43,26 @@ import express from 'express';
 import type { Express, NextFunction, Request, Response } from 'express';
 import { createStore, type Store, type StoreData, type StoredUser } from './store.ts';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+// Directory of this file, bundler-safe. Netlify Functions are bundled
+// as CJS (see netlify/functions/package.json), where esbuild replaces
+// `import.meta` with `{}` — so `fileURLToPath(import.meta.url)` throws
+// at bundle load and must never run at module top level in a bundle.
+// In a CJS bundle Node provides `__dirname` (the bundle directory); in
+// ESM (tsx local dev, Vercel) fall back to import.meta.url, evaluated
+// lazily inside the IIFE below so CJS never touches it.
+// The check runs through a direct eval so the bundler cannot statically
+// replace it, and the result is stored in `appDir` (not `__dirname`) so
+// the check never shadows the CJS variable it is testing for.
+// eslint-disable-next-line no-eval
+const appDir: string = (() => {
+  try {
+    const dir: unknown = eval('typeof __dirname === "string" ? __dirname : null');
+    if (typeof dir === 'string' && dir) return dir;
+  } catch {
+    // Not CJS — fall through to the ESM path below.
+  }
+  return path.dirname(fileURLToPath(import.meta.url));
+})();
 
 interface AccountRecord {
   username: string;
@@ -176,7 +198,7 @@ export async function createApp(): Promise<{ app: Express; storeKind: string }> 
   // domain), so the API must allow it. Default allow-list covers the
   // planned hosts; override with CORS_ORIGINS (comma-separated, or "*").
   const corsOrigins = (process.env.CORS_ORIGINS ??
-    'https://navvidreza.github.io,https://varaholding.ir,https://www.varaholding.ir,https://simatic-lad-studio.vercel.app,http://localhost:3000,http://localhost:5173')
+    'https://navvidreza.github.io,https://varaholding.ir,https://www.varaholding.ir,https://simatic-lad-studio.netlify.app,https://simatic-lad-studio.vercel.app,http://localhost:3000,http://localhost:5173')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
@@ -568,7 +590,17 @@ export async function createApp(): Promise<{ app: Express; storeKind: string }> 
   // ---------------------------------------------------------- admin web panel
   // Connected admin UI (replaces the old artifact's separate registry for
   // the free route). The artifact admin-panel-simatic-lad is NOT modified.
-  const adminPage = path.resolve(__dirname, 'admin.html');
+  // The panel file is read from disk, so resolve it from several candidate
+  // locations: in source layout it sits next to this file (server/); in a
+  // bundled serverless function (Netlify included_files / Vercel
+  // includeFiles) it may be under server/ relative to the bundle dir.
+  const adminPageCandidates = [
+    path.resolve(appDir, 'admin.html'),
+    path.resolve(appDir, 'server', 'admin.html'),
+    path.resolve(process.cwd(), 'server', 'admin.html'),
+    path.resolve(process.cwd(), 'admin.html'),
+  ];
+  const adminPage = adminPageCandidates.find((p) => fs.existsSync(p)) ?? adminPageCandidates[0];
   app.get('/admin', (_req, res) => {
     if (fs.existsSync(adminPage)) res.sendFile(adminPage);
     else res.status(404).json({ error: 'Admin panel not found' });

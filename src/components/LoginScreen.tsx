@@ -22,6 +22,7 @@ import {
   registerLocalAccount,
   verifyLocalAccountLogin,
 } from '../engine/projectStorage';
+import { verifyBuiltinAccountLogin } from '../engine/offlineAuth';
 
 export type { AuthSession };
 
@@ -176,6 +177,27 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         return;
       }
 
+      // Offline fallback (APK / no server): built-in operator accounts
+      // navid / matin, verified locally against the scrypt hashes in
+      // offlineAuth.ts. Only runs when the server did not accept the
+      // login; a wrong password still fails the offline check.
+      const builtinMatch = await verifyBuiltinAccountLogin(trimmedUser, password);
+      if (builtinMatch) {
+        const canonicalKey = builtinMatch.username.trim().toLowerCase();
+        clearPendingSignup();
+        setPendingSignup(null);
+        onLoginSuccess(
+          {
+            username: builtinMatch.username,
+            accountKey: canonicalKey,
+            token: `offline_${builtinMatch.username}`,
+            isVip: Boolean(builtinMatch.isVip),
+          },
+          rememberMe
+        );
+        return;
+      }
+
       // Local accounts are only a fallback when no API is configured
       // (local dev / same-origin build without the free API). When the
       // free API is configured, the server is authoritative: a local
@@ -202,6 +224,23 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       setError(data?.error || 'Wrong username or password');
       setPassword('');
     } catch {
+      // Offline fallback (APK / no server): built-in operator accounts.
+      const builtinMatch = await verifyBuiltinAccountLogin(trimmedUser, password);
+      if (builtinMatch) {
+        const canonicalKey = builtinMatch.username.trim().toLowerCase();
+        clearPendingSignup();
+        setPendingSignup(null);
+        onLoginSuccess(
+          {
+            username: builtinMatch.username,
+            accountKey: canonicalKey,
+            token: `offline_${builtinMatch.username}`,
+            isVip: Boolean(builtinMatch.isVip),
+          },
+          rememberMe
+        );
+        return;
+      }
       if (!API_CONFIGURED) {
         const localMatch = verifyLocalAccountLogin(trimmedUser, password);
         if (localMatch) {

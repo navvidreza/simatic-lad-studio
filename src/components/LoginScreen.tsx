@@ -15,6 +15,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { AuthSession, PendingSignupRecord } from '../types/plc';
+import { API_CONFIGURED, apiUrl } from '../config';
 import {
   clearPendingSignup,
   loadPendingSignup,
@@ -133,14 +134,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     setError(null);
 
     try {
-      const res = await fetch('/api/auth/login', {
+      const res = await fetch(apiUrl('/api/auth/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: trimmedUser, password }),
       });
 
       const data = (await res.json().catch(() => null)) as
-        | { token?: string; username?: string; isVip?: boolean; error?: string }
+        | { token?: string; username?: string; isVip?: boolean; error?: string; errorCode?: string }
         | null;
 
       if (res.ok && data?.token && data?.username) {
@@ -159,42 +160,65 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         return;
       }
 
-      // Check locally registered accounts stored in localStorage
-      const localMatch = verifyLocalAccountLogin(trimmedUser, password);
-      if (localMatch) {
-        const canonicalKey = localMatch.gmail.trim().toLowerCase();
-        clearPendingSignup();
-        setPendingSignup(null);
-        onLoginSuccess(
-          {
-            username: localMatch.fullName || localMatch.gmail,
-            accountKey: canonicalKey,
-            token: `local_${localMatch.id}`,
-            isVip: Boolean(localMatch.isVip),
-          },
-          rememberMe
-        );
+      if (data?.errorCode === 'pending_approval') {
+        setError('Your registration is waiting for Navid\u2019s approval.');
+        setPassword('');
         return;
+      }
+      if (data?.errorCode === 'suspended') {
+        setError('This account is suspended.');
+        setPassword('');
+        return;
+      }
+      if (data?.errorCode === 'expired') {
+        setError('This account has expired. Ask Navid to renew it.');
+        setPassword('');
+        return;
+      }
+
+      // Local accounts are only a fallback when no API is configured
+      // (local dev / same-origin build without the free API). When the
+      // free API is configured, the server is authoritative: a local
+      // sign-up that was never approved must NOT log in.
+      if (!API_CONFIGURED) {
+        const localMatch = verifyLocalAccountLogin(trimmedUser, password);
+        if (localMatch) {
+          const canonicalKey = localMatch.gmail.trim().toLowerCase();
+          clearPendingSignup();
+          setPendingSignup(null);
+          onLoginSuccess(
+            {
+              username: localMatch.fullName || localMatch.gmail,
+              accountKey: canonicalKey,
+              token: `local_${localMatch.id}`,
+              isVip: Boolean(localMatch.isVip),
+            },
+            rememberMe
+          );
+          return;
+        }
       }
 
       setError(data?.error || 'Wrong username or password');
       setPassword('');
     } catch {
-      const localMatch = verifyLocalAccountLogin(trimmedUser, password);
-      if (localMatch) {
-        const canonicalKey = localMatch.gmail.trim().toLowerCase();
-        clearPendingSignup();
-        setPendingSignup(null);
-        onLoginSuccess(
-          {
-            username: localMatch.fullName || localMatch.gmail,
-            accountKey: canonicalKey,
-            token: `local_${localMatch.id}`,
-            isVip: Boolean(localMatch.isVip),
-          },
-          rememberMe
-        );
-        return;
+      if (!API_CONFIGURED) {
+        const localMatch = verifyLocalAccountLogin(trimmedUser, password);
+        if (localMatch) {
+          const canonicalKey = localMatch.gmail.trim().toLowerCase();
+          clearPendingSignup();
+          setPendingSignup(null);
+          onLoginSuccess(
+            {
+              username: localMatch.fullName || localMatch.gmail,
+              accountKey: canonicalKey,
+              token: `local_${localMatch.id}`,
+              isVip: Boolean(localMatch.isVip),
+            },
+            rememberMe
+          );
+          return;
+        }
       }
       setError('Unable to sign in right now. Please try again.');
     } finally {
@@ -202,7 +226,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     }
   };
 
-  const handleSignUpSubmit = (e: React.FormEvent) => {
+  const handleSignUpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = fullName.trim();
     const trimmedGmail = gmail.trim().toLowerCase();
@@ -222,6 +246,44 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
 
     setSignupError(null);
     setVerifyNotice(null);
+
+    // Free API configured: the registration goes to the server as
+    // `pending`. Navid approves it in /admin; only then can it sign in.
+    if (API_CONFIGURED) {
+      try {
+        const res = await fetch(apiUrl('/api/auth/signup'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fullName: trimmedName,
+            gmail: trimmedGmail,
+            password: signupPassword,
+            isVip: signupIsVip,
+          }),
+        });
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        if (!res.ok) {
+          setSignupError(data?.error || 'Registration failed. Please try again.');
+          return;
+        }
+        setPendingSignup({
+          fullName: trimmedName,
+          gmail: trimmedGmail,
+          isVip: signupIsVip,
+          status: 'pending_approval',
+          createdAt: Date.now(),
+        });
+        setVerificationCode('');
+        return;
+      } catch {
+        // API unreachable: fall through to the local-only registration
+        // below so the user is not left with nothing. Note: a local-only
+        // registration cannot sign in while the API is configured — it
+        // must be re-submitted once the API is reachable.
+        setVerifyNotice('The server could not be reached, so this registration was saved on this device only. Please re-register when you are online so Navid can approve it.');
+      }
+    }
+
     const created = registerLocalAccount({
       fullName: trimmedName,
       gmail: trimmedGmail,
@@ -246,7 +308,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       return;
     }
     setVerifyNotice(
-      'Server-side code verification via the Arvan API is not connected yet. Your registration details are saved locally; you can sign in under Sign In with your Gmail and password.'
+      'Server-side code verification is not connected yet. Your registration details are saved locally; you can sign in under Sign In with your Gmail and password.'
     );
   };
 
@@ -555,7 +617,38 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             </p>
           </form>
         ) : pendingSignup ? (
-          /* Verification-code entry step (placeholder pending Arvan API wiring) */
+          pendingSignup.status === 'pending_approval' ? (
+          /* Waiting for Navid's approval (free API sign-up) */
+          <div className="px-6 pt-4 pb-6 space-y-4">
+            <h1 className="text-2xl font-bold tracking-tight text-white text-center">
+              Waiting for Approval
+            </h1>
+            <div className="rounded-2xl bg-[#1F2328]/80 border border-[#3A3F45] p-3.5 space-y-1.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-white">
+                <CheckCircle2 className="w-4 h-4 text-[#E8EAED] shrink-0" />
+                <span>Registration received</span>
+              </div>
+              <p className="text-xs text-[#E8EAED] leading-relaxed">
+                Your registration for{' '}
+                <span className="font-mono font-semibold text-white break-all">
+                  {pendingSignup.gmail}
+                </span>{' '}
+                ({pendingSignup.fullName}
+                {pendingSignup.isVip ? ', VIP requested' : ''}) was sent to
+                Navid. You can sign in after he approves it in the admin panel.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleModeSwitch('signin', pendingSignup.gmail)}
+              className="w-full min-h-[48px] px-6 rounded-full bg-[#3A3F45] hover:bg-[#464C54] text-white border border-[#4A5058] text-sm font-bold shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+            >
+              <LogIn className="w-4 h-4 shrink-0" />
+              <span>Go to Sign In</span>
+            </button>
+          </div>
+          ) : (
+          /* Verification-code entry step (local-only sign-up, no server) */
           <form onSubmit={handleVerifyCodeSubmit} className="px-6 pt-4 pb-6 space-y-4" noValidate>
             <h1 className="text-2xl font-bold tracking-tight text-white text-center">
               Verify Gmail
@@ -576,7 +669,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               </p>
               <p className="text-[11px] text-[#9AA0A6] leading-snug pt-1 border-t border-[#3A3F45]">
                 Placeholder mode: pending sign-up and VIP status are stored locally only. Email
-                sending and server-side approval will be connected later via the Arvan API.
+                sending and server-side approval will be connected later via the free API.
               </p>
             </div>
 
@@ -643,6 +736,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               </button>
             </div>
           </form>
+          )
         ) : (
           /* Sign Up Form with Admin VIP checkbox in frosted glass card */
           <form onSubmit={handleSignUpSubmit} className="px-6 pt-4 pb-6 space-y-3.5" noValidate>

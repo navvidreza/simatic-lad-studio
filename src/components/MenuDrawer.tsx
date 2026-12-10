@@ -3,6 +3,7 @@ import { Network, PresetProgram, SchematicTheme } from '../types/plc';
 import { generateProgramSTL } from '../engine/stlGenerator';
 import type { ProgramValidationSummary } from '../engine/siemensRules';
 import { PRESET_PROGRAMS } from '../data/presets';
+import { apiUrl } from '../config';
 import {
   AlertCircle,
   AlertTriangle,
@@ -30,7 +31,7 @@ import {
   User,
 } from 'lucide-react';
 
-export type MenuSection = 'stl' | 'rules' | 'presets' | 'symbols' | 'system' | 'contact';
+export type MenuSection = 'stl' | 'rules' | 'presets' | 'symbols' | 'system' | 'contact' | 'admin';
 
 interface MenuDrawerProps {
   networks: Network[];
@@ -132,7 +133,9 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
     symbols: 'Symbols',
     system: 'PLC',
     contact: 'Contact Us',
+    admin: 'Admin Panel',
   };
+  const isAdminUser = ['navid', 'matin'].includes(username.trim().toLowerCase());
 
   if (isMinimized) {
     return (
@@ -222,6 +225,9 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
               { id: 'symbols', label: 'Symbols', icon: Tag },
               { id: 'system', label: 'PLC', icon: RotateCcw },
               { id: 'contact', label: 'Contact Us', icon: MessageCircle },
+              ...(isAdminUser
+                ? [{ id: 'admin', label: 'Admin Panel', icon: ShieldCheck } as const]
+                : []),
             ] as const
           ).map((item) => {
             const Icon = item.icon;
@@ -642,6 +648,34 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   <ExternalLink className="w-4 h-4 text-[#9AA0A6] shrink-0" />
                 </a>
               </div>
+            </div>
+          )}
+          {section === 'admin' && isAdminUser && (
+            <div className="space-y-3">
+              <div className="space-y-0.5">
+                <h3 className="text-xs font-semibold text-white">پنل مدیریت</h3>
+                <p className="text-xs text-[#9AA0A6]">
+                  تایید و مدیریت حساب‌های ثبت‌نام‌شده — فقط نوید و متین. پنل به همان API سرور وصل است؛
+                  ثبت‌نام‌های در انتظار، تایید، رد، تعلیق، VIP و تمدید از آنجا انجام می‌شود.
+                </p>
+              </div>
+              <a
+                href={apiUrl('/admin')}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[56px] p-3 rounded-lg bg-[#22C55E] hover:bg-[#1eb356] text-white flex items-center justify-between gap-3 transition-colors"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <ShieldCheck className="w-5 h-5 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold truncate">باز کردن پنل مدیریت</div>
+                    <div className="text-[11px] opacity-90 truncate" dir="ltr">
+                      {apiUrl('/admin')}
+                    </div>
+                  </div>
+                </div>
+                <ExternalLink className="w-4 h-4 shrink-0" />
+              </a>
             </div>
           )}
         </div>

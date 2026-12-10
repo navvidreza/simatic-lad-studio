@@ -11,9 +11,12 @@
 #    install app-debug.apk on the phone (allow "Install unknown apps").
 #
 # Notes (2026-12-10): the build uses CAPACITOR_BUILD=1 so Vite emits
-# relative asset paths ('./') for the Capacitor WebView. The web app
-# itself needs no server in the APK: navid/matin log in offline via
-# src/engine/offlineAuth.ts (scrypt-js, raw-bytes salt scheme).
+# relative asset paths ('./') for the Capacitor WebView. The APK is
+# CONNECTED to the live API: VITE_API_URL points at the Netlify
+# deployment, so login / sign-up / approval go through the server and
+# Navid (admin) checks every user — the whole point of the server.
+# Offline built-in login (src/engine/offlineAuth.ts) is only a fallback
+# when the server cannot be reached (no internet).
 name: Build Android APK (debug)
 
 on:
@@ -58,7 +61,7 @@ jobs:
       - name: Type-check and build web app (Capacitor relative paths)
         run: |
           npx tsc --noEmit
-          CAPACITOR_BUILD=1 npm run build
+          CAPACITOR_BUILD=1 VITE_API_URL=https://simatic-lad-studio.netlify.app npm run build
 
       - name: Add Android platform and sync web assets
         run: |

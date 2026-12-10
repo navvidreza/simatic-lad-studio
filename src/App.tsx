@@ -62,6 +62,8 @@ import { MenuDrawer, MenuSection } from './components/MenuDrawer';
 import { BottomNav } from './components/BottomNav';
 import { AuthSession, LoginScreen } from './components/LoginScreen';
 import { SplashScreen } from './components/SplashScreen';
+import { PermissionsGate, permissionsAccepted } from './components/PermissionsGate';
+import { Capacitor } from '@capacitor/core';
 import { ProjectsScreen } from './components/ProjectsScreen';
 import { apiUrl } from './config';
 import {
@@ -1273,6 +1275,11 @@ function SimaticWorkspace({
 export default function App() {
   // Always show VARA splash on every fresh load.
   const [showSplash, setShowSplash] = useState<boolean>(true);
+  // First-run permissions gate (native APK only): the user grants
+  // notifications/files themselves before reaching login. Shown once.
+  const [showPermissions, setShowPermissions] = useState<boolean>(
+    () => Capacitor.isNativePlatform() && !permissionsAccepted()
+  );
   // Restore persisted non-password session from localStorage until the user presses Log out.
   const [authSession, setAuthSession] = useState<AuthSession | null>(() => loadAuthSession());
   // Per-account saved projects loaded for the signed-in account and cleared on logout.
@@ -1342,6 +1349,10 @@ export default function App() {
 
   if (showSplash) {
     return <SplashScreen onComplete={() => setShowSplash(false)} />;
+  }
+
+  if (showPermissions) {
+    return <PermissionsGate onComplete={() => setShowPermissions(false)} />;
   }
 
   if (!authSession) {

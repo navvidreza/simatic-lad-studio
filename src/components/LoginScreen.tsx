@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
+  AtSign,
   CheckCircle2,
   Cpu,
   Crown,
@@ -99,6 +100,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
 
   // Sign Up state (pending local registration + placeholder Gmail verification step)
   const [fullName, setFullName] = useState('');
+  const [signupUsername, setSignupUsername] = useState('');
   const [gmail, setGmail] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [showSignupPassword, setShowSignupPassword] = useState(false);
@@ -268,10 +270,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const handleSignUpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = fullName.trim();
+    const trimmedUsername = signupUsername.trim().toLowerCase();
     const trimmedGmail = gmail.trim().toLowerCase();
 
     if (!trimmedName) {
       setSignupError('Please enter your full name.');
+      return;
+    }
+    if (!/^[a-z0-9_]{3,20}$/.test(trimmedUsername)) {
+      setSignupError('Please choose a username: 3-20 characters, letters, numbers or underscore.');
       return;
     }
     if (!trimmedGmail || !GMAIL_REGEX.test(trimmedGmail)) {
@@ -295,6 +302,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             fullName: trimmedName,
+            username: trimmedUsername,
             gmail: trimmedGmail,
             password: signupPassword,
             isVip: signupIsVip,
@@ -554,7 +562,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                       setUsername(e.target.value);
                       if (error) setError(null);
                     }}
-                    placeholder="Username"
+                    placeholder="Username or Gmail"
                     disabled={isSubmitting}
                     className="w-full min-h-[48px] pl-11 pr-4 rounded-full bg-[#1F2328]/75 border border-[#4A5058] focus:border-[#E8EAED] focus:bg-[#1F2328]/90 focus:outline-none text-sm text-white placeholder:text-[#9AA0A6] transition-colors"
                   />
@@ -804,6 +812,34 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                     className="w-full min-h-[48px] pl-11 pr-4 rounded-full bg-[#1F2328]/75 border border-[#4A5058] focus:border-[#E8EAED] focus:bg-[#1F2328]/90 focus:outline-none text-sm text-white placeholder:text-[#9AA0A6] transition-colors"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label htmlFor="signup-username" className="sr-only">
+                  Username
+                </label>
+                <div className="relative flex items-center">
+                  <AtSign className="w-4 h-4 text-[#E8EAED] absolute left-4 pointer-events-none" />
+                  <input
+                    id="signup-username"
+                    name="signupUsername"
+                    type="text"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    value={signupUsername}
+                    onChange={(e) => {
+                      setSignupUsername(e.target.value);
+                      if (signupError) setSignupError(null);
+                    }}
+                    placeholder="Username (for sign in, e.g. arminn)"
+                    className="w-full min-h-[48px] pl-11 pr-4 rounded-full bg-[#1F2328]/75 border border-[#4A5058] focus:border-[#E8EAED] focus:bg-[#1F2328]/90 focus:outline-none text-sm text-white placeholder:text-[#9AA0A6] font-mono transition-colors"
+                  />
+                </div>
+                <p className="text-[11px] text-[#9AA0A6] leading-snug mt-1.5 px-4">
+                  3-20 characters, letters, numbers or underscore. If it is taken, choose another one.
+                </p>
               </div>
 
               <div>

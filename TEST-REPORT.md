@@ -1,5 +1,11 @@
 # Test report — free-hosting build (2026-12-10)
 
+> NOTE (2026-12-10): the Render route documented below is SUPERSEDED.
+> Render demanded a credit card even for the free plan, and Navid has
+> no international card — see `VERCEL-TEST-REPORT.md` and `DEPLOY.md`
+> for the Vercel (no-card) build, which is the current route. This file
+> is kept as the record of the Render-era local tests.
+
 Working copy: `workspace/free-hosting/simatic-lad-studio-free/`
 Source: AI Studio export 2026-12-09 22:47 (`workspace/arvan-deploy/simatic-lad-studio-latest/`).
 All tests run locally on this VM, Node v24.22.1, file store.

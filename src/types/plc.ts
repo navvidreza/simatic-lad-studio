@@ -289,7 +289,9 @@ export interface PendingSignupRecord {
   fullName: string;
   gmail: string;
   isVip: boolean;
-  status: 'pending_verification';
+  // 'pending_verification': legacy local-only sign-up (no server).
+  // 'pending_approval': server sign-up received, waiting for Navid's approval.
+  status: 'pending_verification' | 'pending_approval';
   createdAt: number;
 }
 

@@ -63,6 +63,7 @@ import { BottomNav } from './components/BottomNav';
 import { AuthSession, LoginScreen } from './components/LoginScreen';
 import { SplashScreen } from './components/SplashScreen';
 import { ProjectsScreen } from './components/ProjectsScreen';
+import { apiUrl } from './config';
 import {
   clearAuthSession,
   createNewSavedProject,
@@ -1330,7 +1331,7 @@ export default function App() {
     setProjects([]);
     setActiveProjectId(null);
     if (token && !token.startsWith('local_')) {
-      void fetch('/api/auth/logout', {
+      void fetch(apiUrl('/api/auth/logout'), {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       }).catch(() => {

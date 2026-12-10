@@ -2,11 +2,17 @@
 //
 // The APK runs the static web build with no Express server, so
 // POST /api/auth/login is unreachable on the phone. This module verifies
-// those two accounts locally in the browser using the SAME salted scrypt
-// hashes as server.ts DEFAULT_ACCOUNTS (copied verbatim — no plaintext
-// passwords are stored here, and no account or password was changed).
-// Locally registered Gmail accounts are handled separately by
-// verifyLocalAccountLogin() in projectStorage.ts.
+// those two accounts locally in the browser with scrypt-js.
+//
+// IMPORTANT — two different salt encodings exist in this codebase, and
+// they produce DIFFERENT hashes from the same password:
+//   - server.ts / server/app.ts (Node): crypto.scryptSync(password, salt, 64)
+//     where `salt` is the hex STRING (UTF-8 bytes of the hex characters).
+//   - this module (scrypt-js): the salt is the RAW BYTES of the hex string.
+// The hashHex values below are the RAW-BYTES-scheme hashes, verified
+// against scrypt-js (N=16384, r=8, p=1, dkLen=64). Do NOT copy the
+// server hashes here — they will not verify. No plaintext password is
+// stored here, and no account or password was changed.
 import { scrypt } from 'scrypt-js';
 
 interface BuiltinAccount {
@@ -28,7 +34,7 @@ const BUILTIN_ACCOUNTS: BuiltinAccount[] = [
     username: 'matin',
     salt: '7281670b9e8b079af699b11c1f9d6bf7',
     hashHex:
-      'dc9144ff3bc18cc1a2896c87fa64439f3b7716005d4ff15072e7f2b76a750cebf216a5cd5fa93db35192e102529bf70daec99c4d29fda58ef39dc6c1b6eb79f8',
+      '407a59b82f3920426e4a5059f1a19658fabcb6ef40c64a6c4ff285d55535277d44809b993445be3d5dc4c627efedd4cb7428ae45572f1e2634bdd98190d0bd5d',
     isVip: true,
   },
 ];
@@ -41,7 +47,7 @@ function hexToBytes(hex: string): Uint8Array {
   return out;
 }
 
-/** Node crypto.scryptSync(password, salt, 64) defaults: N=16384, r=8, p=1. */
+/** scrypt-js with raw-bytes salt: N=16384, r=8, p=1, dkLen=64. */
 export async function verifyBuiltinAccountLogin(
   rawUsername: string,
   password: string

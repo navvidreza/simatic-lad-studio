@@ -1,8 +1,8 @@
 // Auth API base URL for the frontend.
 // - Same-origin (empty): used when the API serves the SPA itself
-//   (local dev, Arvan/Docker build, or the Render service's own URL).
-// - Absolute URL: set VITE_API_URL at build time, e.g. the Render free
-//   web-service URL, when the SPA is hosted statically on GitHub Pages.
+//   (local dev, Docker, or Vercel — SPA + API share one origin there).
+// - Absolute URL: set VITE_API_URL at build time, e.g. the Vercel
+//   deployment URL, when the SPA is hosted statically on GitHub Pages.
 export const API_BASE: string = (
   (import.meta.env.VITE_API_URL as string | undefined) ?? ''
 ).replace(/\/$/, '');

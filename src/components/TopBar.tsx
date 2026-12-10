@@ -25,7 +25,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onBackToProjects,
 }) => {
   return (
-    <header className="w-full shrink-0 bg-[#23272C] border-b border-[#3A3F45] select-none z-30">
+    <header className="pt-safe w-full shrink-0 bg-[#23272C] border-b border-[#3A3F45] select-none z-30">
       <div className="w-full max-w-6xl mx-auto px-2.5 sm:px-4 pt-1.5 pb-1.5 flex flex-col md:flex-row md:items-center md:justify-between gap-1.5 md:gap-4">
         {/* Brand line with Back to Projects */}
         <div className="flex items-center justify-between gap-2 min-w-0">
@@ -58,15 +58,16 @@ export const TopBar: React.FC<TopBarProps> = ({
             aria-pressed={isRunning}
             className="run-button min-h-[44px] px-3 rounded-lg font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-opacity hover:opacity-90 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer border bg-[#22C55E] text-white border-[#22C55E]"
           >
+            {/* The button shows the ACTION: STOP while running, RUN while stopped. */}
             {isRunning ? (
-              <>
-                <Play className="w-3.5 h-3.5 fill-current shrink-0 text-white" />
-                <span>RUN</span>
-              </>
-            ) : (
               <>
                 <Square className="w-3.5 h-3.5 fill-current shrink-0 text-white" />
                 <span>STOP</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-3.5 h-3.5 fill-current shrink-0 text-white" />
+                <span>RUN</span>
               </>
             )}
           </button>

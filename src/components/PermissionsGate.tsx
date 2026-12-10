@@ -117,7 +117,7 @@ export const PermissionsGate: React.FC<PermissionsGateProps> = ({ onComplete }) 
   };
 
   return (
-    <div dir="rtl" className="fixed inset-0 z-50 w-full h-[100dvh] bg-[#1F2328] flex flex-col items-center justify-center overflow-y-auto px-6 py-8">
+    <div dir="rtl" className="pt-safe fixed inset-0 z-50 w-full h-[100dvh] bg-[#1F2328] flex flex-col items-center justify-center overflow-y-auto px-6 py-8">
       <div className="w-full max-w-sm">
         <h1 className="text-xl font-bold text-[#E8EAED] text-center">دسترسی‌های برنامه</h1>
         <p className="text-sm text-[#9AA0A6] leading-7 text-center mt-2">

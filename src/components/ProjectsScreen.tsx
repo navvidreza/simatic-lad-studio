@@ -77,7 +77,7 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({
   return (
     <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden flex flex-col bg-[#1F2328] text-[#E8EAED]">
       {/* Top Header */}
-      <header className="w-full shrink-0 bg-[#23272C] border-b border-[#3A3F45]">
+      <header className="pt-safe w-full shrink-0 bg-[#23272C] border-b border-[#3A3F45]">
         <div className="w-full max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-lg bg-[#2A2E33] border border-[#3A3F45] flex items-center justify-center text-[#E8EAED] shrink-0">

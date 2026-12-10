@@ -1,3 +1,6 @@
+# .dockerignore for the Koyeb build (replaces the repo-root one).
+# Same as the Arvan version, plus data/ — a local data/accounts.json
+# (file store, local-dev only) must never leak into the image.
 node_modules
 dist
 build
@@ -10,3 +13,4 @@ coverage
 .env.local
 .env.*
 !.env.example
+data/

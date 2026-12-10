@@ -1,0 +1,85 @@
+# SIMATIC LAD Studio Mobile — Koyeb deployment definition (koyeb.yaml)
+#
+# App-level format: put this file at the REPO ROOT (navvidreza/simatic-lad-studio)
+# next to the Dockerfile. It is the declarative equivalent of the dashboard
+# settings in DEPLOY-KOYEB.md — if Koyeb rejects any field here, use the
+# dashboard settings in DEPLOY-KOYEB.md instead; they are authoritative.
+#
+# Cost: $0 — free instance (512 MB RAM, 0.1 vCPU, Frankfurt). No card is
+# needed for the free tier according to several guides, but Koyeb's own FAQ
+# says a card is required for fraud prevention — Navid tries the signup and
+# STOPS immediately if a card is asked (see DEPLOY-KOYEB.md step 1).
+#
+# IMPORTANT — deploy this ONLY together with the fixed Dockerfile in this
+# folder. The repo-root Dockerfile (Arvan version, 2026-12-09) has two bugs
+# that break a Koyeb deploy (verified locally 2026-12-10):
+#   1. Its runtime stage never copies server/ — the container crashes on
+#      boot with ERR_MODULE_NOT_FOUND (server/app.ts missing).
+#   2. It serves the full Vite SPA from dist/ — but Navid decided the web
+#      app is NOT live (placeholder only); only the API moves.
+# The fixed Dockerfile in this folder corrects both. Do NOT deploy the old one.
+#
+# Secrets are NEVER in this file. SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+# and ADMIN_TOKEN are set in the Koyeb dashboard (Service -> Environment
+# variables) — see DEPLOY-KOYEB.md step 3.
+
+name: simatic-lad-studio
+
+services:
+  - name: api
+    type: web
+
+    # Build from the GitHub repo with the (fixed) Dockerfile at repo root.
+    git:
+      repository: github.com/navvidreza/simatic-lad-studio
+      branch: main
+    dockerfile: Dockerfile
+
+    # Frankfurt — closest region to the users, and one of the two regions
+    # the free instance type is available in.
+    regions:
+      - fra
+
+    # Free instance: 512 MB RAM, 0.1 vCPU. Scales to zero after 1h idle
+    # (cold start on the first request after idle — see DEPLOY-KOYEB.md).
+    instance_types:
+      - type: free
+
+    # One instance; the free tier cannot scale out anyway.
+    scaling:
+      min: 1
+      max: 1
+
+    # The container listens on $PORT (8000). Koyeb sets PORT automatically
+    # from the port declared here; it is also set explicitly in env below.
+    ports:
+      - port: 8000
+        protocol: http
+
+    # All traffic goes to the API container (it serves /api/*, /admin and
+    # the placeholder page at /).
+    routes:
+      - path: /
+        port: 8000
+
+    env:
+      - name: NODE_ENV
+        value: production
+      - name: PORT
+        value: "8000"
+      # CORS_ORIGINS is intentionally NOT set: the code default already
+      # allows the APK WebView (capacitor://localhost) and the GitHub Pages
+      # admin panel (https://navvidreza.github.io). Set it only if a new
+      # caller origin is needed (comma-separated list, or "*").
+      # Secrets (set in the dashboard, never here):
+      #   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ADMIN_TOKEN (optional)
+
+    # Koyeb's own health check (the Dockerfile HEALTHCHECK is ignored by
+    # Koyeb). /api/health must return {"ok":true,"store":"supabase"}.
+    health_checks:
+      - grace_period: 30s
+        interval: 30s
+        timeout: 5s
+        http:
+          port: 8000
+          path: /api/health

@@ -441,6 +441,24 @@ export async function createApp(): Promise<{ app: Express; storeKind: string }> 
       res.status(401).json({ error: 'Session expired' });
       return;
     }
+    // A remembered session must not survive its account: if the account
+    // was deleted, suspended, rejected or expired, the session is dead
+    // even though the token is still stored on the device.
+    if (!ADMIN_USERNAMES.has(session.username.toLowerCase())) {
+      const data = await store.load();
+      const user = data.users.find(
+        (u) => u.gmail === session.accountKey || u.username === session.username
+      );
+      if (
+        !user ||
+        user.status !== 'approved' ||
+        (user.expiresAt != null && Date.now() >= user.expiresAt)
+      ) {
+        await destroySession(token);
+        res.status(401).json({ error: 'Session expired' });
+        return;
+      }
+    }
     res.status(200).json({ username: session.username, isVip: session.isVip });
   });
 
@@ -529,6 +547,10 @@ export async function createApp(): Promise<{ app: Express; storeKind: string }> 
     if (body?.expiresAt === null || typeof body?.expiresAt === 'number') user.expiresAt = body.expiresAt as number | null;
     if (typeof body?.status === 'string' && ['pending', 'approved', 'suspended', 'rejected'].includes(body.status)) {
       user.status = body.status as StoredUser['status'];
+      // Same as suspend/reject: a non-approved status kills live sessions.
+      if (user.status !== 'approved') {
+        data.sessions = data.sessions.filter((s) => s.accountKey !== user.gmail && s.username !== user.username);
+      }
     }
     user.updatedAt = Date.now();
     await store.save(data);

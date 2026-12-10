@@ -9,8 +9,9 @@
 # verification — that is not a routine signup step, but if it happens,
 # Navid must complete it himself or contact Netlify support.
 #
-# What this deploys:
-#   dist/            static Vite SPA (projects stay in each device's localStorage)
+# What this deploys (2026-12-10, Navid's decision):
+#   public-api/      placeholder page ONLY — the web app is NOT live here.
+#                    The app is the APK; this site exists ONLY for the API.
 #   /.netlify/functions/api    auth/admin API (Express app, server/app.ts)
 #   /.netlify/functions/admin  connected admin panel (/admin, server/admin.html)
 #   Supabase Postgres (free) is the durable store — set SUPABASE_URL +
@@ -24,7 +25,7 @@
 
 [build]
   command = "npm ci --legacy-peer-deps && npm run build"
-  publish = "dist"
+  publish = "public-api"
 
 [functions]
   directory = "netlify/functions"
@@ -45,7 +46,7 @@
   to = "/.netlify/functions/admin"
   status = 200
 
-# SPA fallback: any other path serves the app shell (client-side routing).
+# Any other path serves the placeholder page (the web app is not live here).
 [[redirects]]
   from = "/*"
   to = "/index.html"

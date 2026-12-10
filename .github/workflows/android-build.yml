@@ -5,10 +5,15 @@
 # How it is used:
 # 1. Upload this file to the repo at .github/workflows/android-build.yml
 #    (GitHub website upload — the connector cannot write workflow files).
-# 2. Upload the new app source over the repo (see ../UPLOAD_TO_GITHUB.md).
-# 3. Run it from the repo's Actions tab (workflow_dispatch), or push to main.
-# 4. Download "simatic-lad-studio-debug-apk" from the finished run and
+# 2. Run it from the repo's Actions tab (workflow_dispatch), or push to main
+#    with a src/** change.
+# 3. Download "simatic-lad-studio-debug-apk" from the finished run and
 #    install app-debug.apk on the phone (allow "Install unknown apps").
+#
+# Notes (2026-12-10): the build uses CAPACITOR_BUILD=1 so Vite emits
+# relative asset paths ('./') for the Capacitor WebView. The web app
+# itself needs no server in the APK: navid/matin log in offline via
+# src/engine/offlineAuth.ts (scrypt-js, raw-bytes salt scheme).
 name: Build Android APK (debug)
 
 on:
@@ -48,12 +53,12 @@ jobs:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
 
       - name: Install dependencies
-        run: npm install --legacy-peer-deps
+        run: npm ci --legacy-peer-deps
 
-      - name: Type-check and build web app
+      - name: Type-check and build web app (Capacitor relative paths)
         run: |
           npx tsc --noEmit
-          npm run build
+          CAPACITOR_BUILD=1 npm run build
 
       - name: Add Android platform and sync web assets
         run: |

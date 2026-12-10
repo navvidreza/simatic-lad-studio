@@ -113,10 +113,11 @@ const MAX_FAILED_ATTEMPTS = 25;
 const failedAttempts = new Map<string, { count: number; resetAt: number }>();
 
 function getClientIp(req: Request): string {
-  const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.length > 0) {
-    return fwd.split(',')[0].trim();
-  }
+  // Netlify sets x-nf-client-connection-ip to the real client IP at the
+  // edge — it cannot be spoofed by the client. Never trust
+  // x-forwarded-for: its first entry is whatever the client sends.
+  const nfIp = req.headers['x-nf-client-connection-ip'];
+  if (typeof nfIp === 'string' && nfIp.length > 0) return nfIp.trim();
   return req.socket.remoteAddress || 'unknown';
 }
 
@@ -193,6 +194,34 @@ export async function createApp(): Promise<{ app: Express; storeKind: string }> 
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '16kb' }));
+
+  // The store is read-modify-write (load the whole dataset, change it,
+  // save it back). Two requests running at the same time in one function
+  // instance could overwrite each other's changes, so /api/* requests
+  // run one at a time here. Best-effort only: separate serverless
+  // instances still run in parallel, so the database unique constraints
+  // (gmail, username) remain the last line of defence.
+  let apiQueue: Promise<void> = Promise.resolve();
+  app.use('/api', (_req, res, next) => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const prev = apiQueue;
+    apiQueue = prev.then(() => gate);
+    void prev.then(() => {
+      let done = false;
+      const finish = () => {
+        if (!done) {
+          done = true;
+          release();
+        }
+      };
+      res.on('finish', finish);
+      res.on('close', finish);
+      next();
+    });
+  });
 
   // CORS: the static SPA lives on another origin (GitHub Pages / custom
   // domain), so the API must allow it. Default allow-list covers the
@@ -274,10 +303,16 @@ export async function createApp(): Promise<{ app: Express; storeKind: string }> 
   }
 
   // Admin auth: a navid/matin session, or the ADMIN_TOKEN bootstrap secret.
+  // The token is compared in constant time (sha256 + timingSafeEqual),
+  // never with ===, so the comparison time cannot leak the secret.
   async function requireAdmin(req: Request, res: Response): Promise<boolean> {
     const adminToken = process.env.ADMIN_TOKEN ?? '';
     const supplied = req.headers['x-admin-token'];
-    if (adminToken && typeof supplied === 'string' && supplied === adminToken) return true;
+    if (adminToken && typeof supplied === 'string') {
+      const a = crypto.createHash('sha256').update(supplied).digest();
+      const b = crypto.createHash('sha256').update(adminToken).digest();
+      if (a.length === b.length && crypto.timingSafeEqual(a, b)) return true;
+    }
     const token = extractBearerToken(req);
     if (token) {
       const session = await findSession(token);
@@ -391,7 +426,7 @@ export async function createApp(): Promise<{ app: Express; storeKind: string }> 
     if (builtIn) {
       clearFailedAttempts(ip);
       const token = await createSession(builtIn.username, builtIn.username, true);
-      res.status(200).json({ token, username: builtIn.username, isVip: true });
+      res.status(200).json({ token, username: builtIn.username, fullName: builtIn.username, isVip: true });
       return;
     }
 
@@ -421,7 +456,7 @@ export async function createApp(): Promise<{ app: Express; storeKind: string }> 
         }
         clearFailedAttempts(ip);
         const token = await createSession(user.username, user.gmail, user.isVip);
-        res.status(200).json({ token, username: user.fullName || user.gmail, isVip: user.isVip });
+        res.status(200).json({ token, username: user.username, fullName: user.fullName || user.gmail, isVip: user.isVip });
         return;
       }
     }
@@ -441,9 +476,9 @@ export async function createApp(): Promise<{ app: Express; storeKind: string }> 
       res.status(401).json({ error: 'Session expired' });
       return;
     }
-    // A remembered session must not survive its account: if the account
-    // was deleted, suspended, rejected or expired, the session is dead
-    // even though the token is still stored on the device.
+    // isVip comes from the live user record, not from the session stored
+    // at login time, so an admin VIP change applies at once instead of
+    // waiting up to 12 hours for the session to expire.
     if (!ADMIN_USERNAMES.has(session.username.toLowerCase())) {
       const data = await store.load();
       const user = data.users.find(
@@ -458,8 +493,10 @@ export async function createApp(): Promise<{ app: Express; storeKind: string }> 
         res.status(401).json({ error: 'Session expired' });
         return;
       }
+      res.status(200).json({ username: user.username, fullName: user.fullName, isVip: user.isVip });
+      return;
     }
-    res.status(200).json({ username: session.username, isVip: session.isVip });
+    res.status(200).json({ username: session.username, fullName: session.username, isVip: session.isVip });
   });
 
   app.post('/api/auth/logout', async (req: Request, res: Response) => {
@@ -563,9 +600,17 @@ export async function createApp(): Promise<{ app: Express; storeKind: string }> 
     const fullName = typeof body?.fullName === 'string' ? body.fullName.trim() : '';
     const gmail = typeof body?.gmail === 'string' ? body.gmail.trim().toLowerCase() : '';
     const password = typeof body?.password === 'string' ? body.password : '';
-    const username = typeof body?.username === 'string' && body.username.trim()
-      ? body.username.trim().toLowerCase()
-      : gmail;
+    // Username: supplied, or derived from the gmail local part (sanitised
+    // to the username rules). A raw gmail can never be a username: it
+    // contains @ and ., which USERNAME_REGEX rejects.
+    let username = typeof body?.username === 'string' ? body.username.trim().toLowerCase() : '';
+    if (!username) {
+      username = gmail
+        .split('@')[0]
+        .replace(/[^a-z0-9_]/g, '')
+        .slice(0, 20);
+      if (username.length < 3) username = `user_${newId('u').slice(-6)}`.slice(0, 20);
+    }
     if (!fullName || !GMAIL_REGEX.test(gmail) || !password || password.length < 6) {
       res.status(400).json({ error: 'Full name, a valid @gmail.com address and a password of 6+ characters are required.' });
       return;
@@ -657,6 +702,9 @@ export async function createApp(): Promise<{ app: Express; storeKind: string }> 
   ];
   const adminPage = adminPageCandidates.find((p) => fs.existsSync(p)) ?? adminPageCandidates[0];
   app.get('/admin', (_req, res) => {
+    // Anti-clickjacking: the admin panel must never load inside an iframe.
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     if (fs.existsSync(adminPage)) res.sendFile(adminPage);
     else res.status(404).json({ error: 'Admin panel not found' });
   });

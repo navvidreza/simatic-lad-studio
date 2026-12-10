@@ -196,3 +196,17 @@ only (no Supabase project exists yet) — smoke-test it after step 3
   (it keeps its own separate registry). The connected panel for this
   route is the API's own `/admin` page (server/admin.html).
 - Does not send verification emails (no email provider is configured).
+
+## APK (Android, debug) — GitHub Actions
+
+Local Gradle builds do not work in the sandbox (daemon TCP loopback is
+intercepted), so the APK is built by GitHub Actions, free on the public repo.
+
+1. Make sure `.github/workflows/android-build.yml` and
+   `capacitor.config.json` are in the repo (uploaded with this source).
+2. Repo → Actions → "Build Android APK (debug)" → Run workflow (it also
+   triggers on pushes that change `src/**`).
+3. Download artifact `simatic-lad-studio-debug-apk` → `app-debug.apk`.
+4. On the phone: allow "Install unknown apps", install. App id
+   `com.navvidreza.simaticlad`. navid/matin log in offline (no server
+   needed) via `src/engine/offlineAuth.ts`; projects stay on the phone.

@@ -8,7 +8,9 @@ export default defineConfig(() => {
   return {
     // Base path for static hosting. Default '/' (custom domain / same-origin).
     // GitHub Pages project site: build with VITE_BASE_PATH=/simatic-lad-studio/
-    base: process.env.VITE_BASE_PATH || '/',
+    // Android APK (Capacitor WebView): build with CAPACITOR_BUILD=1 for
+    // relative asset paths ('./').
+    base: process.env.CAPACITOR_BUILD === '1' ? './' : process.env.VITE_BASE_PATH || '/',
     plugins: [
       react(),
       tailwindcss(),

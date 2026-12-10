@@ -72,6 +72,13 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+/* Phones with a notch / status bar: keep the top bar below it instead of
+   drawing under it (viewport-fit=cover). Without this the header is cut
+   off or shows as a frame at the top on some phones. */
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
 /* --- چهار استثنای رنگی که نوید گفت --- */
 
 /* ۱) دکمه RUN / استارت — سبز */

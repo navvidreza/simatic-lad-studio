@@ -1347,6 +1347,44 @@ export default function App() {
     }
   }, [authSession?.token]);
 
+  // Security: a remembered ("remember me") server session is not trusted
+  // blindly. On launch — and whenever the app comes back to the front —
+  // the server is asked whether the account still exists and is approved.
+  // If the account was deleted, suspended or expired, the server answers
+  // 401 and the app logs out at once instead of staying inside.
+  // A network failure is ignored (offline use keeps working); only an
+  // explicit 401 ends the session. Local/offline sessions (local_*) are
+  // not server sessions and are left alone.
+  useEffect(() => {
+    const token = authSession?.token;
+    if (!token || token.startsWith('local_')) return;
+    let cancelled = false;
+    const validate = async () => {
+      try {
+        const res = await fetch(apiUrl('/api/auth/me'), {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!cancelled && res.status === 401) {
+          clearAuthSession();
+          setAuthSession(null);
+          setProjects([]);
+          setActiveProjectId(null);
+        }
+      } catch {
+        // Server unreachable: keep the remembered session for offline use.
+      }
+    };
+    void validate();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void validate();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [authSession?.token]);
+
   if (showSplash) {
     return <SplashScreen onComplete={() => setShowSplash(false)} />;
   }

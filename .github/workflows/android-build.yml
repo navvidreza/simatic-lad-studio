@@ -87,7 +87,7 @@ jobs:
           npx cap sync android
 
       - name: Restore release keystore
-        run: echo "$KEYSTORE_B64" | base64 -d > android/app/release.keystore; ls -l android/app/release.keystore; sha256sum android/app/release.keystore
+        run: echo "$KEYSTORE_B64" | base64 -d > android/app/release.keystore
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
 

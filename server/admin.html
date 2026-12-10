@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>پنل مدیریت — SIMATIC LAD Studio</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #1F2328; color: #E8EAED; font-family: Tahoma, sans-serif; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 8px 0 4px; }
+  .muted { color: #9AA0A6; font-size: 13px; }
+  .card { background: #2A2E33; border: 1px solid #3A3F45; border-radius: 12px; padding: 16px; margin: 12px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+  .stat b { display: block; font-size: 24px; }
+  .stat span { color: #9AA0A6; font-size: 12px; }
+  input, select, button { font-family: inherit; font-size: 14px; }
+  input, select { width: 100%; padding: 10px 12px; margin: 6px 0; border-radius: 8px; border: 1px solid #4A5058; background: #1F2328; color: #E8EAED; }
+  button { padding: 8px 14px; border-radius: 8px; border: 1px solid #4A5058; background: #3A3F45; color: #fff; cursor: pointer; margin: 2px; }
+  button.green { background: #22C55E; border-color: #22C55E; color: #fff; }
+  button.red { background: #EF4444; border-color: #EF4444; color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: right; padding: 8px 6px; border-bottom: 1px solid #3A3F45; vertical-align: top; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; background: #3A3F45; }
+  .badge.pending { background: #8a6d1a; }
+  .badge.approved { background: #22C55E; color: #fff; }
+  .badge.suspended, .badge.rejected { background: #EF4444; color: #fff; }
+  .err { color: #ff8a8a; font-size: 13px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .row input, .row select { width: auto; flex: 1; min-width: 140px; }
+  @media (max-width: 640px) { table, thead, tbody, th, td, tr { display: block; } thead { display: none; } td { border: 0; padding: 4px 0; } tr { border-bottom: 1px solid #3A3F45; padding: 8px 0; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>پنل مدیریت SIMATIC LAD Studio</h1>
+  <p class="muted">فقط نوید و متین — تایید و مدیریت حساب‌های ثبت‌نام‌شده. داده‌ها از API همین سرور خوانده می‌شوند، نه از جای دیگر.</p>
+  <p class="muted" id="storeLine"></p>
+
+  <div class="card" id="loginCard">
+    <h2 style="margin-top:0">ورود مدیر</h2>
+    <input id="username" placeholder="نام کاربری (navid یا matin)" autocomplete="username" />
+    <input id="password" type="password" placeholder="رمز عبور" autocomplete="current-password" />
+    <button id="loginBtn">ورود</button>
+    <p class="err" id="loginErr"></p>
+  </div>
+
+  <div id="panel" style="display:none">
+    <div class="card">
+      <div class="grid" id="summary"></div>
+      <div class="row" style="margin-top:12px">
+        <input id="search" placeholder="جستجو: نام یا جیمیل…" />
+        <select id="filter"><option value="">همه وضعیت‌ها</option><option value="pending">در انتظار</option><option value="approved">تاییدشده</option><option value="suspended">معلق</option><option value="rejected">ردشده</option></select>
+        <button id="refreshBtn">تازه‌کردن</button>
+        <button id="logoutBtn">خروج</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">ساخت حساب تاییدشده</h2>
+      <div class="row">
+        <input id="newName" placeholder="نام کامل" />
+        <input id="newGmail" placeholder="name@gmail.com" dir="ltr" />
+        <input id="newPass" type="password" placeholder="رمز عبور (۶+ کاراکتر)" />
+        <select id="newMonths"><option value="">بدون انقضا</option><option value="1">۱ ماه</option><option value="3">۳ ماه</option><option value="12">۱۲ ماه</option></select>
+        <label><input type="checkbox" id="newVip" style="width:auto" /> VIP</label>
+        <button id="createBtn" class="green">ساختن</button>
+      </div>
+      <p class="err" id="createErr"></p>
+    </div>
+
+    <div class="card">
+      <table>
+        <thead><tr><th>نام / جیمیل</th><th>وضعیت</th><th>VIP</th><th>انقضا</th><th>اقدام</th></tr></thead>
+        <tbody id="usersBody"></tbody>
+      </table>
+      <p class="err" id="usersErr"></p>
+    </div>
+  </div>
+</div>
+<script>
+let token = sessionStorage.getItem('admin_token') || '';
+const $ = (id) => document.getElementById(id);
+function headers(extra) { return Object.assign({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, extra || {}); }
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ('خطا ' + res.status));
+  return data;
+}
+function fmtDate(ms) { return ms ? new Date(ms).toLocaleDateString('fa-IR') : '—'; }
+
+async function loadAll() {
+  const [summary, list] = await Promise.all([
+    api('/api/admin/summary', { headers: headers() }),
+    api('/api/admin/users', { headers: headers() }),
+  ]);
+  $('storeLine').textContent = 'منبع داده: ' + (summary.store === 'supabase' ? 'Supabase (ماندگار)' : 'فایل سرور (در Render رایگان با ری‌استارت پاک می‌شود — Supabase را وصل کنید)') + ' — مدیران داخلی: navid و matin';
+  $('summary').innerHTML = [
+    ['کل', summary.total], ['در انتظار', summary.pending], ['تاییدشده', summary.approved],
+    ['معلق', summary.suspended], ['ردشده', summary.rejected], ['VIP', summary.vip],
+  ].map(([k, v]) => '<div class="stat"><b>' + v + '</b><span>' + k + '</span></div>').join('');
+  const q = $('search').value.trim().toLowerCase();
+  const f = $('filter').value;
+  const users = list.users.filter(u => (!f || u.status === f) && (!q || (u.fullName + ' ' + u.gmail).toLowerCase().includes(q)));
+  $('usersBody').innerHTML = users.map(u => '<tr><td><b>' + esc(u.fullName) + '</b><br><span class="muted" dir="ltr">' + esc(u.gmail) + '</span>' + (u.vipRequested && !u.isVip ? '<br><span class="muted">VIP درخواست شده</span>' : '') + '</td>'
+    + '<td><span class="badge ' + u.status + '">' + u.status + '</span></td>'
+    + '<td>' + (u.isVip ? 'بله' : 'خیر') + ' <button data-act="vip" data-id="' + u.id + '" data-vip="' + (!u.isVip) + '">تغییر</button></td>'
+    + '<td>' + fmtDate(u.expiresAt) + '<br><button data-act="renew" data-id="' + u.id + '" data-m="1">۱ ماه</button><button data-act="renew" data-id="' + u.id + '" data-m="3">۳ ماه</button><button data-act="renew" data-id="' + u.id + '" data-m="12">۱۲ ماه</button></td>'
+    + '<td>'
+    + (u.status !== 'approved' ? '<button class="green" data-act="approve" data-id="' + u.id + '">تایید</button>' : '')
+    + (u.status === 'approved' ? '<button data-act="suspend" data-id="' + u.id + '">تعلیق</button>' : '')
+    + (u.status === 'suspended' ? '<button class="green" data-act="reactivate" data-id="' + u.id + '">فعال</button>' : '')
+    + (u.status === 'pending' ? '<button class="red" data-act="reject" data-id="' + u.id + '">رد</button>' : '')
+    + '<button data-act="resetpw" data-id="' + u.id + '">رمز تازه</button>'
+    + '<button class="red" data-act="del" data-id="' + u.id + '">حذف</button>'
+    + '</td></tr>').join('') || '<tr><td colspan="5">حسابی نیست.</td></tr>';
+}
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+$('loginBtn').onclick = async () => {
+  $('loginErr').textContent = '';
+  try {
+    const data = await api('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: $('username').value, password: $('password').value }) });
+    if (!['navid', 'matin'].includes((data.username || '').toLowerCase())) { $('loginErr').textContent = 'فقط نوید و متین مدیر هستند.'; return; }
+    token = data.token; sessionStorage.setItem('admin_token', token);
+    $('loginCard').style.display = 'none'; $('panel').style.display = 'block';
+    await loadAll();
+  } catch (e) { $('loginErr').textContent = e.message; }
+};
+$('logoutBtn').onclick = async () => { try { await fetch('/api/auth/logout', { method: 'POST', headers: headers() }); } catch (e) {} token = ''; sessionStorage.removeItem('admin_token'); $('panel').style.display = 'none'; $('loginCard').style.display = 'block'; };
+$('refreshBtn').onclick = () => loadAll().catch(e => { $('usersErr').textContent = e.message; });
+$('search').oninput = () => loadAll().catch(() => {});
+$('filter').onchange = () => loadAll().catch(() => {});
+$('createBtn').onclick = async () => {
+  $('createErr').textContent = '';
+  try {
+    await api('/api/admin/users', { method: 'POST', headers: headers(), body: JSON.stringify({ fullName: $('newName').value, gmail: $('newGmail').value, password: $('newPass').value, isVip: $('newVip').checked, expiresInMonths: $('newMonths').value ? Number($('newMonths').value) : undefined }) });
+    $('newName').value = ''; $('newGmail').value = ''; $('newPass').value = ''; $('newVip').checked = false;
+    await loadAll();
+  } catch (e) { $('createErr').textContent = e.message; }
+};
+$('usersBody').onclick = async (ev) => {
+  const b = ev.target.closest('button[data-act]'); if (!b) return;
+  const id = b.dataset.id, act = b.dataset.act;
+  try {
+    if (act === 'approve') await api('/api/admin/users/' + id + '/approve', { method: 'POST', headers: headers(), body: JSON.stringify({}) });
+    else if (act === 'reject') await api('/api/admin/users/' + id + '/reject', { method: 'POST', headers: headers() });
+    else if (act === 'suspend') await api('/api/admin/users/' + id + '/suspend', { method: 'POST', headers: headers() });
+    else if (act === 'reactivate') await api('/api/admin/users/' + id + '/reactivate', { method: 'POST', headers: headers() });
+    else if (act === 'vip') await api('/api/admin/users/' + id, { method: 'PATCH', headers: headers(), body: JSON.stringify({ isVip: b.dataset.vip === 'true' }) });
+    else if (act === 'renew') await api('/api/admin/users/' + id + '/approve', { method: 'POST', headers: headers(), body: JSON.stringify({ expiresInMonths: Number(b.dataset.m) }) });
+    else if (act === 'resetpw') { const pw = prompt('رمز تازه (۶+ کاراکتر):'); if (!pw) return; await api('/api/admin/users/' + id + '/reset-password', { method: 'POST', headers: headers(), body: JSON.stringify({ password: pw }) }); alert('رمز عوض شد.'); }
+    else if (act === 'del') { if (!confirm('این حساب حذف شود؟')) return; await api('/api/admin/users/' + id, { method: 'DELETE', headers: headers() }); }
+    await loadAll();
+  } catch (e) { $('usersErr').textContent = e.message; }
+};
+if (token) { $('loginCard').style.display = 'none'; $('panel').style.display = 'block'; loadAll().catch(() => { token = ''; sessionStorage.removeItem('admin_token'); $('panel').style.display = 'none'; $('loginCard').style.display = 'block'; }); }
+</script>
+</body>
+</html>

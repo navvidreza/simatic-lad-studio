@@ -50,7 +50,7 @@ import {
   checkF8BranchAllowed,
   validateProgramRules,
 } from './engine/siemensRules';
-import { AlertTriangle, Trash2 } from 'lucide-react';
+import { AlertTriangle, Trash2, X } from 'lucide-react';
 import { PRESET_PROGRAMS } from './data/presets';
 import { TopBar } from './components/TopBar';
 import { LadderView, SelectOpenPanel } from './components/LadderView';
@@ -125,6 +125,7 @@ function SimaticWorkspace({
   const [isMenuMinimized, setIsMenuMinimized] = useState<boolean>(false);
   const [theme, setTheme] = useState<SchematicTheme>('dark');
   const [toast, setToast] = useState<string | null>(null);
+  const [showRunBlockedBanner, setShowRunBlockedBanner] = useState<boolean>(false);
   const [pendingDeleteNetworkId, setPendingDeleteNetworkId] = useState<string | null>(null);
 
   const customIO = history.present.customIO ?? [];
@@ -136,6 +137,15 @@ function SimaticWorkspace({
     () => validateProgramRules(networks),
     [networks]
   );
+
+  // First hard Siemens-rule error (severity 'error'); warnings/info never block RUN.
+  const firstRuleError = useMemo(
+    () => validationSummary.violations.find((v) => v.severity === 'error') ?? null,
+    [validationSummary]
+  );
+  const runBlockedMessage = firstRuleError
+    ? `Cannot run: NW${firstRuleError.networkIndex + 1} — Rule ${firstRuleError.ruleCode.replace(/^R/, '')}: ${firstRuleError.message}`
+    : null;
 
   const [selection, setSelection] = useState<SelectionTarget>(() => ({
     networkId: history.present.networks[0]?.id ?? '',
@@ -184,6 +194,24 @@ function SimaticWorkspace({
     memoryRef.current = res.memory;
     setEvaluation(res);
   }, []);
+
+  // Siemens-rule hard errors block execution: if an edit introduces one
+  // while running, auto-stop and de-energise outputs (STOP evaluation
+  // clears Q outputs) instead of running invalid logic. Declared before
+  // the scan/re-evaluate effects so isRunningRef is already false when
+  // they run in the same commit.
+  useEffect(() => {
+    if (isRunning && firstRuleError) {
+      isRunningRef.current = false;
+      setIsRunning(false);
+      setShowRunBlockedBanner(true);
+      showToast('PLC stopped: Siemens rule error');
+      runScanStep(0);
+    }
+    if (!firstRuleError) {
+      setShowRunBlockedBanner(false);
+    }
+  }, [isRunning, firstRuleError, runScanStep, showToast]);
 
   // Periodic OB1 scan cycle loop
   useEffect(() => {
@@ -333,13 +361,21 @@ function SimaticWorkspace({
   );
 
   const handleToggleRun = useCallback(() => {
-    setIsRunning((prev) => {
-      const next = !prev;
-      isRunningRef.current = next;
-      showToast(next ? 'PLC switched to RUN' : 'PLC switched to STOP');
-      return next;
-    });
-  }, [showToast]);
+    if (!isRunning && firstRuleError) {
+      // Refuse RUN while a hard Siemens-rule error exists: stay STOPPED,
+      // outputs de-energised, banner names the network and rule.
+      isRunningRef.current = false;
+      setIsRunning(false);
+      setShowRunBlockedBanner(true);
+      runScanStep(0);
+      return;
+    }
+    const next = !isRunning;
+    isRunningRef.current = next;
+    setIsRunning(next);
+    if (next) setShowRunBlockedBanner(false);
+    showToast(next ? 'PLC switched to RUN' : 'PLC switched to STOP');
+  }, [isRunning, firstRuleError, runScanStep, showToast]);
 
   const handleNewNetwork = useCallback(() => {
     const newNetId = genId('net');
@@ -1054,6 +1090,25 @@ function SimaticWorkspace({
         onRedo={handleRedo}
         onBackToProjects={onBackToProjects}
       />
+
+      {/* Siemens-rule RUN block banner: stays until the error is fixed or dismissed */}
+      {showRunBlockedBanner && runBlockedMessage && (
+        <div
+          role="alert"
+          className="shrink-0 mx-2.5 sm:mx-4 mt-2 px-3 py-2 rounded-lg bg-[#2A2E33] border border-[#EF4444] text-xs font-medium text-[#E8EAED] flex items-start gap-2"
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0 text-[#EF4444] mt-px" />
+          <span className="flex-1 leading-snug">{runBlockedMessage}</span>
+          <button
+            type="button"
+            aria-label="Dismiss"
+            onClick={() => setShowRunBlockedBanner(false)}
+            className="shrink-0 min-w-[28px] min-h-[28px] -my-1 -mr-1 rounded-md flex items-center justify-center text-[#9AA0A6] hover:text-white cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Full-width Ladder Workspace (isolated horizontal scroll inside networks, zero page overflow) */}
       <LadderView

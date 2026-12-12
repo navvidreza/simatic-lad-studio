@@ -306,19 +306,21 @@ export function validateProgramRules(networks: Network[]): ProgramValidationSumm
             });
           }
 
-          // Rule 2 & Soft Warning for two coils in series
+          // Rule 7: Two output coils in series on one rung is a hard error —
+          // a coil must be at the end of its rung or in a parallel branch.
+          // (Matches the AI Studio fix: this blocks RUN, it is not warning-only.)
           if (isCoilType(t) && !MID_ALLOWED_COILS.has(t) && !isLastInSeries && nextNode) {
             const nextIsAnotherCoil =
               nextNode.kind === 'ELEMENT' && isCoilType(nextNode.type);
             if (nextIsAnotherCoil) {
-              // Explicitly NOT a Siemens error — emit soft warning with exact required label
               addIssue({
-                ruleCode: 'W_SERIES_COILS',
-                severity: 'warning',
+                ruleCode: 'R7',
+                severity: 'error',
                 nodeId: node.id,
-                title: 'Two coils in series on one rung',
-                message: 'not a Siemens rule, check in TIA Portal',
-                sourceRef: 'Advisory warning (series coils)',
+                title: 'Two output coils in series on one rung',
+                message:
+                  'Two output coils in series on one rung — a coil must be at the end of its rung or in a parallel branch.',
+                sourceRef: `${SRC_USE_ELEMENTS}; ${SRC_PROHIBITED}`,
               });
             } else if (PLAIN_COILS.has(t)) {
               addIssue({

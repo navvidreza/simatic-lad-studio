@@ -3,7 +3,7 @@ import { Network, PresetProgram, SchematicTheme } from '../types/plc';
 import { generateProgramSTL } from '../engine/stlGenerator';
 import type { ProgramValidationSummary } from '../engine/siemensRules';
 import { PRESET_PROGRAMS } from '../data/presets';
-import { apiUrl } from '../config';
+import { ADMIN_PANEL_URL } from '../config';
 import {
   AlertCircle,
   AlertTriangle,
@@ -660,9 +660,27 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                 </p>
               </div>
               <a
-                href={apiUrl('/admin')}
+                href={ADMIN_PANEL_URL}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={(e) => {
+                  // Open in a new tab/window; fall back to same-window
+                  // navigation only if window.open is blocked (APK WebView).
+                  // Note: passing 'noopener' in windowFeatures makes
+                  // window.open return null even on success, so clear
+                  // opener manually instead.
+                  e.preventDefault();
+                  try {
+                    const popup = window.open(ADMIN_PANEL_URL, '_blank');
+                    if (popup) {
+                      popup.opener = null;
+                    } else {
+                      window.location.href = ADMIN_PANEL_URL;
+                    }
+                  } catch {
+                    window.location.href = ADMIN_PANEL_URL;
+                  }
+                }}
                 className="min-h-[56px] p-3 rounded-lg bg-[#22C55E] hover:bg-[#1eb356] text-white flex items-center justify-between gap-3 transition-colors"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -670,7 +688,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   <div className="min-w-0">
                     <div className="text-sm font-bold truncate">باز کردن پنل مدیریت</div>
                     <div className="text-[11px] opacity-90 truncate" dir="ltr">
-                      {apiUrl('/admin')}
+                      {ADMIN_PANEL_URL}
                     </div>
                   </div>
                 </div>

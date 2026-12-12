@@ -56,7 +56,11 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onToggleRun}
             aria-pressed={isRunning}
-            className="run-button min-h-[44px] px-3 rounded-lg font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-opacity hover:opacity-90 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer border bg-[#22C55E] text-white border-[#22C55E]"
+            className={`run-button min-h-[44px] px-3 rounded-lg font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-opacity hover:opacity-90 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer border text-white ${
+              isRunning
+                ? 'bg-[#EF4444] border-[#EF4444]'
+                : 'bg-[#22C55E] border-[#22C55E]'
+            }`}
           >
             {/* The button shows the ACTION: STOP while running, RUN while stopped. */}
             {isRunning ? (

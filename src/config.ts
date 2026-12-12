@@ -12,3 +12,8 @@ export const API_CONFIGURED: boolean = API_BASE.length > 0;
 export function apiUrl(path: string): string {
   return API_CONFIGURED ? `${API_BASE}${path}` : path;
 }
+
+// Live admin panel (GitHub Pages). It talks to the same Supabase API;
+// the old in-app link pointed at the API's /admin route, which is not
+// the panel and did not open from inside the app.
+export const ADMIN_PANEL_URL = 'https://navvidreza.github.io/admin/';

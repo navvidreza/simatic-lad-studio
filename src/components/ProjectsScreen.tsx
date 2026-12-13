@@ -112,7 +112,7 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({
   };
 
   return (
-    <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden flex flex-col bg-[#1F2328] text-[#E8EAED]">
+    <div className="h-full w-full max-w-full overflow-hidden flex flex-col bg-[#1F2328] text-[#E8EAED]">
       {/* Top Header */}
       <header className="pt-safe w-full shrink-0 bg-[#23272C] border-b border-[#3A3F45]">
         <div className="w-full max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2.5">
@@ -169,8 +169,8 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({
       </header>
 
       {/* Main Projects Workspace */}
-      <main className="flex-1 w-full overflow-y-auto tia-scroll">
-        <div className="w-full max-w-4xl mx-auto px-4 py-6 space-y-6">
+      <main className="flex-1 min-h-0 w-full overflow-y-auto overscroll-y-contain tia-scroll pb-safe">
+        <div className="w-full max-w-4xl mx-auto px-4 pt-6 pb-12 space-y-6">
           {/* Primary Action + Section Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="space-y-1">

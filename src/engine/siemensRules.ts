@@ -306,9 +306,7 @@ export function validateProgramRules(networks: Network[]): ProgramValidationSumm
             });
           }
 
-          // Rule 7: Two output coils in series on one rung is a hard error —
-          // a coil must be at the end of its rung or in a parallel branch.
-          // (Matches the AI Studio fix: this blocks RUN, it is not warning-only.)
+          // Rule 7 & Rule 2: Output coil must be at end of rung (no two coils in series or logic after coil)
           if (isCoilType(t) && !MID_ALLOWED_COILS.has(t) && !isLastInSeries && nextNode) {
             const nextIsAnotherCoil =
               nextNode.kind === 'ELEMENT' && isCoilType(nextNode.type);
@@ -317,9 +315,9 @@ export function validateProgramRules(networks: Network[]): ProgramValidationSumm
                 ruleCode: 'R7',
                 severity: 'error',
                 nodeId: node.id,
-                title: 'Two output coils in series on one rung',
+                title: 'Coil not at end of rung',
                 message:
-                  'Two output coils in series on one rung — a coil must be at the end of its rung or in a parallel branch.',
+                  'Two output coils in series on one rung are not allowed; coil must be at the end of the rung or in parallel branches.',
                 sourceRef: `${SRC_USE_ELEMENTS}; ${SRC_PROHIBITED}`,
               });
             } else if (PLAIN_COILS.has(t)) {

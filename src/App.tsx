@@ -6,13 +6,17 @@ import {
   ElementType,
   EvaluationResult,
   InputSwitchMode,
+  IoHistoryEntry,
   Network,
   PlcMemory,
   PresetProgram,
   ProjectSnapshot,
+  RuleViolation,
   SavedProjectRecord,
   SchematicTheme,
   SelectionTarget,
+  SimSpeed,
+  VipAccessStatus,
 } from './types/plc';
 import {
   EmptyBranchTarget,
@@ -50,8 +54,7 @@ import {
   checkF8BranchAllowed,
   validateProgramRules,
 } from './engine/siemensRules';
-import { AlertTriangle, Trash2, X } from 'lucide-react';
-import { PRESET_PROGRAMS } from './data/presets';
+import { AlertCircle, AlertTriangle, Trash2, X } from 'lucide-react';
 import { TopBar } from './components/TopBar';
 import { LadderView, SelectOpenPanel } from './components/LadderView';
 import { InstructionToolbar, ToolbarAction } from './components/InstructionToolbar';
@@ -65,18 +68,39 @@ import { SplashScreen } from './components/SplashScreen';
 import { PermissionsGate, permissionsAccepted } from './components/PermissionsGate';
 import { Capacitor } from '@capacitor/core';
 import { ProjectsScreen } from './components/ProjectsScreen';
+import { UpgradeModal } from './components/UpgradeScreen';
+import { exportLadderToPng, exportProgramToPdf } from './engine/exportUtils';
 import { apiUrl } from './config';
 import {
+  FREE_PROJECT_LIMIT,
   clearAuthSession,
+  createNewProjectFromSnapshot,
   createNewSavedProject,
   deleteSavedProject,
+  getVipAccessStatus,
   loadAuthSession,
   loadSavedProjects,
   saveAuthSession,
+  startVipTrial,
   updateSavedProjectSnapshot,
 } from './engine/projectStorage';
 
 const MAX_HISTORY = 50;
+
+function formatRunBlockedMessage(errors: RuleViolation[]): string {
+  const primary = errors[0];
+  if (!primary) return '';
+  const ruleMatch = /^R(\d+)$/i.exec(primary.ruleCode);
+  const ruleLabel = ruleMatch ? `Rule ${ruleMatch[1]}` : primary.ruleCode;
+  const netLabel = `NW${primary.networkIndex + 1}`;
+  const detail = primary.message.startsWith(ruleLabel)
+    ? primary.message
+    : `${ruleLabel}: ${primary.message}`;
+  const extraCount = errors.length - 1;
+  const suffix =
+    extraCount > 0 ? ` (+${extraCount} more error${extraCount === 1 ? '' : 's'})` : '';
+  return `Cannot run: ${netLabel} — ${detail}${suffix}`;
+}
 
 interface HistoryState {
   past: ProjectSnapshot[];
@@ -90,6 +114,10 @@ interface SimaticWorkspaceProps {
   onBackToProjects: () => void;
   username: string;
   isVip: boolean;
+  vipStatus: VipAccessStatus;
+  onOpenUpgrade: (reason?: string) => void;
+  onStartTrial: () => void;
+  onCreateProjectFromTemplate: (template: PresetProgram) => void;
   onLogout: () => void;
 }
 
@@ -99,6 +127,10 @@ function SimaticWorkspace({
   onBackToProjects,
   username,
   isVip,
+  vipStatus,
+  onOpenUpgrade,
+  onStartTrial,
+  onCreateProjectFromTemplate,
   onLogout,
 }: SimaticWorkspaceProps) {
   const [history, setHistory] = useState<HistoryState>(() => ({
@@ -113,11 +145,17 @@ function SimaticWorkspace({
   }));
 
   const { networks, symbols } = history.present;
+  const hasVipAccess = vipStatus.effectiveVip || isVip;
 
   const [isRunning, setIsRunning] = useState<boolean>(false);
+  const [isStepActive, setIsStepActive] = useState<boolean>(false);
+  const [simSpeed, setSimSpeed] = useState<SimSpeed>(1);
+  const effectiveSimSpeed: SimSpeed = hasVipAccess ? simSpeed : 1;
+  const [scanCount, setScanCount] = useState<number>(0);
+  const [ioHistory, setIoHistory] = useState<IoHistoryEntry[]>([]);
   const [scanIntervalMs, setScanIntervalMs] = useState<number>(50);
   const [activeTab, setActiveTab] = useState<BottomTab>('io');
-  const [menuSection, setMenuSection] = useState<MenuSection>('stl');
+  const [menuSection, setMenuSection] = useState<MenuSection>('rules');
   const [switchMode, setSwitchMode] = useState<InputSwitchMode>('latch');
   const [isIOMinimized, setIsIOMinimized] = useState<boolean>(false);
   const [isInstructionsMinimized, setIsInstructionsMinimized] = useState<boolean>(false);
@@ -125,7 +163,10 @@ function SimaticWorkspace({
   const [isMenuMinimized, setIsMenuMinimized] = useState<boolean>(false);
   const [theme, setTheme] = useState<SchematicTheme>('dark');
   const [toast, setToast] = useState<string | null>(null);
-  const [showRunBlockedBanner, setShowRunBlockedBanner] = useState<boolean>(false);
+  const [runErrorBanner, setRunErrorBanner] = useState<{
+    message: string;
+    networkId: string;
+  } | null>(null);
   const [pendingDeleteNetworkId, setPendingDeleteNetworkId] = useState<string | null>(null);
 
   const customIO = history.present.customIO ?? [];
@@ -137,15 +178,10 @@ function SimaticWorkspace({
     () => validateProgramRules(networks),
     [networks]
   );
-
-  // First hard Siemens-rule error (severity 'error'); warnings/info never block RUN.
-  const firstRuleError = useMemo(
-    () => validationSummary.violations.find((v) => v.severity === 'error') ?? null,
+  const hardErrors = useMemo(
+    () => validationSummary.violations.filter((v) => v.severity === 'error'),
     [validationSummary]
   );
-  const runBlockedMessage = firstRuleError
-    ? `Cannot run: NW${firstRuleError.networkIndex + 1} — Rule ${firstRuleError.ruleCode.replace(/^R/, '')}: ${firstRuleError.message}`
-    : null;
 
   const [selection, setSelection] = useState<SelectionTarget>(() => ({
     networkId: history.present.networks[0]?.id ?? '',
@@ -154,10 +190,16 @@ function SimaticWorkspace({
 
   const memoryRef = useRef<PlcMemory>(createInitialMemory(history.present.words));
   const networksRef = useRef<Network[]>(networks);
+  const symbolsRef = useRef<Record<string, string>>(symbols);
   const isRunningRef = useRef<boolean>(isRunning);
+  const isStepActiveRef = useRef<boolean>(isStepActive);
+  const hasVipRef = useRef<boolean>(hasVipAccess);
 
   networksRef.current = networks;
+  symbolsRef.current = symbols;
   isRunningRef.current = isRunning;
+  isStepActiveRef.current = isStepActive;
+  hasVipRef.current = hasVipAccess;
 
   const [evaluation, setEvaluation] = useState<EvaluationResult>(() =>
     evaluateProgram(networks, memoryRef.current, 0, false)
@@ -183,54 +225,141 @@ function SimaticWorkspace({
     onSaveProject(project.id, history.present);
   }, [project.id, history.present, onSaveProject]);
 
+  const appendIoTransitions = useCallback(
+    (
+      prevMem: PlcMemory,
+      nextMem: PlcMemory,
+      source: 'run' | 'step',
+      activeSymbols: Record<string, string>
+    ) => {
+      const changes: IoHistoryEntry[] = [];
+      const now = new Date();
+      const timeLabel = now.toLocaleTimeString(undefined, {
+        hour12: false,
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
+      const timestamp = now.getTime();
+
+      const inputKeys = new Set([
+        ...Object.keys(prevMem.inputs),
+        ...Object.keys(nextMem.inputs),
+      ]);
+      for (const addr of Array.from(inputKeys).sort()) {
+        const pv = Boolean(prevMem.inputs[addr]);
+        const nv = Boolean(nextMem.inputs[addr]);
+        if (pv !== nv) {
+          changes.push({
+            id: genId('io'),
+            timestamp,
+            timeLabel,
+            address: addr,
+            symbol: activeSymbols[addr] || undefined,
+            kind: 'I',
+            prevValue: pv,
+            nextValue: nv,
+            source,
+          });
+        }
+      }
+
+      const outputKeys = new Set([
+        ...Object.keys(prevMem.outputs),
+        ...Object.keys(nextMem.outputs),
+      ]);
+      for (const addr of Array.from(outputKeys).sort()) {
+        const pv = Boolean(prevMem.outputs[addr]);
+        const nv = Boolean(nextMem.outputs[addr]);
+        if (pv !== nv) {
+          changes.push({
+            id: genId('io'),
+            timestamp,
+            timeLabel,
+            address: addr,
+            symbol: activeSymbols[addr] || undefined,
+            kind: 'Q',
+            prevValue: pv,
+            nextValue: nv,
+            source,
+          });
+        }
+      }
+
+      if (changes.length > 0) {
+        setIoHistory((prev) => [...changes.reverse(), ...prev].slice(0, 120));
+      }
+    },
+    []
+  );
+
   // Run an immediate single PLC scan step
-  const runScanStep = useCallback((dtMs: number) => {
-    const res = evaluateProgram(
-      networksRef.current,
-      memoryRef.current,
-      dtMs,
-      isRunningRef.current
-    );
-    memoryRef.current = res.memory;
-    setEvaluation(res);
-  }, []);
+  const runScanStep = useCallback(
+    (dtMs: number, forceStepRun = false) => {
+      const prevMem = memoryRef.current;
+      const runFlag = forceStepRun || isRunningRef.current;
+      const res = evaluateProgram(networksRef.current, prevMem, dtMs, runFlag);
+      memoryRef.current = res.memory;
+      setEvaluation(res);
+      if (runFlag && hasVipRef.current) {
+        appendIoTransitions(
+          prevMem,
+          res.memory,
+          forceStepRun ? 'step' : 'run',
+          symbolsRef.current
+        );
+      }
+    },
+    [appendIoTransitions]
+  );
 
-  // Siemens-rule hard errors block execution: if an edit introduces one
-  // while running, auto-stop and de-energise outputs (STOP evaluation
-  // clears Q outputs) instead of running invalid logic. Declared before
-  // the scan/re-evaluate effects so isRunningRef is already false when
-  // they run in the same commit.
-  useEffect(() => {
-    if (isRunning && firstRuleError) {
-      isRunningRef.current = false;
-      setIsRunning(false);
-      setShowRunBlockedBanner(true);
-      showToast('PLC stopped: Siemens rule error');
-      runScanStep(0);
-    }
-    if (!firstRuleError) {
-      setShowRunBlockedBanner(false);
-    }
-  }, [isRunning, firstRuleError, runScanStep, showToast]);
-
-  // Periodic OB1 scan cycle loop
+  // Periodic OB1 scan cycle loop (respects VIP simulation speed multiplier)
   useEffect(() => {
     let lastTs = performance.now();
     const timer = window.setInterval(() => {
       const now = performance.now();
-      const dt = Math.min(250, Math.max(10, now - lastTs));
+      const dt = Math.min(500, Math.max(10, (now - lastTs) * effectiveSimSpeed));
       lastTs = now;
       if (isRunningRef.current) {
         runScanStep(dt);
       }
     }, scanIntervalMs);
     return () => window.clearInterval(timer);
-  }, [scanIntervalMs, runScanStep]);
+  }, [scanIntervalMs, effectiveSimSpeed, runScanStep]);
 
   // Re-evaluate immediately when RUN/STOP or networks change
   useEffect(() => {
     runScanStep(0);
   }, [isRunning, networks, runScanStep]);
+
+  // If a hard Siemens rule error is introduced while running, stop execution immediately
+  // and de-energise outputs; if all hard errors are resolved, clear the banner.
+  useEffect(() => {
+    if (hardErrors.length === 0) {
+      setRunErrorBanner(null);
+      return;
+    }
+    if (isRunning || isStepActive) {
+      isRunningRef.current = false;
+      isStepActiveRef.current = false;
+      setIsRunning(false);
+      setIsStepActive(false);
+      runScanStep(0);
+      setRunErrorBanner({
+        message: formatRunBlockedMessage(hardErrors),
+        networkId: hardErrors[0].networkId,
+      });
+    } else {
+      setRunErrorBanner((prev) =>
+        prev
+          ? {
+              message: formatRunBlockedMessage(hardErrors),
+              networkId: hardErrors[0].networkId,
+            }
+          : null
+      );
+    }
+  }, [hardErrors, isRunning, isStepActive, runScanStep]);
 
   // Commit a new snapshot into Undo/Redo history
   const commitProject = useCallback(
@@ -361,21 +490,65 @@ function SimaticWorkspace({
   );
 
   const handleToggleRun = useCallback(() => {
-    if (!isRunning && firstRuleError) {
-      // Refuse RUN while a hard Siemens-rule error exists: stay STOPPED,
-      // outputs de-energised, banner names the network and rule.
+    if (isRunningRef.current) {
       isRunningRef.current = false;
+      isStepActiveRef.current = false;
       setIsRunning(false);
-      setShowRunBlockedBanner(true);
+      setIsStepActive(false);
       runScanStep(0);
+      showToast('PLC switched to STOP');
       return;
     }
-    const next = !isRunning;
-    isRunningRef.current = next;
-    setIsRunning(next);
-    if (next) setShowRunBlockedBanner(false);
-    showToast(next ? 'PLC switched to RUN' : 'PLC switched to STOP');
-  }, [isRunning, firstRuleError, runScanStep, showToast]);
+
+    if (hardErrors.length > 0) {
+      isRunningRef.current = false;
+      isStepActiveRef.current = false;
+      setIsRunning(false);
+      setIsStepActive(false);
+      runScanStep(0);
+      setRunErrorBanner({
+        message: formatRunBlockedMessage(hardErrors),
+        networkId: hardErrors[0].networkId,
+      });
+      return;
+    }
+
+    setRunErrorBanner(null);
+    isStepActiveRef.current = false;
+    setIsStepActive(false);
+    isRunningRef.current = true;
+    setIsRunning(true);
+    showToast('PLC switched to RUN');
+  }, [hardErrors, runScanStep, showToast]);
+
+  const handleStepScan = useCallback(() => {
+    if (!hasVipAccess) {
+      onOpenUpgrade('Step-by-step scan execution is a VIP simulation feature.');
+      return;
+    }
+    if (hardErrors.length > 0) {
+      isRunningRef.current = false;
+      isStepActiveRef.current = false;
+      setIsRunning(false);
+      setIsStepActive(false);
+      runScanStep(0);
+      setRunErrorBanner({
+        message: formatRunBlockedMessage(hardErrors),
+        networkId: hardErrors[0].networkId,
+      });
+      return;
+    }
+    setRunErrorBanner(null);
+    if (isRunningRef.current) {
+      isRunningRef.current = false;
+      setIsRunning(false);
+    }
+    isStepActiveRef.current = true;
+    setIsStepActive(true);
+    const stepDt = Math.max(10, Math.round(scanIntervalMs * effectiveSimSpeed));
+    runScanStep(stepDt, true);
+    setScanCount((c) => c + 1);
+  }, [hasVipAccess, onOpenUpgrade, hardErrors, scanIntervalMs, effectiveSimSpeed, runScanStep]);
 
   const handleNewNetwork = useCallback(() => {
     const newNetId = genId('net');
@@ -844,22 +1017,40 @@ function SimaticWorkspace({
   // I/O Rack direct handlers (update memory immediately & re-scan synchronously)
   const handleSetInput = useCallback(
     (addr: string, value: boolean) => {
-      const next = cloneMemory(memoryRef.current);
+      const prevMem = memoryRef.current;
+      const next = cloneMemory(prevMem);
       next.inputs[addr] = value;
       memoryRef.current = next;
-      runScanStep(0);
+      if ((isRunningRef.current || isStepActiveRef.current) && hasVipRef.current) {
+        appendIoTransitions(
+          prevMem,
+          next,
+          isRunningRef.current ? 'run' : 'step',
+          symbolsRef.current
+        );
+      }
+      runScanStep(0, isStepActiveRef.current && !isRunningRef.current);
     },
-    [runScanStep]
+    [appendIoTransitions, runScanStep]
   );
 
   const handleToggleInput = useCallback(
     (addr: string) => {
-      const next = cloneMemory(memoryRef.current);
+      const prevMem = memoryRef.current;
+      const next = cloneMemory(prevMem);
       next.inputs[addr] = !next.inputs[addr];
       memoryRef.current = next;
-      runScanStep(0);
+      if ((isRunningRef.current || isStepActiveRef.current) && hasVipRef.current) {
+        appendIoTransitions(
+          prevMem,
+          next,
+          isRunningRef.current ? 'run' : 'step',
+          symbolsRef.current
+        );
+      }
+      runScanStep(0, isStepActiveRef.current && !isRunningRef.current);
     },
-    [runScanStep]
+    [appendIoTransitions, runScanStep]
   );
 
   const handleToggleMarker = useCallback(
@@ -867,7 +1058,7 @@ function SimaticWorkspace({
       const next = cloneMemory(memoryRef.current);
       next.markers[addr] = !next.markers[addr];
       memoryRef.current = next;
-      runScanStep(0);
+      runScanStep(0, isStepActiveRef.current && !isRunningRef.current);
     },
     [runScanStep]
   );
@@ -877,7 +1068,7 @@ function SimaticWorkspace({
       const next = cloneMemory(memoryRef.current);
       next.words[wordAddr] = value;
       memoryRef.current = next;
-      runScanStep(0);
+      runScanStep(0, isStepActiveRef.current && !isRunningRef.current);
     },
     [runScanStep]
   );
@@ -887,12 +1078,14 @@ function SimaticWorkspace({
       const next = cloneMemory(memoryRef.current);
       next.ai0 = value;
       memoryRef.current = next;
-      runScanStep(0);
+      runScanStep(0, isStepActiveRef.current && !isRunningRef.current);
     },
     [runScanStep]
   );
 
   const handleResetIO = useCallback(() => {
+    isStepActiveRef.current = false;
+    setIsStepActive(false);
     memoryRef.current = createInitialMemory();
     runScanStep(0);
     showToast('I/O, memory, words, timers & counters reset');
@@ -945,7 +1138,10 @@ function SimaticWorkspace({
   );
 
   const handleExportJSON = useCallback(() => {
-    if (!isVip) return;
+    if (!hasVipAccess) {
+      onOpenUpgrade('JSON Export & Import is a VIP feature.');
+      return;
+    }
     const payload: ProjectSnapshot = {
       ...history.present,
       words: { ...memoryRef.current.words },
@@ -960,11 +1156,14 @@ function SimaticWorkspace({
     a.click();
     URL.revokeObjectURL(url);
     showToast('Project exported as simatic-lad-project.json');
-  }, [isVip, history.present, showToast]);
+  }, [hasVipAccess, onOpenUpgrade, history.present, showToast]);
 
   const handleImportJSON = useCallback(
     (jsonText: string) => {
-      if (!isVip) return;
+      if (!hasVipAccess) {
+        onOpenUpgrade('JSON Export & Import is a VIP feature.');
+        return;
+      }
       const raw = JSON.parse(jsonText);
       const imported = normalizeImportedProject(raw);
       commitProject(() => ({
@@ -979,8 +1178,42 @@ function SimaticWorkspace({
       setIsIOMinimized(false);
       showToast('Project imported');
     },
-    [isVip, commitProject, showToast]
+    [hasVipAccess, onOpenUpgrade, commitProject, showToast]
   );
+
+  const handleExportPDF = useCallback(() => {
+    if (!hasVipAccess) {
+      onOpenUpgrade('Exporting printable PDF reports is a VIP feature.');
+      return;
+    }
+    exportProgramToPdf(project.name, networks, symbols);
+    showToast('PDF report downloaded');
+  }, [hasVipAccess, onOpenUpgrade, project.name, networks, symbols, showToast]);
+
+  const handleExportPNG = useCallback(() => {
+    if (!hasVipAccess) {
+      onOpenUpgrade('Exporting ladder schematic PNG images is a VIP feature.');
+      return;
+    }
+    exportLadderToPng(
+      project.name,
+      networks,
+      symbols,
+      evaluation,
+      isRunning || isStepActive
+    );
+    showToast('Ladder schematic PNG downloaded');
+  }, [
+    hasVipAccess,
+    onOpenUpgrade,
+    project.name,
+    networks,
+    symbols,
+    evaluation,
+    isRunning,
+    isStepActive,
+    showToast,
+  ]);
 
   // Keyboard shortcuts (F8 branch, F9 extend, Ctrl+Z/Y undo/redo, Delete)
   useEffect(() => {
@@ -1091,22 +1324,38 @@ function SimaticWorkspace({
         onBackToProjects={onBackToProjects}
       />
 
-      {/* Siemens-rule RUN block banner: stays until the error is fixed or dismissed */}
-      {showRunBlockedBanner && runBlockedMessage && (
+      {/* Persistent Siemens rule violation banner blocking RUN until dismissed or fixed */}
+      {runErrorBanner && (
         <div
           role="alert"
-          className="shrink-0 mx-2.5 sm:mx-4 mt-2 px-3 py-2 rounded-lg bg-[#2A2E33] border border-[#EF4444] text-xs font-medium text-[#E8EAED] flex items-start gap-2"
+          aria-live="assertive"
+          className="w-full shrink-0 bg-[#2A2E33] border-b border-[#EF4444] px-2.5 sm:px-4 py-2 z-20"
         >
-          <AlertTriangle className="w-4 h-4 shrink-0 text-[#EF4444] mt-px" />
-          <span className="flex-1 leading-snug">{runBlockedMessage}</span>
-          <button
-            type="button"
-            aria-label="Dismiss"
-            onClick={() => setShowRunBlockedBanner(false)}
-            className="shrink-0 min-w-[28px] min-h-[28px] -my-1 -mr-1 rounded-md flex items-center justify-center text-[#9AA0A6] hover:text-white cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="w-full max-w-6xl mx-auto flex items-start sm:items-center justify-between gap-2">
+            <div className="flex items-start gap-2 min-w-0">
+              <AlertCircle className="w-4 h-4 text-[#EF4444] shrink-0 mt-0.5 sm:mt-0" />
+              <p className="text-xs font-medium text-[#E8EAED] leading-snug break-words">
+                {runErrorBanner.message}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleOpenSiemensRules(runErrorBanner.networkId)}
+                className="min-h-[36px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+              >
+                Siemens Rules
+              </button>
+              <button
+                type="button"
+                onClick={() => setRunErrorBanner(null)}
+                aria-label="Dismiss error"
+                className="min-h-[36px] min-w-[36px] rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -1116,7 +1365,7 @@ function SimaticWorkspace({
         symbols={symbols}
         evaluation={evaluation}
         validationSummary={validationSummary}
-        isRunning={isRunning}
+        isRunning={isRunning || isStepActive}
         selection={activeSelection}
         theme={theme}
         onSelect={handleSelect}
@@ -1178,7 +1427,7 @@ function SimaticWorkspace({
           symbols={symbols}
           programBitAddresses={programBitAddresses}
           customIO={customIO}
-          isRunning={isRunning}
+          isRunning={isRunning || isStepActive}
           switchMode={switchMode}
           isMinimized={isIOMinimized}
           onToggleMinimize={() => setIsIOMinimized((prev) => !prev)}
@@ -1236,6 +1485,7 @@ function SimaticWorkspace({
 
       {activeTab === 'menu' && (
         <MenuDrawer
+          projectName={project.name}
           networks={networks}
           symbols={symbols}
           validationSummary={validationSummary}
@@ -1247,12 +1497,30 @@ function SimaticWorkspace({
           onChangeScanInterval={setScanIntervalMs}
           onChangeTheme={setTheme}
           onLoadPreset={handleLoadPreset}
+          onCreateProjectFromTemplate={onCreateProjectFromTemplate}
           onUpdateSymbol={handleUpdateSymbol}
           onResetIO={handleResetIO}
           onExportJSON={handleExportJSON}
           onImportJSON={handleImportJSON}
+          onExportPDF={handleExportPDF}
+          onExportPNG={handleExportPNG}
+          simSpeed={effectiveSimSpeed}
+          onChangeSimSpeed={(spd) => {
+            if (!hasVipAccess) {
+              onOpenUpgrade('Simulation speed control (0.25x – 2x) is a VIP feature.');
+              return;
+            }
+            setSimSpeed(spd);
+          }}
+          onStepScan={handleStepScan}
+          scanCount={scanCount}
+          ioHistory={ioHistory}
+          onClearIoHistory={() => setIoHistory([])}
           username={username}
-          isVip={isVip}
+          isVip={hasVipAccess}
+          vipStatus={vipStatus}
+          onOpenUpgrade={onOpenUpgrade}
+          onStartTrial={onStartTrial}
           onLogout={onLogout}
           onBackToProjects={onBackToProjects}
           isMinimized={isMenuMinimized}
@@ -1342,8 +1610,50 @@ export default function App() {
     authSession ? loadSavedProjects(authSession.accountKey) : []
   );
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [vipClockMs, setVipClockMs] = useState<number>(() => Date.now());
+  const [upgradeModal, setUpgradeModal] = useState<{
+    open: boolean;
+    reason: string | null;
+  }>({ open: false, reason: null });
 
   const accountKey = authSession?.accountKey ?? null;
+
+  const vipStatus = useMemo(
+    () =>
+      authSession
+        ? getVipAccessStatus(authSession.accountKey, authSession.isVip, vipClockMs)
+        : null,
+    [authSession, vipClockMs]
+  );
+
+  // Periodically tick clock while a 7-day trial is active so expiry locks features immediately.
+  useEffect(() => {
+    if (!vipStatus?.trialActive) return;
+    const tick = () => setVipClockMs(Date.now());
+    const id = window.setInterval(tick, 30_000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') tick();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [vipStatus?.trialActive]);
+
+  const handleOpenUpgrade = useCallback((reason?: string) => {
+    setUpgradeModal({ open: true, reason: reason ?? null });
+  }, []);
+
+  const handleCloseUpgrade = useCallback(() => {
+    setUpgradeModal({ open: false, reason: null });
+  }, []);
+
+  const handleStartTrial = useCallback(() => {
+    if (!accountKey) return;
+    startVipTrial(accountKey);
+    setVipClockMs(Date.now());
+  }, [accountKey]);
 
   const handleSaveProject = useCallback(
     (projectId: string, snapshot: ProjectSnapshot) => {
@@ -1358,6 +1668,13 @@ export default function App() {
   const handleCreateProject = useCallback(
     (name: string) => {
       if (!accountKey) return;
+      if (!vipStatus?.effectiveVip && projects.length >= FREE_PROJECT_LIMIT) {
+        setUpgradeModal({
+          open: true,
+          reason: `Free accounts can save up to ${FREE_PROJECT_LIMIT} projects. Upgrade to VIP or start your 7-day trial for unlimited projects.`,
+        });
+        return;
+      }
       const { project, projects: nextList } = createNewSavedProject(
         accountKey,
         projects,
@@ -1366,7 +1683,33 @@ export default function App() {
       setProjects(nextList);
       setActiveProjectId(project.id);
     },
-    [accountKey, projects]
+    [accountKey, vipStatus?.effectiveVip, projects]
+  );
+
+  const handleCreateProjectFromTemplate = useCallback(
+    (template: PresetProgram) => {
+      if (!accountKey) return;
+      if (!vipStatus?.effectiveVip) {
+        setUpgradeModal({
+          open: true,
+          reason: `"${template.name}" is a VIP industrial template. Upgrade to VIP or start your 7-day trial to use templates.`,
+        });
+        return;
+      }
+      const { project, projects: nextList } = createNewProjectFromSnapshot(
+        accountKey,
+        projects,
+        template.name,
+        {
+          networks: template.networks,
+          symbols: template.symbols,
+          words: template.words,
+        }
+      );
+      setProjects(nextList);
+      setActiveProjectId(project.id);
+    },
+    [accountKey, vipStatus?.effectiveVip, projects]
   );
 
   const handleDeleteProject = useCallback(
@@ -1392,6 +1735,7 @@ export default function App() {
     setAuthSession(null);
     setProjects([]);
     setActiveProjectId(null);
+    setUpgradeModal({ open: false, reason: null });
     if (token && !token.startsWith('local_')) {
       void fetch(apiUrl('/api/auth/logout'), {
         method: 'POST',
@@ -1402,14 +1746,8 @@ export default function App() {
     }
   }, [authSession?.token]);
 
-  // Security: a remembered ("remember me") server session is not trusted
-  // blindly. On launch — and whenever the app comes back to the front —
-  // the server is asked whether the account still exists and is approved.
-  // If the account was deleted, suspended or expired, the server answers
-  // 401 and the app logs out at once instead of staying inside.
-  // A network failure is ignored (offline use keeps working); only an
-  // explicit 401 ends the session. Local/offline sessions (local_*) are
-  // not server sessions and are left alone.
+  // Security & live VIP sync: a remembered ("remember me") server session is verified
+  // on launch and foreground return. Also syncs live `isVip` granted/revoked by admin.
   useEffect(() => {
     const token = authSession?.token;
     if (!token || token.startsWith('local_')) return;
@@ -1419,11 +1757,26 @@ export default function App() {
         const res = await fetch(apiUrl('/api/auth/me'), {
           headers: { Authorization: `Bearer ${token}` },
         });
-        if (!cancelled && res.status === 401) {
+        if (cancelled) return;
+        if (res.status === 401) {
           clearAuthSession();
           setAuthSession(null);
           setProjects([]);
           setActiveProjectId(null);
+          return;
+        }
+        if (res.ok) {
+          const data = (await res.json()) as { isVip?: boolean; fullName?: string } | null;
+          if (data && typeof data.isVip === 'boolean') {
+            setAuthSession((prev) => {
+              if (!prev || prev.isVip === data.isVip) return prev;
+              const updated: AuthSession = { ...prev, isVip: data.isVip! };
+              if (loadAuthSession()) {
+                saveAuthSession(updated);
+              }
+              return updated;
+            });
+          }
         }
       } catch {
         // Server unreachable: keep the remembered session for offline use.
@@ -1448,7 +1801,7 @@ export default function App() {
     return <PermissionsGate onComplete={() => setShowPermissions(false)} />;
   }
 
-  if (!authSession) {
+  if (!authSession || !vipStatus) {
     return (
       <LoginScreen
         onLoginSuccess={(session, rememberMe = true) => {
@@ -1460,6 +1813,8 @@ export default function App() {
           const accountProjects = loadSavedProjects(session.accountKey);
           setActiveProjectId(null);
           setProjects(accountProjects);
+          setVipClockMs(Date.now());
+          setUpgradeModal({ open: false, reason: null });
           setAuthSession(session);
         }}
       />
@@ -1470,30 +1825,46 @@ export default function App() {
     ? projects.find((p) => p.id === activeProjectId) ?? null
     : null;
 
-  if (!activeProject) {
-    return (
-      <ProjectsScreen
-        key={authSession.accountKey}
-        username={authSession.username}
-        projects={projects}
-        onCreateProject={handleCreateProject}
-        onOpenProject={handleOpenProject}
-        onDeleteProject={handleDeleteProject}
-        onLogout={handleLogout}
-      />
-    );
-  }
-
   return (
-    <SimaticWorkspace
-      key={`${authSession.accountKey}:${activeProject.id}`}
-      project={activeProject}
-      onSaveProject={handleSaveProject}
-      onBackToProjects={handleBackToProjects}
-      username={authSession.username}
-      isVip={authSession.isVip}
-      onLogout={handleLogout}
-    />
+    <>
+      {!activeProject ? (
+        <ProjectsScreen
+          key={authSession.accountKey}
+          username={authSession.username}
+          projects={projects}
+          vipStatus={vipStatus}
+          onCreateProject={handleCreateProject}
+          onCreateFromTemplate={handleCreateProjectFromTemplate}
+          onOpenProject={handleOpenProject}
+          onDeleteProject={handleDeleteProject}
+          onOpenUpgrade={handleOpenUpgrade}
+          onLogout={handleLogout}
+        />
+      ) : (
+        <SimaticWorkspace
+          key={`${authSession.accountKey}:${activeProject.id}`}
+          project={activeProject}
+          onSaveProject={handleSaveProject}
+          onBackToProjects={handleBackToProjects}
+          username={authSession.username}
+          isVip={vipStatus.effectiveVip}
+          vipStatus={vipStatus}
+          onOpenUpgrade={handleOpenUpgrade}
+          onStartTrial={handleStartTrial}
+          onCreateProjectFromTemplate={handleCreateProjectFromTemplate}
+          onLogout={handleLogout}
+        />
+      )}
+
+      {upgradeModal.open && (
+        <UpgradeModal
+          username={authSession.username}
+          vipStatus={vipStatus}
+          reason={upgradeModal.reason}
+          onStartTrial={handleStartTrial}
+          onClose={handleCloseUpgrade}
+        />
+      )}
+    </>
   );
 }
-

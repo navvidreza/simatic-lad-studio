@@ -1,10 +1,20 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Network, PresetProgram, SchematicTheme } from '../types/plc';
+import {
+  IoHistoryEntry,
+  Network,
+  PresetProgram,
+  SchematicTheme,
+  SimSpeed,
+  VipAccessStatus,
+} from '../types/plc';
 import { generateProgramSTL } from '../engine/stlGenerator';
 import type { ProgramValidationSummary } from '../engine/siemensRules';
 import { PRESET_PROGRAMS } from '../data/presets';
+import { INDUSTRIAL_TEMPLATES } from '../data/templates';
 import { ADMIN_PANEL_URL } from '../config';
+import { UpgradeScreen } from './UpgradeScreen';
 import {
+  Activity,
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
@@ -14,26 +24,45 @@ import {
   ChevronUp,
   Code2,
   Copy,
+  Crown,
   Download,
   ExternalLink,
+  FileText,
   FolderOpen,
+  Image as ImageIcon,
   Info,
+  Layers,
+  Lock,
   LogOut,
   MessageCircle,
+  Moon,
   RotateCcw,
   Send,
   ShieldAlert,
   ShieldCheck,
+  StepForward,
   Sun,
-  Moon,
   Tag,
+  Trash2,
   Upload,
   User,
 } from 'lucide-react';
 
-export type MenuSection = 'stl' | 'rules' | 'presets' | 'symbols' | 'system' | 'contact' | 'admin';
+export type MenuSection =
+  | 'stl'
+  | 'rules'
+  | 'templates'
+  | 'exports'
+  | 'sim'
+  | 'presets'
+  | 'symbols'
+  | 'system'
+  | 'upgrade'
+  | 'contact'
+  | 'admin';
 
 interface MenuDrawerProps {
+  projectName: string;
   networks: Network[];
   symbols: Record<string, string>;
   validationSummary: ProgramValidationSummary;
@@ -45,12 +74,24 @@ interface MenuDrawerProps {
   onChangeScanInterval: (ms: number) => void;
   onChangeTheme: (theme: SchematicTheme) => void;
   onLoadPreset: (preset: PresetProgram) => void;
+  onCreateProjectFromTemplate: (template: PresetProgram) => void;
   onUpdateSymbol: (addr: string, label: string) => void;
   onResetIO: () => void;
   onExportJSON: () => void;
   onImportJSON: (jsonText: string) => void;
+  onExportPDF: () => void;
+  onExportPNG: () => void;
+  simSpeed: SimSpeed;
+  onChangeSimSpeed: (speed: SimSpeed) => void;
+  onStepScan: () => void;
+  scanCount: number;
+  ioHistory: IoHistoryEntry[];
+  onClearIoHistory: () => void;
   username: string;
   isVip: boolean;
+  vipStatus: VipAccessStatus;
+  onOpenUpgrade: (reason?: string) => void;
+  onStartTrial: () => void;
   onLogout: () => void;
   onBackToProjects?: () => void;
   isMinimized?: boolean;
@@ -64,7 +105,10 @@ const COMMON_SYMBOL_ADDRS = [
   'MW0', 'MW2', 'MW4', 'MW6',
 ];
 
+const SIM_SPEEDS: SimSpeed[] = [0.25, 0.5, 1, 2];
+
 export const MenuDrawer: React.FC<MenuDrawerProps> = ({
+  projectName,
   networks,
   symbols,
   validationSummary,
@@ -76,18 +120,30 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   onChangeScanInterval,
   onChangeTheme,
   onLoadPreset,
+  onCreateProjectFromTemplate,
   onUpdateSymbol,
   onResetIO,
   onExportJSON,
   onImportJSON,
+  onExportPDF,
+  onExportPNG,
+  simSpeed,
+  onChangeSimSpeed,
+  onStepScan,
+  scanCount,
+  ioHistory,
+  onClearIoHistory,
   username,
   isVip,
+  vipStatus,
+  onOpenUpgrade,
+  onStartTrial,
   onLogout,
   onBackToProjects,
   isMinimized = false,
   onToggleMinimize,
 }) => {
-  const [internalSection, setInternalSection] = useState<MenuSection>('stl');
+  const [internalSection, setInternalSection] = useState<MenuSection>('rules');
   const section = controlledSection ?? internalSection;
   const setSection = (next: MenuSection) => {
     setInternalSection(next);
@@ -97,15 +153,19 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const hasVipAccess = vipStatus.effectiveVip || isVip;
   const stlCode = useMemo(() => generateProgramSTL(networks), [networks]);
 
   const handleCopySTL = async () => {
+    if (!hasVipAccess) {
+      onOpenUpgrade('Viewing & copying STL code is a VIP feature.');
+      return;
+    }
     try {
       await navigator.clipboard.writeText(stlCode);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Fallback for restricted clipboard environments
       setCopied(false);
     }
   };
@@ -113,6 +173,11 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!hasVipAccess) {
+      e.target.value = '';
+      onOpenUpgrade('JSON project import is a VIP feature.');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       try {
@@ -129,9 +194,13 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   const sectionTitleMap: Record<MenuSection, string> = {
     stl: 'STL View',
     rules: 'Siemens Rules',
+    templates: 'Templates',
+    exports: 'Exports',
+    sim: 'Advanced Sim',
     presets: 'Examples',
     symbols: 'Symbols',
     system: 'PLC',
+    upgrade: 'Upgrade to VIP',
     contact: 'Contact Us',
     admin: 'Admin Panel',
   };
@@ -173,6 +242,20 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
               <span className="font-mono font-semibold text-white">{username}</span>
             </span>
           </div>
+          <button
+            type="button"
+            onClick={() => setSection('upgrade')}
+            className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-white border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
+          >
+            <Crown className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {vipStatus.source === 'permanent'
+                ? 'VIP'
+                : vipStatus.trialActive
+                  ? `Trial ${vipStatus.remainingDays}d`
+                  : 'Upgrade to VIP'}
+            </span>
+          </button>
           {onBackToProjects && (
             <button
               type="button"
@@ -212,7 +295,11 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
         <div className="flex items-center gap-1 bg-[#1F2328] p-1 rounded-lg border border-[#3A3F45] overflow-x-auto tia-scroll">
           {(
             [
-              { id: 'stl', label: 'STL View', icon: Code2 },
+              { id: 'upgrade', label: 'Upgrade to VIP', icon: Crown, vipLocked: false },
+              { id: 'templates', label: 'Templates', icon: Layers, vipLocked: !hasVipAccess },
+              { id: 'exports', label: 'Exports', icon: FileText, vipLocked: !hasVipAccess },
+              { id: 'sim', label: 'Sim', icon: Activity, vipLocked: !hasVipAccess },
+              { id: 'stl', label: 'STL View', icon: Code2, vipLocked: !hasVipAccess },
               {
                 id: 'rules',
                 label: 'Siemens Rules',
@@ -220,13 +307,14 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   validationSummary.totalErrors > 0 || validationSummary.totalWarnings > 0
                     ? ShieldAlert
                     : ShieldCheck,
+                vipLocked: false,
               },
-              { id: 'presets', label: 'Examples', icon: FolderOpen },
-              { id: 'symbols', label: 'Symbols', icon: Tag },
-              { id: 'system', label: 'PLC', icon: RotateCcw },
-              { id: 'contact', label: 'Contact Us', icon: MessageCircle },
+              { id: 'presets', label: 'Examples', icon: FolderOpen, vipLocked: false },
+              { id: 'symbols', label: 'Symbols', icon: Tag, vipLocked: false },
+              { id: 'system', label: 'PLC', icon: RotateCcw, vipLocked: false },
+              { id: 'contact', label: 'Contact Us', icon: MessageCircle, vipLocked: false },
               ...(isAdminUser
-                ? [{ id: 'admin', label: 'Admin Panel', icon: ShieldCheck } as const]
+                ? [{ id: 'admin', label: 'Admin Panel', icon: ShieldCheck, vipLocked: false } as const]
                 : []),
             ] as const
           ).map((item) => {
@@ -249,6 +337,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span>{item.label}</span>
+                {item.vipLocked && <Lock className="w-3 h-3 shrink-0 text-[#9AA0A6]" />}
                 {item.id === 'rules' && ruleBadgeCount > 0 && (
                   <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold leading-none tabular-nums bg-[#23272C] border border-[#4A5058] text-white">
                     {ruleBadgeCount}
@@ -263,6 +352,363 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
       {/* Scrollable body */}
       <div className="flex-1 overflow-y-auto tia-scroll">
         <div className="w-full max-w-6xl mx-auto px-3 pb-3 pt-1">
+          {section === 'upgrade' && (
+            <UpgradeScreen
+              username={username}
+              vipStatus={vipStatus}
+              onStartTrial={onStartTrial}
+            />
+          )}
+
+          {section === 'templates' && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-bold text-white">
+                    Industrial Templates Library
+                  </h3>
+                  <p className="text-[11px] text-[#9AA0A6]">
+                    Tap a ready-made industrial circuit to create a new project from it and open it immediately.
+                  </p>
+                </div>
+                <span className="px-2 py-0.5 rounded bg-[#2A2E33] border border-[#3A3F45] text-[10px] font-mono font-bold text-[#E8EAED] shrink-0 flex items-center gap-1">
+                  {!hasVipAccess && <Lock className="w-3 h-3" />}
+                  <span>{hasVipAccess ? 'VIP' : 'LOCKED'}</span>
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {INDUSTRIAL_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => {
+                      if (!hasVipAccess) {
+                        onOpenUpgrade(
+                          `"${tpl.name}" is a VIP industrial template. Upgrade to VIP or start your 7-day free trial.`
+                        );
+                        return;
+                      }
+                      onCreateProjectFromTemplate(tpl);
+                    }}
+                    className="min-h-[68px] p-3 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-left flex items-start justify-between gap-2.5 transition-colors cursor-pointer"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                        {!hasVipAccess && <Lock className="w-3.5 h-3.5 text-[#9AA0A6] shrink-0" />}
+                        <span className="truncate">{tpl.name}</span>
+                      </div>
+                      <div className="text-[11px] text-[#9AA0A6] leading-snug">
+                        {tpl.summary}
+                      </div>
+                      <div className="text-[10px] font-mono text-[#E8EAED]">
+                        {tpl.networks.length} {tpl.networks.length === 1 ? 'network' : 'networks'}
+                      </div>
+                    </div>
+                    <span className="px-2 py-1 rounded bg-[#3A3F45] border border-[#4A5058] text-[10px] font-semibold text-[#E8EAED] shrink-0 flex items-center gap-1">
+                      {hasVipAccess ? (
+                        <span>Open</span>
+                      ) : (
+                        <>
+                          <Lock className="w-3 h-3" />
+                          <span>VIP</span>
+                        </>
+                      )}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {section === 'exports' && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-bold text-white">
+                    Project Exports — {projectName}
+                  </h3>
+                  <p className="text-[11px] text-[#9AA0A6]">
+                    Export printable PDF documentation, high-resolution ladder PNG image, STL code, or JSON backup.
+                  </p>
+                </div>
+                <span className="px-2 py-0.5 rounded bg-[#2A2E33] border border-[#3A3F45] text-[10px] font-mono font-bold text-[#E8EAED] shrink-0 flex items-center gap-1">
+                  {!hasVipAccess && <Lock className="w-3 h-3" />}
+                  <span>{hasVipAccess ? 'VIP' : 'LOCKED'}</span>
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    hasVipAccess
+                      ? onExportPDF()
+                      : onOpenUpgrade('Exporting printable PDF reports is a VIP feature.')
+                  }
+                  className="min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-left flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <FileText className="w-4 h-4 text-[#E8EAED] shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-white">Export as PDF</div>
+                      <div className="text-[11px] text-[#9AA0A6] truncate">
+                        Printable report with project name, networks & STL
+                      </div>
+                    </div>
+                  </div>
+                  {!hasVipAccess && <Lock className="w-4 h-4 text-[#9AA0A6] shrink-0" />}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    hasVipAccess
+                      ? onExportPNG()
+                      : onOpenUpgrade('Exporting ladder schematic PNG images is a VIP feature.')
+                  }
+                  className="min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-left flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <ImageIcon className="w-4 h-4 text-[#E8EAED] shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-white">Export Ladder Image (PNG)</div>
+                      <div className="text-[11px] text-[#9AA0A6] truncate">
+                        Download rendered ladder schematic diagram
+                      </div>
+                    </div>
+                  </div>
+                  {!hasVipAccess && <Lock className="w-4 h-4 text-[#9AA0A6] shrink-0" />}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!hasVipAccess) {
+                      onOpenUpgrade('Viewing & copying STL code is a VIP feature.');
+                      return;
+                    }
+                    setSection('stl');
+                  }}
+                  className="min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-left flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Code2 className="w-4 h-4 text-[#E8EAED] shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-white">View / Copy STL Code</div>
+                      <div className="text-[11px] text-[#9AA0A6] truncate">
+                        SIMATIC S7 Statement List (AWL) code
+                      </div>
+                    </div>
+                  </div>
+                  {!hasVipAccess && <Lock className="w-4 h-4 text-[#9AA0A6] shrink-0" />}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    hasVipAccess
+                      ? onExportJSON()
+                      : onOpenUpgrade('JSON Export & Import is a VIP feature.')
+                  }
+                  className="min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-left flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Download className="w-4 h-4 text-[#E8EAED] shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-white">Export JSON</div>
+                      <div className="text-[11px] text-[#9AA0A6] truncate">
+                        Full project snapshot & word values
+                      </div>
+                    </div>
+                  </div>
+                  {!hasVipAccess && <Lock className="w-4 h-4 text-[#9AA0A6] shrink-0" />}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!hasVipAccess) {
+                      onOpenUpgrade('JSON Export & Import is a VIP feature.');
+                      return;
+                    }
+                    fileInputRef.current?.click();
+                  }}
+                  className="sm:col-span-2 min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-left flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Upload className="w-4 h-4 text-[#E8EAED] shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-white">Import JSON</div>
+                      <div className="text-[11px] text-[#9AA0A6] truncate">
+                        Load a previously exported .json ladder project
+                      </div>
+                    </div>
+                  </div>
+                  {!hasVipAccess && <Lock className="w-4 h-4 text-[#9AA0A6] shrink-0" />}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {section === 'sim' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-bold text-white">
+                    Advanced PLC Simulation
+                  </h3>
+                  <p className="text-[11px] text-[#9AA0A6]">
+                    Single-scan stepping, execution speed multiplier, and timestamped I/O state history.
+                  </p>
+                </div>
+                <span className="px-2 py-0.5 rounded bg-[#2A2E33] border border-[#3A3F45] text-[10px] font-mono font-bold text-[#E8EAED] shrink-0 flex items-center gap-1">
+                  {!hasVipAccess && <Lock className="w-3 h-3" />}
+                  <span>{hasVipAccess ? 'VIP' : 'LOCKED'}</span>
+                </span>
+              </div>
+
+              {/* Step-by-step scan + Speed control */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="rounded-lg bg-[#2A2E33] border border-[#3A3F45] p-2.5 space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-white">Step-by-Step Scan</span>
+                    <span className="font-mono text-[11px] text-[#9AA0A6] tabular-nums">
+                      Scans: {scanCount}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      hasVipAccess
+                        ? onStepScan()
+                        : onOpenUpgrade('Step-by-step scan execution is a VIP simulation feature.')
+                    }
+                    className="w-full min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-white border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    {hasVipAccess ? (
+                      <StepForward className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <Lock className="w-4 h-4 shrink-0 text-[#9AA0A6]" />
+                    )}
+                    <span>Step (+1 Scan Cycle)</span>
+                  </button>
+                </div>
+
+                <div className="rounded-lg bg-[#2A2E33] border border-[#3A3F45] p-2.5 space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-white">Simulation Speed</span>
+                    <span className="font-mono text-[11px] text-[#9AA0A6] tabular-nums">
+                      {simSpeed}x
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {SIM_SPEEDS.map((speed) => {
+                      const isActive = hasVipAccess && simSpeed === speed;
+                      return (
+                        <button
+                          key={speed}
+                          type="button"
+                          onClick={() =>
+                            hasVipAccess
+                              ? onChangeSimSpeed(speed)
+                              : onOpenUpgrade('Simulation speed control (0.25x – 2x) is a VIP feature.')
+                          }
+                          className={`min-h-[44px] rounded-lg font-mono text-xs font-semibold border flex items-center justify-center gap-1 cursor-pointer ${
+                            isActive
+                              ? 'bg-[#22C55E] text-white border-[#22C55E]'
+                              : 'bg-[#1F2328] hover:bg-[#3A3F45] text-[#E8EAED] border-[#3A3F45]'
+                          }`}
+                        >
+                          {!hasVipAccess && <Lock className="w-3 h-3 text-[#9AA0A6]" />}
+                          <span>{speed}x</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* I/O History Log */}
+              <div className="rounded-lg bg-[#2A2E33] border border-[#3A3F45] p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                    {!hasVipAccess && <Lock className="w-3.5 h-3.5 text-[#9AA0A6]" />}
+                    <span>I/O History Log ({ioHistory.length})</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      hasVipAccess
+                        ? onClearIoHistory()
+                        : onOpenUpgrade('The I/O history log is a VIP simulation feature.')
+                    }
+                    className="min-h-[34px] px-2.5 rounded-md bg-[#3A3F45] hover:bg-[#464C54] border border-[#4A5058] text-[11px] font-semibold text-[#E8EAED] flex items-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>Clear</span>
+                  </button>
+                </div>
+
+                {!hasVipAccess ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenUpgrade('Timestamped I/O history logging during RUN is a VIP feature.')
+                    }
+                    className="w-full min-h-[56px] px-3 py-2.5 rounded-lg bg-[#1F2328] hover:bg-[#3A3F45]/60 border border-[#3A3F45] text-xs text-[#9AA0A6] flex items-center justify-between gap-2 cursor-pointer"
+                  >
+                    <span>
+                      Locked on Free plan — upgrade to VIP or start your 7-day trial to view I/O state changes with timestamps.
+                    </span>
+                    <Lock className="w-4 h-4 text-[#E8EAED] shrink-0" />
+                  </button>
+                ) : ioHistory.length === 0 ? (
+                  <div className="rounded-lg bg-[#1F2328] border border-[#3A3F45] px-3 py-2.5 text-[11px] text-[#9AA0A6]">
+                    No I/O transitions recorded yet. Switch to RUN or press Step (+1 Scan) and toggle inputs to log timestamped I/Q changes.
+                  </div>
+                ) : (
+                  <div className="max-h-40 overflow-y-auto tia-scroll space-y-1">
+                    {ioHistory.map((entry) => (
+                      <div
+                        key={entry.id}
+                        className="rounded-md bg-[#1F2328] border border-[#3A3F45] px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px] font-mono"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-[#9AA0A6] shrink-0 tabular-nums">
+                            {entry.timeLabel}
+                          </span>
+                          <span className="font-bold text-white shrink-0">
+                            {entry.address}
+                          </span>
+                          {entry.symbol && (
+                            <span className="text-[#9AA0A6] truncate">
+                              ({entry.symbol})
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-[10px] uppercase text-[#9AA0A6]">
+                            {entry.source}
+                          </span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                              entry.nextValue
+                                ? 'bg-[#22C55E] text-white'
+                                : 'bg-[#3A3F45] text-[#E8EAED]'
+                            }`}
+                          >
+                            {entry.prevValue ? '1' : '0'} → {entry.nextValue ? '1' : '0'}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {section === 'stl' && (
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
@@ -274,33 +720,68 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   onClick={handleCopySTL}
                   className="min-h-[40px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
-                  {copied ? <Check className="w-3.5 h-3.5 text-white" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copied ? 'Copied' : 'Copy STL'}</span>
+                  {!hasVipAccess ? (
+                    <>
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>VIP Required</span>
+                    </>
+                  ) : copied ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-white" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copy STL</span>
+                    </>
+                  )}
                 </button>
               </div>
-              <pre className="w-full p-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] font-mono text-xs leading-relaxed text-[#E8EAED] overflow-x-auto tia-scroll select-text">
-                {stlCode.split('\n').map((line, idx) => {
-                  const isHeader = line.startsWith('NETWORK') || line.startsWith('TITLE');
-                  const isComment = line.trim().startsWith('//');
-                  const isLabel = /^[A-Z0-9_]+:\s/.test(line.trim());
-                  return (
-                    <div
-                      key={idx}
-                      className={
-                        isHeader
-                          ? 'text-white font-bold'
-                          : isComment
-                            ? 'text-[#9AA0A6] italic'
-                            : isLabel
-                              ? 'text-white font-semibold'
-                              : 'text-[#E8EAED]'
-                      }
-                    >
-                      {line || ' '}
+              {!hasVipAccess ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenUpgrade('Viewing & copying STL code is a VIP feature.')}
+                  className="w-full rounded-lg bg-[#1F2328] hover:bg-[#2A2E33] border border-[#3A3F45] p-4 text-left flex items-center justify-between gap-3 cursor-pointer"
+                >
+                  <div className="space-y-1">
+                    <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <Lock className="w-3.5 h-3.5 text-[#9AA0A6]" />
+                      <span>STL Code View & Copy Locked</span>
                     </div>
-                  );
-                })}
-              </pre>
+                    <p className="text-[11px] text-[#9AA0A6]">
+                      Tap to open Upgrade to VIP or start your 7-day free trial to inspect and copy full SIMATIC S7 STL/AWL code.
+                    </p>
+                  </div>
+                  <span className="px-3 py-1.5 rounded-lg bg-[#3A3F45] border border-[#4A5058] text-xs font-semibold text-white shrink-0">
+                    Upgrade
+                  </span>
+                </button>
+              ) : (
+                <pre className="w-full p-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] font-mono text-xs leading-relaxed text-[#E8EAED] overflow-x-auto tia-scroll select-text">
+                  {stlCode.split('\n').map((line, idx) => {
+                    const isHeader = line.startsWith('NETWORK') || line.startsWith('TITLE');
+                    const isComment = line.trim().startsWith('//');
+                    const isLabel = /^[A-Z0-9_]+:\s/.test(line.trim());
+                    return (
+                      <div
+                        key={idx}
+                        className={
+                          isHeader
+                            ? 'text-white font-bold'
+                            : isComment
+                              ? 'text-[#9AA0A6] italic'
+                              : isLabel
+                                ? 'text-white font-semibold'
+                                : 'text-[#E8EAED]'
+                        }
+                      >
+                        {line || ' '}
+                      </div>
+                    );
+                  })}
+                </pre>
+              )}
             </div>
           )}
 
@@ -545,8 +1026,8 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                 </div>
               </div>
 
-              {/* Reset & VIP-only File Import/Export */}
-              <div className={`grid grid-cols-1 ${isVip ? 'sm:grid-cols-3' : ''} gap-2`}>
+              {/* Reset & VIP-locked File Import/Export (never hidden) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={onResetIO}
@@ -555,42 +1036,50 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   <RotateCcw className="w-4 h-4" />
                   <span>Reset I/O & Memory</span>
                 </button>
-                {isVip && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={onExportJSON}
-                      className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <Download className="w-4 h-4" />
-                      <span>Export JSON</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <Upload className="w-4 h-4" />
-                      <span>Import JSON</span>
-                    </button>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="application/json,.json"
-                      onChange={handleFileChange}
-                      className="hidden"
-                    />
-                  </>
-                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    hasVipAccess
+                      ? onExportJSON()
+                      : onOpenUpgrade('JSON Export & Import is a VIP feature.')
+                  }
+                  className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  {!hasVipAccess && <Lock className="w-3.5 h-3.5 text-[#9AA0A6]" />}
+                  <Download className="w-4 h-4" />
+                  <span>Export JSON</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    hasVipAccess
+                      ? fileInputRef.current?.click()
+                      : onOpenUpgrade('JSON Export & Import is a VIP feature.')
+                  }
+                  className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  {!hasVipAccess && <Lock className="w-3.5 h-3.5 text-[#9AA0A6]" />}
+                  <Upload className="w-4 h-4" />
+                  <span>Import JSON</span>
+                </button>
               </div>
 
-              {isVip && importError && (
+              {hasVipAccess && importError && (
                 <p className="text-xs text-[#E8EAED] bg-[#2A2E33] border border-[#4A5058] rounded-lg px-2.5 py-1.5 font-medium">
                   {importError}
                 </p>
               )}
             </div>
           )}
+
+          {/* Shared hidden JSON file input used by both Exports and PLC tabs */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleFileChange}
+            className="hidden"
+          />
 
           {section === 'contact' && (
             <div className="space-y-3">
@@ -664,20 +1153,21 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={(e) => {
-                  // Open in a new tab/window; fall back to same-window
-                  // navigation only if window.open is blocked (APK WebView).
-                  // Note: passing 'noopener' in windowFeatures makes
-                  // window.open return null even on success, so clear
-                  // opener manually instead.
                   e.preventDefault();
+                  let popup: Window | null = null;
                   try {
-                    const popup = window.open(ADMIN_PANEL_URL, '_blank');
+                    popup = window.open(ADMIN_PANEL_URL, '_blank');
                     if (popup) {
-                      popup.opener = null;
-                    } else {
-                      window.location.href = ADMIN_PANEL_URL;
+                      try {
+                        popup.opener = null;
+                      } catch {
+                        // Ignore cross-origin opener restriction
+                      }
                     }
                   } catch {
+                    popup = null;
+                  }
+                  if (!popup) {
                     window.location.href = ADMIN_PANEL_URL;
                   }
                 }}

@@ -5,6 +5,8 @@ import {
   PendingSignupRecord,
   ProjectSnapshot,
   SavedProjectRecord,
+  VipAccessStatus,
+  VipTrialRecord,
 } from '../types/plc';
 import { genId, migrateNetworks } from './plcEngine';
 
@@ -14,6 +16,11 @@ const PROJECTS_STORAGE_PREFIX = 'simatic_lad_projects_v1:';
 const PENDING_SIGNUP_KEY = 'vara_pending_signup_v1';
 const LOCAL_ACCOUNTS_KEY = 'vara_local_accounts_v1';
 const AUTH_SESSION_KEY = 'vara_auth_session_v1';
+const VIP_TRIAL_PREFIX = 'vara_vip_trial_v1:';
+
+export const FREE_PROJECT_LIMIT = 3;
+export const TRIAL_DURATION_DAYS = 7;
+export const TRIAL_DURATION_MS = TRIAL_DURATION_DAYS * 24 * 60 * 60 * 1000;
 
 export function normalizeAccountKey(accountKey: string): string {
   return String(accountKey || '').trim().toLowerCase();
@@ -179,6 +186,32 @@ export function createNewSavedProject(
     name: cleanName,
     updatedAt: Date.now(),
     snapshot: createEmptySnapshot(),
+  };
+  const projects = [project, ...existing];
+  saveProjectsList(accountKey, projects);
+  return { project, projects };
+}
+
+export function createNewProjectFromSnapshot(
+  accountKey: string,
+  existing: SavedProjectRecord[],
+  projectName: string,
+  snapshot: ProjectSnapshot
+): {
+  project: SavedProjectRecord;
+  projects: SavedProjectRecord[];
+} {
+  const cleanName = projectName.trim() || 'Template Project';
+  const project: SavedProjectRecord = {
+    id: genId('proj'),
+    name: cleanName,
+    updatedAt: Date.now(),
+    snapshot: {
+      networks: migrateNetworks(structuredClone(snapshot.networks)),
+      symbols: { ...(snapshot.symbols || {}) },
+      words: snapshot.words ? { ...snapshot.words } : undefined,
+      customIO: snapshot.customIO ? [...snapshot.customIO] : undefined,
+    },
   };
   const projects = [project, ...existing];
   saveProjectsList(accountKey, projects);
@@ -477,4 +510,109 @@ export function clearAuthSession(): void {
   } catch {
     // Ignore storage errors
   }
+}
+
+export function getVipTrialStorageKey(accountKey: string): string {
+  return `${VIP_TRIAL_PREFIX}${normalizeAccountKey(accountKey)}`;
+}
+
+export function loadVipTrial(accountKey: string): VipTrialRecord | null {
+  const normalizedKey = normalizeAccountKey(accountKey);
+  if (!normalizedKey) return null;
+  try {
+    const raw = localStorage.getItem(getVipTrialStorageKey(normalizedKey));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<VipTrialRecord> | null;
+    if (
+      parsed &&
+      typeof parsed.startedAt === 'number' &&
+      Number.isFinite(parsed.startedAt) &&
+      typeof parsed.expiresAt === 'number' &&
+      Number.isFinite(parsed.expiresAt)
+    ) {
+      return {
+        startedAt: parsed.startedAt,
+        expiresAt: parsed.expiresAt,
+      };
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return null;
+}
+
+export function startVipTrial(
+  accountKey: string,
+  now: number = Date.now()
+): VipTrialRecord | null {
+  const normalizedKey = normalizeAccountKey(accountKey);
+  if (!normalizedKey) return null;
+  const existing = loadVipTrial(normalizedKey);
+  if (existing) {
+    // Trial is strictly one-time per account and cannot be restarted.
+    return existing;
+  }
+  const record: VipTrialRecord = {
+    startedAt: now,
+    expiresAt: now + TRIAL_DURATION_MS,
+  };
+  try {
+    localStorage.setItem(getVipTrialStorageKey(normalizedKey), JSON.stringify(record));
+  } catch {
+    // Ignore storage quota issues
+  }
+  return record;
+}
+
+export function getVipAccessStatus(
+  accountKey: string,
+  accountIsVip: boolean,
+  now: number = Date.now()
+): VipAccessStatus {
+  const trial = loadVipTrial(accountKey);
+  if (accountIsVip) {
+    return {
+      effectiveVip: true,
+      source: 'permanent',
+      trialUsed: Boolean(trial),
+      trialActive: false,
+      trialExpired: false,
+      trialStartedAt: trial?.startedAt ?? null,
+      trialExpiresAt: trial?.expiresAt ?? null,
+      remainingDays: 0,
+      remainingMs: 0,
+    };
+  }
+
+  if (!trial) {
+    return {
+      effectiveVip: false,
+      source: 'none',
+      trialUsed: false,
+      trialActive: false,
+      trialExpired: false,
+      trialStartedAt: null,
+      trialExpiresAt: null,
+      remainingDays: 0,
+      remainingMs: 0,
+    };
+  }
+
+  const remainingMs = Math.max(0, trial.expiresAt - now);
+  const trialActive = remainingMs > 0;
+  const remainingDays = trialActive
+    ? Math.max(1, Math.ceil(remainingMs / (24 * 60 * 60 * 1000)))
+    : 0;
+
+  return {
+    effectiveVip: trialActive,
+    source: trialActive ? 'trial' : 'none',
+    trialUsed: true,
+    trialActive,
+    trialExpired: !trialActive,
+    trialStartedAt: trial.startedAt,
+    trialExpiresAt: trial.expiresAt,
+    remainingDays,
+    remainingMs,
+  };
 }

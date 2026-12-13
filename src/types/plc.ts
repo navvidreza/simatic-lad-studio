@@ -313,3 +313,33 @@ export interface AuthSession {
   isVip: boolean;
 }
 
+export type SimSpeed = 0.25 | 0.5 | 1 | 2;
+
+export interface IoHistoryEntry {
+  id: string;
+  timestamp: number;
+  timeLabel: string;
+  address: string;
+  symbol?: string;
+  kind: 'I' | 'Q';
+  prevValue: boolean;
+  nextValue: boolean;
+  source: 'run' | 'step';
+}
+
+export interface VipTrialRecord {
+  startedAt: number;
+  expiresAt: number;
+}
+
+export interface VipAccessStatus {
+  effectiveVip: boolean;
+  source: 'permanent' | 'trial' | 'none';
+  trialUsed: boolean;
+  trialActive: boolean;
+  trialExpired: boolean;
+  trialStartedAt: number | null;
+  trialExpiresAt: number | null;
+  remainingDays: number;
+  remainingMs: number;
+}

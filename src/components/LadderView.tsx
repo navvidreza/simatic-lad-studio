@@ -834,7 +834,7 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
 
   return (
     <div className="inline-flex items-center shrink-0 select-none my-0.5">
-      <div className="inline-grid grid-cols-[minmax(0,auto)_auto]">
+      <div className="inline-grid grid-cols-[auto_auto]">
         {/* Row 0 (38px): Address + Box Header bar */}
         <div />
         <div className="flex flex-col items-stretch">
@@ -897,7 +897,7 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
             <React.Fragment key={`${el.id}_pin_${spec.key}`}>
               {/* Col 1: Editable Ladder Row feeding this pin */}
               <div className="flex items-stretch min-h-[58px]">
-                <div className="relative w-3.5 shrink-0">
+                <div className="relative w-3.5 shrink-0 overflow-hidden">
                   <div
                     className="absolute left-0 w-[2.5px]"
                     style={{
@@ -914,7 +914,7 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
 
                 <div
                   onClick={selectPinRow(spec.key, false)}
-                  className={`flex items-center flex-1 py-0.5 rounded-l transition-colors ${
+                  className={`flex items-center flex-1 min-w-max py-0.5 rounded-l transition-colors ${
                     isPinSelected
                       ? theme === 'dark'
                         ? 'bg-[#3A3F45]/50 ring-1 ring-inset ring-[#E8EAED]/75'
@@ -1185,7 +1185,7 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                       className="flex items-stretch min-h-[60px]"
                     >
                       {/* Left split rail */}
-                      <div className="relative w-3.5 shrink-0">
+                      <div className="relative w-3.5 shrink-0 overflow-hidden">
                         <div
                           className="absolute left-0 w-[2.5px]"
                           style={{
@@ -1208,7 +1208,7 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                       </div>
 
                       {/* Leg body */}
-                      <div className="flex items-center flex-1 py-0.5">
+                      <div className="flex items-center flex-1 min-w-max py-0.5">
                         {isEmptyLeg ? (
                           <button
                             type="button"
@@ -1469,7 +1469,7 @@ export const LadderView: React.FC<LadderViewProps> = ({
             <section
               key={net.id}
               onClick={() => onSelect({ networkId: net.id, nodeId: null })}
-              className={`w-full rounded-lg border transition-colors overflow-hidden ${
+              className={`w-full min-w-0 rounded-lg border transition-colors overflow-hidden ${
                 theme === 'dark'
                   ? isNetSelected
                     ? 'bg-[#2A2E33] border-[#E8EAED]/65'
@@ -1586,11 +1586,17 @@ export const LadderView: React.FC<LadderViewProps> = ({
               )}
 
               <div className="w-full overflow-x-auto tia-scroll">
-                <div className="flex items-stretch min-w-full px-2.5 py-3">
+                <div className="flex items-stretch min-w-full w-max pr-2.5 py-3">
                   <div
-                    className="w-[4px] rounded-full shrink-0 self-stretch min-h-[58px]"
-                    style={{ backgroundColor: isRunning ? wireOn : wireOff }}
-                  />
+                    className={`sticky left-0 z-10 flex items-stretch shrink-0 pl-2.5 ${
+                      theme === 'dark' ? 'bg-[#2A2E33]' : 'bg-white'
+                    }`}
+                  >
+                    <div
+                      className="w-[4px] rounded-full shrink-0 self-stretch min-h-[58px]"
+                      style={{ backgroundColor: isRunning ? wireOn : wireOff }}
+                    />
+                  </div>
 
                   <div className="flex items-center shrink-0">
                     <div
@@ -1618,7 +1624,7 @@ export const LadderView: React.FC<LadderViewProps> = ({
                       <span>Tap an instruction below to insert</span>
                     </button>
                   ) : (
-                    <div className="flex items-center flex-1">
+                    <div className="flex items-center flex-1 min-w-max">
                       <SeriesRenderer
                         nodes={net.nodes}
                         networkId={net.id}

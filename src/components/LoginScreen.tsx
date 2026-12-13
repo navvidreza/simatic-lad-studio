@@ -5,7 +5,6 @@ import {
   AtSign,
   CheckCircle2,
   Cpu,
-  Crown,
   Eye,
   EyeOff,
   KeyRound,
@@ -98,17 +97,22 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Sign Up state (pending local registration + placeholder Gmail verification step)
+  // Sign Up state
   const [fullName, setFullName] = useState('');
   const [signupUsername, setSignupUsername] = useState('');
   const [gmail, setGmail] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [showSignupPassword, setShowSignupPassword] = useState(false);
-  const [signupIsVip, setSignupIsVip] = useState(false);
   const [signupError, setSignupError] = useState<string | null>(null);
-  const [pendingSignup, setPendingSignup] = useState<PendingSignupRecord | null>(() =>
-    loadPendingSignup()
-  );
+  const [isSigningUp, setIsSigningUp] = useState(false);
+  const [pendingSignup, setPendingSignup] = useState<PendingSignupRecord | null>(() => {
+    const saved = loadPendingSignup();
+    if (API_CONFIGURED && saved?.status === 'pending_verification') {
+      clearPendingSignup();
+      return null;
+    }
+    return saved;
+  });
   const [verificationCode, setVerificationCode] = useState('');
   const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
 
@@ -164,7 +168,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       }
 
       if (data?.errorCode === 'pending_approval') {
-        setError('Your registration is waiting for Navid\u2019s approval.');
+        setError('Your registration is waiting for Navid’s approval.');
+        setPassword('');
+        return;
+      }
+      if (data?.errorCode === 'rejected') {
+        setError('This registration was rejected.');
         setPassword('');
         return;
       }
@@ -269,11 +278,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
 
   const handleSignUpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSigningUp) return;
+
     const trimmedName = fullName.trim();
     const trimmedUsername = signupUsername.trim().toLowerCase();
     const trimmedGmail = gmail.trim().toLowerCase();
 
-    if (!trimmedName) {
+    if (!trimmedName || trimmedName.length > 100) {
       setSignupError('Please enter your full name.');
       return;
     }
@@ -285,17 +296,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       setSignupError('Please enter a valid @gmail.com address.');
       return;
     }
-    if (!signupPassword) {
-      setSignupError('Please enter a password.');
+    if (!signupPassword || signupPassword.length < 6 || signupPassword.length > 200) {
+      setSignupError('Password must be at least 6 characters.');
       return;
     }
 
     setSignupError(null);
     setVerifyNotice(null);
 
-    // Free API configured: the registration goes to the server as
-    // `pending`. Navid approves it in /admin; only then can it sign in.
+    // Live API configured: POST registration directly to the server as `pending`
+    // and surface the real HTTP status/error instead of silently saving locally.
     if (API_CONFIGURED) {
+      setIsSigningUp(true);
       try {
         const res = await fetch(apiUrl('/api/auth/signup'), {
           method: 'POST',
@@ -305,29 +317,45 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             username: trimmedUsername,
             gmail: trimmedGmail,
             password: signupPassword,
-            isVip: signupIsVip,
+            isVip: false,
           }),
         });
-        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        const rawText = await res.text();
+        let data: { error?: string; message?: string; status?: string } | null = null;
+        try {
+          data = rawText
+            ? (JSON.parse(rawText) as { error?: string; message?: string; status?: string })
+            : null;
+        } catch {
+          data = null;
+        }
         if (!res.ok) {
-          setSignupError(data?.error || 'Registration failed. Please try again.');
+          const detail = data?.error || data?.message || rawText.slice(0, 140).trim();
+          setSignupError(
+            detail
+              ? `${detail} (HTTP ${res.status})`
+              : `Registration failed (HTTP ${res.status}). Please try again.`
+          );
           return;
         }
         setPendingSignup({
           fullName: trimmedName,
           gmail: trimmedGmail,
-          isVip: signupIsVip,
+          isVip: false,
           status: 'pending_approval',
           createdAt: Date.now(),
         });
         setVerificationCode('');
         return;
-      } catch {
-        // API unreachable: fall through to the local-only registration
-        // below so the user is not left with nothing. Note: a local-only
-        // registration cannot sign in while the API is configured — it
-        // must be re-submitted once the API is reachable.
-        setVerifyNotice('The server could not be reached, so this registration was saved on this device only. Please re-register when you are online so Navid can approve it.');
+      } catch (err) {
+        const detail =
+          err instanceof Error && err.message ? err.message : 'Network or CORS error';
+        setSignupError(
+          `Could not reach registration server (${detail}). Please check your internet connection and try again.`
+        );
+        return;
+      } finally {
+        setIsSigningUp(false);
       }
     }
 
@@ -335,12 +363,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       fullName: trimmedName,
       gmail: trimmedGmail,
       password: signupPassword,
-      isVip: signupIsVip,
+      isVip: false,
     });
     setPendingSignup({
       fullName: created.fullName,
       gmail: created.gmail,
-      isVip: created.isVip,
+      isVip: false,
       status: 'pending_verification',
       createdAt: created.createdAt,
     });
@@ -362,7 +390,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const handleEditSignUp = () => {
     clearPendingSignup();
     setPendingSignup(null);
-    setSignupIsVip(false);
     setVerificationCode('');
     setVerifyNotice(null);
     setSignupError(null);
@@ -680,9 +707,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 <span className="font-mono font-semibold text-white break-all">
                   {pendingSignup.gmail}
                 </span>{' '}
-                ({pendingSignup.fullName}
-                {pendingSignup.isVip ? ', VIP requested' : ''}) was sent to
-                Navid. You can sign in after he approves it in the admin panel.
+                ({pendingSignup.fullName}) was sent to Navid. You can sign in after he
+                approves it in the admin panel.
               </p>
             </div>
             <button
@@ -711,8 +737,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 <span className="font-mono font-semibold text-white break-all">
                   {pendingSignup.gmail}
                 </span>{' '}
-                for <span className="font-semibold">{pendingSignup.fullName}</span> (
-                {pendingSignup.isVip ? 'VIP account' : 'Normal account'}).
+                for <span className="font-semibold">{pendingSignup.fullName}</span>.
               </p>
               <p className="text-[11px] text-[#9AA0A6] leading-snug pt-1 border-t border-[#3A3F45]">
                 Placeholder mode: pending sign-up and VIP status are stored locally only. Email
@@ -785,7 +810,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           </form>
           )
         ) : (
-          /* Sign Up Form with Admin VIP checkbox in frosted glass card */
+          /* Sign Up Form in frosted glass card */
           <form onSubmit={handleSignUpSubmit} className="px-6 pt-4 pb-6 space-y-3.5" noValidate>
             <h1 className="text-3xl font-bold tracking-tight text-white text-center pb-1">
               Register
@@ -902,29 +927,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               </div>
             </div>
 
-            {/* Admin VIP toggle */}
-            <label
-              htmlFor="signup-vip-checkbox"
-              className="flex items-start gap-2.5 min-h-[44px] p-3 rounded-2xl bg-[#1F2328]/75 border border-[#3A3F45] cursor-pointer select-none"
-            >
-              <input
-                id="signup-vip-checkbox"
-                type="checkbox"
-                checked={signupIsVip}
-                onChange={(e) => setSignupIsVip(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-[#4A5058] bg-[#1F2328] accent-[#E8EAED] cursor-pointer shrink-0"
-              />
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
-                  <Crown className="w-3.5 h-3.5 text-[#E8EAED] shrink-0" />
-                  <span>VIP account</span>
-                </div>
-                <p className="text-[11px] text-[#9AA0A6] leading-snug mt-0.5">
-                  Admin setting: grants access to JSON Export / Import (unchecked = normal account).
-                </p>
-              </div>
-            </label>
-
             {signupError && (
               <div
                 role="alert"
@@ -937,9 +939,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
 
             <button
               type="submit"
-              className="w-full min-h-[48px] px-6 rounded-full bg-[#3A3F45] hover:bg-[#464C54] text-white border border-[#4A5058] text-sm font-bold shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+              disabled={isSigningUp}
+              className="w-full min-h-[48px] px-6 rounded-full bg-[#3A3F45] hover:bg-[#464C54] disabled:opacity-60 text-white border border-[#4A5058] text-sm font-bold shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
             >
-              <span>Create Account</span>
+              <span>{isSigningUp ? 'Creating account…' : 'Create Account'}</span>
             </button>
 
             <p className="text-center text-xs text-[#9AA0A6] pt-0.5">

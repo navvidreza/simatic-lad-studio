@@ -38,6 +38,19 @@
   }
 }
 
+html[lang="fa"],
+[dir="rtl"] {
+  font-family: "Vazirmatn", Tahoma, system-ui, sans-serif;
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+[dir="ltr"] {
+  unicode-bidi: isolate;
+}
+
 /* Custom sleek industrial scrollbars for horizontal toolbars & ladder */
 .tia-scroll {
   scrollbar-width: thin;

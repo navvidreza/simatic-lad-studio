@@ -1,6 +1,8 @@
 import React from 'react';
 import { BottomTab } from '../types/plc';
 import { Cpu, SlidersHorizontal, PencilRuler, Menu } from 'lucide-react';
+import { useI18n } from '../i18n/LanguageContext';
+import { TranslationKey } from '../i18n/translations';
 
 interface BottomNavProps {
   activeTab: BottomTab;
@@ -8,11 +10,15 @@ interface BottomNavProps {
   hasElementSelected: boolean;
 }
 
-const TABS: { id: BottomTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'instructions', label: 'Instructions', icon: PencilRuler },
-  { id: 'io', label: 'I/O', icon: Cpu },
-  { id: 'edit', label: 'Edit', icon: SlidersHorizontal },
-  { id: 'menu', label: 'Menu', icon: Menu },
+const TABS: {
+  id: BottomTab;
+  labelKey: TranslationKey;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'instructions', labelKey: 'nav.instructions', icon: PencilRuler },
+  { id: 'io', labelKey: 'nav.io', icon: Cpu },
+  { id: 'edit', labelKey: 'nav.edit', icon: SlidersHorizontal },
+  { id: 'menu', labelKey: 'nav.menu', icon: Menu },
 ];
 
 export const BottomNav: React.FC<BottomNavProps> = ({
@@ -20,9 +26,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   onSelectTab,
   hasElementSelected,
 }) => {
+  const { t } = useI18n();
+
   return (
     <nav
-      aria-label="Primary navigation"
+      aria-label={t('nav.primaryAria')}
       className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] pb-safe select-none z-30"
     >
       <div className="w-full max-w-6xl mx-auto grid grid-cols-4">
@@ -47,11 +55,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               <div className="relative">
                 <Icon className="w-5 h-5" />
                 {tab.id === 'edit' && hasElementSelected && !isActive && (
-                  <span className="sr-only">Element selected</span>
+                  <span className="sr-only">{t('nav.elementSelected')}</span>
                 )}
               </div>
               <span className="text-[11px] font-semibold tracking-tight leading-none">
-                {tab.label}
+                {t(tab.labelKey)}
               </span>
             </button>
           );

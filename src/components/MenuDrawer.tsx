@@ -13,11 +13,19 @@ import { PRESET_PROGRAMS } from '../data/presets';
 import { INDUSTRIAL_TEMPLATES } from '../data/templates';
 import { ADMIN_PANEL_URL } from '../config';
 import { UpgradeScreen } from './UpgradeScreen';
+import { useI18n } from '../i18n/LanguageContext';
+import {
+  getPresetCopy,
+  getTemplateCopy,
+  localizeNetworkTitle,
+  translateRuleViolation,
+} from '../i18n/translations';
 import {
   Activity,
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -33,7 +41,6 @@ import {
   Info,
   Layers,
   Lock,
-  LogOut,
   MessageCircle,
   Moon,
   RotateCcw,
@@ -45,7 +52,6 @@ import {
   Tag,
   Trash2,
   Upload,
-  User,
 } from 'lucide-react';
 
 export type MenuSection =
@@ -88,11 +94,11 @@ interface MenuDrawerProps {
   ioHistory: IoHistoryEntry[];
   onClearIoHistory: () => void;
   username: string;
+  isBuiltinAdmin?: boolean;
   isVip: boolean;
   vipStatus: VipAccessStatus;
   onOpenUpgrade: (reason?: string) => void;
   onStartTrial: () => void;
-  onLogout: () => void;
   onBackToProjects?: () => void;
   isMinimized?: boolean;
   onToggleMinimize?: () => void;
@@ -134,11 +140,11 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   ioHistory,
   onClearIoHistory,
   username,
+  isBuiltinAdmin,
   isVip,
   vipStatus,
   onOpenUpgrade,
   onStartTrial,
-  onLogout,
   onBackToProjects,
   isMinimized = false,
   onToggleMinimize,
@@ -153,12 +159,14 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const { t, lang, isRtl } = useI18n();
+  const BackIcon = isRtl ? ArrowRight : ArrowLeft;
   const hasVipAccess = vipStatus.effectiveVip || isVip;
   const stlCode = useMemo(() => generateProgramSTL(networks), [networks]);
 
   const handleCopySTL = async () => {
     if (!hasVipAccess) {
-      onOpenUpgrade('Viewing & copying STL code is a VIP feature.');
+      onOpenUpgrade(t('app.vipStlReason'));
       return;
     }
     try {
@@ -175,7 +183,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
     if (!file) return;
     if (!hasVipAccess) {
       e.target.value = '';
-      onOpenUpgrade('JSON project import is a VIP feature.');
+      onOpenUpgrade(t('app.vipJsonImportReason'));
       return;
     }
     const reader = new FileReader();
@@ -184,7 +192,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
         setImportError(null);
         onImportJSON(String(reader.result || ''));
       } catch {
-        setImportError('Invalid project JSON file.');
+        setImportError(t('menu.invalidJson'));
       }
     };
     reader.readAsText(file);
@@ -192,19 +200,20 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   };
 
   const sectionTitleMap: Record<MenuSection, string> = {
-    stl: 'STL View',
-    rules: 'Siemens Rules',
-    templates: 'Templates',
-    exports: 'Exports',
-    sim: 'Advanced Sim',
-    presets: 'Examples',
-    symbols: 'Symbols',
-    system: 'PLC',
-    upgrade: 'Upgrade to VIP',
-    contact: 'Contact Us',
-    admin: 'Admin Panel',
+    stl: t('menu.tab.stl'),
+    rules: t('menu.tab.rules'),
+    templates: t('menu.tab.templates'),
+    exports: t('menu.tab.exports'),
+    sim: t('menu.tab.simFull'),
+    presets: t('menu.tab.presets'),
+    symbols: t('menu.tab.symbols'),
+    system: t('menu.tab.plc'),
+    upgrade: t('menu.tab.upgrade'),
+    contact: t('menu.tab.contact'),
+    admin: t('menu.tab.admin'),
   };
-  const isAdminUser = ['navid', 'matin'].includes(username.trim().toLowerCase());
+  const isAdminUser =
+    Boolean(isBuiltinAdmin) || ['navid', 'matin'].includes(username.trim().toLowerCase());
 
   if (isMinimized) {
     return (
@@ -213,18 +222,18 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
           type="button"
           onClick={onToggleMinimize}
           aria-expanded={false}
-          aria-label="Expand Menu panel"
+          aria-label={t('menu.expandAria')}
           className="w-full max-w-6xl mx-auto min-h-[44px] px-3 flex items-center justify-between gap-2 text-xs hover:bg-[#3A3F45]/60 active:bg-[#3A3F45] transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <span className="font-semibold text-white whitespace-nowrap">Menu</span>
+            <span className="font-semibold text-white whitespace-nowrap">{t('menu.title')}</span>
             <span className="text-[11px] font-mono text-[#9AA0A6] truncate">
-              {sectionTitleMap[section]} · {username}
+              {sectionTitleMap[section]}
             </span>
           </div>
           <span className="inline-flex items-center gap-1 text-[#E8EAED] font-semibold shrink-0 whitespace-nowrap">
             <ChevronUp className="w-4 h-4 shrink-0" />
-            <span>Expand</span>
+            <span>{t('inst.expand')}</span>
           </span>
         </button>
       </div>
@@ -233,15 +242,9 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
 
   return (
     <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] max-h-[56dvh] flex flex-col">
-      {/* Signed-in operator bar with Projects, Log out & pinned top-right Minimize (>=44px) */}
+      {/* Quick Menu actions (VIP, Projects) & pinned top-right Minimize (>=44px) */}
       <div className="w-full max-w-6xl mx-auto px-2.5 pt-2 shrink-0 flex items-center justify-between gap-1.5">
         <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          <div className="flex items-center gap-2 min-w-0 px-2.5 py-1.5 min-h-[44px] rounded-lg bg-[#2A2E33] border border-[#3A3F45] shrink-0">
-            <User className="w-3.5 h-3.5 text-[#9AA0A6] shrink-0" />
-            <span className="text-xs text-[#E8EAED] whitespace-nowrap">
-              <span className="font-mono font-semibold text-white">{username}</span>
-            </span>
-          </div>
           <button
             type="button"
             onClick={() => setSection('upgrade')}
@@ -250,10 +253,10 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
             <Crown className="w-3.5 h-3.5 shrink-0" />
             <span>
               {vipStatus.source === 'permanent'
-                ? 'VIP'
+                ? t('menu.vipShort')
                 : vipStatus.trialActive
-                  ? `Trial ${vipStatus.remainingDays}d`
-                  : 'Upgrade to VIP'}
+                  ? t('menu.trialShort', { days: vipStatus.remainingDays })
+                  : t('menu.tab.upgrade')}
             </span>
           </button>
           {onBackToProjects && (
@@ -262,18 +265,10 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
               onClick={onBackToProjects}
               className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4 shrink-0" />
-              <span>Projects</span>
+              <BackIcon className="w-4 h-4 shrink-0" />
+              <span>{t('topbar.projects')}</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={onLogout}
-            className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
-          >
-            <LogOut className="w-4 h-4 text-[#E8EAED] shrink-0" />
-            <span>Log out</span>
-          </button>
         </div>
 
         {onToggleMinimize && (
@@ -281,11 +276,11 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
             type="button"
             onClick={onToggleMinimize}
             aria-expanded={true}
-            aria-label="Minimize Menu panel"
+            aria-label={t('menu.minimizeAria')}
             className="shrink-0 min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
           >
             <ChevronDown className="w-4 h-4 text-[#E8EAED] shrink-0" />
-            <span>Minimize</span>
+            <span>{t('inst.minimize')}</span>
           </button>
         )}
       </div>
@@ -295,26 +290,26 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
         <div className="flex items-center gap-1 bg-[#1F2328] p-1 rounded-lg border border-[#3A3F45] overflow-x-auto tia-scroll">
           {(
             [
-              { id: 'upgrade', label: 'Upgrade to VIP', icon: Crown, vipLocked: false },
-              { id: 'templates', label: 'Templates', icon: Layers, vipLocked: !hasVipAccess },
-              { id: 'exports', label: 'Exports', icon: FileText, vipLocked: !hasVipAccess },
-              { id: 'sim', label: 'Sim', icon: Activity, vipLocked: !hasVipAccess },
-              { id: 'stl', label: 'STL View', icon: Code2, vipLocked: !hasVipAccess },
+              { id: 'upgrade', label: t('menu.tab.upgrade'), icon: Crown, vipLocked: false },
+              { id: 'templates', label: t('menu.tab.templates'), icon: Layers, vipLocked: !hasVipAccess },
+              { id: 'exports', label: t('menu.tab.exports'), icon: FileText, vipLocked: !hasVipAccess },
+              { id: 'sim', label: t('menu.tab.sim'), icon: Activity, vipLocked: !hasVipAccess },
+              { id: 'stl', label: t('menu.tab.stl'), icon: Code2, vipLocked: !hasVipAccess },
               {
                 id: 'rules',
-                label: 'Siemens Rules',
+                label: t('menu.tab.rules'),
                 icon:
                   validationSummary.totalErrors > 0 || validationSummary.totalWarnings > 0
                     ? ShieldAlert
                     : ShieldCheck,
                 vipLocked: false,
               },
-              { id: 'presets', label: 'Examples', icon: FolderOpen, vipLocked: false },
-              { id: 'symbols', label: 'Symbols', icon: Tag, vipLocked: false },
-              { id: 'system', label: 'PLC', icon: RotateCcw, vipLocked: false },
-              { id: 'contact', label: 'Contact Us', icon: MessageCircle, vipLocked: false },
+              { id: 'presets', label: t('menu.tab.presets'), icon: FolderOpen, vipLocked: false },
+              { id: 'symbols', label: t('menu.tab.symbols'), icon: Tag, vipLocked: false },
+              { id: 'system', label: t('menu.tab.plc'), icon: RotateCcw, vipLocked: false },
+              { id: 'contact', label: t('menu.tab.contact'), icon: MessageCircle, vipLocked: false },
               ...(isAdminUser
-                ? [{ id: 'admin', label: 'Admin Panel', icon: ShieldCheck, vipLocked: false } as const]
+                ? [{ id: 'admin', label: t('menu.tab.admin'), icon: ShieldCheck, vipLocked: false } as const]
                 : []),
             ] as const
           ).map((item) => {
@@ -365,58 +360,65 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h3 className="text-xs font-bold text-white">
-                    Industrial Templates Library
+                    {t('menu.templatesTitle')}
                   </h3>
                   <p className="text-[11px] text-[#9AA0A6]">
-                    Tap a ready-made industrial circuit to create a new project from it and open it immediately.
+                    {t('menu.templatesSubtitle')}
                   </p>
                 </div>
                 <span className="px-2 py-0.5 rounded bg-[#2A2E33] border border-[#3A3F45] text-[10px] font-mono font-bold text-[#E8EAED] shrink-0 flex items-center gap-1">
                   {!hasVipAccess && <Lock className="w-3 h-3" />}
-                  <span>{hasVipAccess ? 'VIP' : 'LOCKED'}</span>
+                  <span>{hasVipAccess ? t('menu.vipShort') : t('menu.lockedBadge')}</span>
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {INDUSTRIAL_TEMPLATES.map((tpl) => (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    onClick={() => {
-                      if (!hasVipAccess) {
-                        onOpenUpgrade(
-                          `"${tpl.name}" is a VIP industrial template. Upgrade to VIP or start your 7-day free trial.`
-                        );
-                        return;
-                      }
-                      onCreateProjectFromTemplate(tpl);
-                    }}
-                    className="min-h-[68px] p-3 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-left flex items-start justify-between gap-2.5 transition-colors cursor-pointer"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                        {!hasVipAccess && <Lock className="w-3.5 h-3.5 text-[#9AA0A6] shrink-0" />}
-                        <span className="truncate">{tpl.name}</span>
+                {INDUSTRIAL_TEMPLATES.map((tpl) => {
+                  const copy = getTemplateCopy(tpl.id, tpl.name, tpl.summary, lang);
+                  const netUnit =
+                    tpl.networks.length === 1
+                      ? t('projects.networkOne')
+                      : t('projects.networkMany');
+                  return (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => {
+                        if (!hasVipAccess) {
+                          onOpenUpgrade(
+                            t('projects.templateLockReasonShort', { name: copy.name })
+                          );
+                          return;
+                        }
+                        onCreateProjectFromTemplate(tpl);
+                      }}
+                      className="min-h-[68px] p-3 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-start flex items-start justify-between gap-2.5 transition-colors cursor-pointer"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                          {!hasVipAccess && <Lock className="w-3.5 h-3.5 text-[#9AA0A6] shrink-0" />}
+                          <span className="truncate">{copy.name}</span>
+                        </div>
+                        <div className="text-[11px] text-[#9AA0A6] leading-snug">
+                          {copy.summary}
+                        </div>
+                        <div className="text-[10px] font-mono text-[#E8EAED]">
+                          {tpl.networks.length} {netUnit}
+                        </div>
                       </div>
-                      <div className="text-[11px] text-[#9AA0A6] leading-snug">
-                        {tpl.summary}
-                      </div>
-                      <div className="text-[10px] font-mono text-[#E8EAED]">
-                        {tpl.networks.length} {tpl.networks.length === 1 ? 'network' : 'networks'}
-                      </div>
-                    </div>
-                    <span className="px-2 py-1 rounded bg-[#3A3F45] border border-[#4A5058] text-[10px] font-semibold text-[#E8EAED] shrink-0 flex items-center gap-1">
-                      {hasVipAccess ? (
-                        <span>Open</span>
-                      ) : (
-                        <>
-                          <Lock className="w-3 h-3" />
-                          <span>VIP</span>
-                        </>
-                      )}
-                    </span>
-                  </button>
-                ))}
+                      <span className="px-2 py-1 rounded bg-[#3A3F45] border border-[#4A5058] text-[10px] font-semibold text-[#E8EAED] shrink-0 flex items-center gap-1">
+                        {hasVipAccess ? (
+                          <span>{t('menu.openTemplate')}</span>
+                        ) : (
+                          <>
+                            <Lock className="w-3 h-3" />
+                            <span>{t('menu.vipShort')}</span>
+                          </>
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -426,15 +428,15 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h3 className="text-xs font-bold text-white">
-                    Project Exports — {projectName}
+                    {t('menu.exportsTitle', { name: projectName })}
                   </h3>
                   <p className="text-[11px] text-[#9AA0A6]">
-                    Export printable PDF documentation, high-resolution ladder PNG image, STL code, or JSON backup.
+                    {t('menu.exportsSubtitle')}
                   </p>
                 </div>
                 <span className="px-2 py-0.5 rounded bg-[#2A2E33] border border-[#3A3F45] text-[10px] font-mono font-bold text-[#E8EAED] shrink-0 flex items-center gap-1">
                   {!hasVipAccess && <Lock className="w-3 h-3" />}
-                  <span>{hasVipAccess ? 'VIP' : 'LOCKED'}</span>
+                  <span>{hasVipAccess ? t('menu.vipShort') : t('menu.lockedBadge')}</span>
                 </span>
               </div>
 
@@ -444,16 +446,16 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   onClick={() =>
                     hasVipAccess
                       ? onExportPDF()
-                      : onOpenUpgrade('Exporting printable PDF reports is a VIP feature.')
+                      : onOpenUpgrade(t('app.vipPdfReason'))
                   }
-                  className="min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-left flex items-center justify-between gap-2 cursor-pointer"
+                  className="min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-start flex items-center justify-between gap-2 cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <FileText className="w-4 h-4 text-[#E8EAED] shrink-0" />
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-white">Export as PDF</div>
+                      <div className="text-xs font-bold text-white">{t('menu.exportPdfTitle')}</div>
                       <div className="text-[11px] text-[#9AA0A6] truncate">
-                        Printable report with project name, networks & STL
+                        {t('menu.exportPdfDesc')}
                       </div>
                     </div>
                   </div>
@@ -465,16 +467,16 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   onClick={() =>
                     hasVipAccess
                       ? onExportPNG()
-                      : onOpenUpgrade('Exporting ladder schematic PNG images is a VIP feature.')
+                      : onOpenUpgrade(t('app.vipPngReason'))
                   }
-                  className="min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-left flex items-center justify-between gap-2 cursor-pointer"
+                  className="min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-start flex items-center justify-between gap-2 cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <ImageIcon className="w-4 h-4 text-[#E8EAED] shrink-0" />
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-white">Export Ladder Image (PNG)</div>
+                      <div className="text-xs font-bold text-white">{t('menu.exportPngTitle')}</div>
                       <div className="text-[11px] text-[#9AA0A6] truncate">
-                        Download rendered ladder schematic diagram
+                        {t('menu.exportPngDesc')}
                       </div>
                     </div>
                   </div>
@@ -485,19 +487,19 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   type="button"
                   onClick={() => {
                     if (!hasVipAccess) {
-                      onOpenUpgrade('Viewing & copying STL code is a VIP feature.');
+                      onOpenUpgrade(t('app.vipStlReason'));
                       return;
                     }
                     setSection('stl');
                   }}
-                  className="min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-left flex items-center justify-between gap-2 cursor-pointer"
+                  className="min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-start flex items-center justify-between gap-2 cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Code2 className="w-4 h-4 text-[#E8EAED] shrink-0" />
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-white">View / Copy STL Code</div>
+                      <div className="text-xs font-bold text-white">{t('menu.viewStlTitle')}</div>
                       <div className="text-[11px] text-[#9AA0A6] truncate">
-                        SIMATIC S7 Statement List (AWL) code
+                        {t('menu.viewStlDesc')}
                       </div>
                     </div>
                   </div>
@@ -509,16 +511,16 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   onClick={() =>
                     hasVipAccess
                       ? onExportJSON()
-                      : onOpenUpgrade('JSON Export & Import is a VIP feature.')
+                      : onOpenUpgrade(t('app.vipJsonReason'))
                   }
-                  className="min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-left flex items-center justify-between gap-2 cursor-pointer"
+                  className="min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-start flex items-center justify-between gap-2 cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Download className="w-4 h-4 text-[#E8EAED] shrink-0" />
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-white">Export JSON</div>
+                      <div className="text-xs font-bold text-white">{t('menu.exportJsonTitle')}</div>
                       <div className="text-[11px] text-[#9AA0A6] truncate">
-                        Full project snapshot & word values
+                        {t('menu.exportJsonDesc')}
                       </div>
                     </div>
                   </div>
@@ -529,19 +531,19 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   type="button"
                   onClick={() => {
                     if (!hasVipAccess) {
-                      onOpenUpgrade('JSON Export & Import is a VIP feature.');
+                      onOpenUpgrade(t('app.vipJsonReason'));
                       return;
                     }
                     fileInputRef.current?.click();
                   }}
-                  className="sm:col-span-2 min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-left flex items-center justify-between gap-2 cursor-pointer"
+                  className="sm:col-span-2 min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-start flex items-center justify-between gap-2 cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Upload className="w-4 h-4 text-[#E8EAED] shrink-0" />
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-white">Import JSON</div>
+                      <div className="text-xs font-bold text-white">{t('menu.importJsonTitle')}</div>
                       <div className="text-[11px] text-[#9AA0A6] truncate">
-                        Load a previously exported .json ladder project
+                        {t('menu.importJsonDesc')}
                       </div>
                     </div>
                   </div>
@@ -556,15 +558,15 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h3 className="text-xs font-bold text-white">
-                    Advanced PLC Simulation
+                    {t('menu.simTitle')}
                   </h3>
                   <p className="text-[11px] text-[#9AA0A6]">
-                    Single-scan stepping, execution speed multiplier, and timestamped I/O state history.
+                    {t('menu.simSubtitle')}
                   </p>
                 </div>
                 <span className="px-2 py-0.5 rounded bg-[#2A2E33] border border-[#3A3F45] text-[10px] font-mono font-bold text-[#E8EAED] shrink-0 flex items-center gap-1">
                   {!hasVipAccess && <Lock className="w-3 h-3" />}
-                  <span>{hasVipAccess ? 'VIP' : 'LOCKED'}</span>
+                  <span>{hasVipAccess ? t('menu.vipShort') : t('menu.lockedBadge')}</span>
                 </span>
               </div>
 
@@ -572,9 +574,9 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="rounded-lg bg-[#2A2E33] border border-[#3A3F45] p-2.5 space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-white">Step-by-Step Scan</span>
+                    <span className="font-semibold text-white">{t('menu.stepScanTitle')}</span>
                     <span className="font-mono text-[11px] text-[#9AA0A6] tabular-nums">
-                      Scans: {scanCount}
+                      {t('menu.scansCount', { count: scanCount })}
                     </span>
                   </div>
                   <button
@@ -582,7 +584,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                     onClick={() =>
                       hasVipAccess
                         ? onStepScan()
-                        : onOpenUpgrade('Step-by-step scan execution is a VIP simulation feature.')
+                        : onOpenUpgrade(t('app.vipStepReason'))
                     }
                     className="w-full min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-white border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
@@ -591,18 +593,18 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                     ) : (
                       <Lock className="w-4 h-4 shrink-0 text-[#9AA0A6]" />
                     )}
-                    <span>Step (+1 Scan Cycle)</span>
+                    <span>{t('menu.stepScanBtn')}</span>
                   </button>
                 </div>
 
                 <div className="rounded-lg bg-[#2A2E33] border border-[#3A3F45] p-2.5 space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-white">Simulation Speed</span>
-                    <span className="font-mono text-[11px] text-[#9AA0A6] tabular-nums">
+                    <span className="font-semibold text-white">{t('menu.simSpeedTitle')}</span>
+                    <span dir="ltr" className="font-mono text-[11px] text-[#9AA0A6] tabular-nums">
                       {simSpeed}x
                     </span>
                   </div>
-                  <div className="grid grid-cols-4 gap-1.5">
+                  <div dir="ltr" className="grid grid-cols-4 gap-1.5">
                     {SIM_SPEEDS.map((speed) => {
                       const isActive = hasVipAccess && simSpeed === speed;
                       return (
@@ -612,7 +614,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                           onClick={() =>
                             hasVipAccess
                               ? onChangeSimSpeed(speed)
-                              : onOpenUpgrade('Simulation speed control (0.25x – 2x) is a VIP feature.')
+                              : onOpenUpgrade(t('app.vipSpeedReason'))
                           }
                           className={`min-h-[44px] rounded-lg font-mono text-xs font-semibold border flex items-center justify-center gap-1 cursor-pointer ${
                             isActive
@@ -634,19 +636,19 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
                     {!hasVipAccess && <Lock className="w-3.5 h-3.5 text-[#9AA0A6]" />}
-                    <span>I/O History Log ({ioHistory.length})</span>
+                    <span>{t('menu.ioHistoryTitle', { count: ioHistory.length })}</span>
                   </div>
                   <button
                     type="button"
                     onClick={() =>
                       hasVipAccess
                         ? onClearIoHistory()
-                        : onOpenUpgrade('The I/O history log is a VIP simulation feature.')
+                        : onOpenUpgrade(t('app.vipHistoryReason'))
                     }
                     className="min-h-[34px] px-2.5 rounded-md bg-[#3A3F45] hover:bg-[#464C54] border border-[#4A5058] text-[11px] font-semibold text-[#E8EAED] flex items-center gap-1 cursor-pointer"
                   >
                     <Trash2 className="w-3 h-3" />
-                    <span>Clear</span>
+                    <span>{t('menu.clear')}</span>
                   </button>
                 </div>
 
@@ -654,21 +656,21 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() =>
-                      onOpenUpgrade('Timestamped I/O history logging during RUN is a VIP feature.')
+                      onOpenUpgrade(t('app.vipHistoryRunReason'))
                     }
-                    className="w-full min-h-[56px] px-3 py-2.5 rounded-lg bg-[#1F2328] hover:bg-[#3A3F45]/60 border border-[#3A3F45] text-xs text-[#9AA0A6] flex items-center justify-between gap-2 cursor-pointer"
+                    className="w-full min-h-[56px] px-3 py-2.5 rounded-lg bg-[#1F2328] hover:bg-[#3A3F45]/60 border border-[#3A3F45] text-xs text-[#9AA0A6] text-start flex items-center justify-between gap-2 cursor-pointer"
                   >
                     <span>
-                      Locked on Free plan — upgrade to VIP or start your 7-day trial to view I/O state changes with timestamps.
+                      {t('menu.ioHistoryLocked')}
                     </span>
                     <Lock className="w-4 h-4 text-[#E8EAED] shrink-0" />
                   </button>
                 ) : ioHistory.length === 0 ? (
                   <div className="rounded-lg bg-[#1F2328] border border-[#3A3F45] px-3 py-2.5 text-[11px] text-[#9AA0A6]">
-                    No I/O transitions recorded yet. Switch to RUN or press Step (+1 Scan) and toggle inputs to log timestamped I/Q changes.
+                    {t('menu.ioHistoryEmpty')}
                   </div>
                 ) : (
-                  <div className="max-h-40 overflow-y-auto tia-scroll space-y-1">
+                  <div dir="ltr" className="max-h-40 overflow-y-auto tia-scroll space-y-1">
                     {ioHistory.map((entry) => (
                       <div
                         key={entry.id}
@@ -689,7 +691,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           <span className="text-[10px] uppercase text-[#9AA0A6]">
-                            {entry.source}
+                            {entry.source === 'step' ? t('app.sourceStep') : t('app.sourceRun')}
                           </span>
                           <span
                             className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
@@ -713,7 +715,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-white">
-                  SIMATIC S7 Statement List (STL / AWL)
+                  {t('menu.stlHeader')}
                 </span>
                 <button
                   type="button"
@@ -723,17 +725,17 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   {!hasVipAccess ? (
                     <>
                       <Lock className="w-3.5 h-3.5" />
-                      <span>VIP Required</span>
+                      <span>{t('menu.vipRequired')}</span>
                     </>
                   ) : copied ? (
                     <>
                       <Check className="w-3.5 h-3.5 text-white" />
-                      <span>Copied</span>
+                      <span>{t('menu.copied')}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-3.5 h-3.5" />
-                      <span>Copy STL</span>
+                      <span>{t('menu.copyStl')}</span>
                     </>
                   )}
                 </button>
@@ -741,24 +743,27 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
               {!hasVipAccess ? (
                 <button
                   type="button"
-                  onClick={() => onOpenUpgrade('Viewing & copying STL code is a VIP feature.')}
-                  className="w-full rounded-lg bg-[#1F2328] hover:bg-[#2A2E33] border border-[#3A3F45] p-4 text-left flex items-center justify-between gap-3 cursor-pointer"
+                  onClick={() => onOpenUpgrade(t('app.vipStlReason'))}
+                  className="w-full rounded-lg bg-[#1F2328] hover:bg-[#2A2E33] border border-[#3A3F45] p-4 text-start flex items-center justify-between gap-3 cursor-pointer"
                 >
                   <div className="space-y-1">
                     <div className="text-xs font-bold text-white flex items-center gap-1.5">
                       <Lock className="w-3.5 h-3.5 text-[#9AA0A6]" />
-                      <span>STL Code View & Copy Locked</span>
+                      <span>{t('menu.stlLockedTitle')}</span>
                     </div>
                     <p className="text-[11px] text-[#9AA0A6]">
-                      Tap to open Upgrade to VIP or start your 7-day free trial to inspect and copy full SIMATIC S7 STL/AWL code.
+                      {t('menu.stlLockedDesc')}
                     </p>
                   </div>
                   <span className="px-3 py-1.5 rounded-lg bg-[#3A3F45] border border-[#4A5058] text-xs font-semibold text-white shrink-0">
-                    Upgrade
+                    {t('menu.upgradeBtn')}
                   </span>
                 </button>
               ) : (
-                <pre className="w-full p-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] font-mono text-xs leading-relaxed text-[#E8EAED] overflow-x-auto tia-scroll select-text">
+                <pre
+                  dir="ltr"
+                  className="w-full p-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] font-mono text-xs leading-relaxed text-[#E8EAED] text-left overflow-x-auto tia-scroll select-text"
+                >
                   {stlCode.split('\n').map((line, idx) => {
                     const isHeader = line.startsWith('NETWORK') || line.startsWith('TITLE');
                     const isComment = line.trim().startsWith('//');
@@ -798,7 +803,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                     <ShieldCheck className="w-4 h-4 text-[#E8EAED] shrink-0" />
                   )}
                   <span className="text-xs font-bold text-white">
-                    Siemens SIMATIC S7 LAD Rule Check
+                    {t('menu.rulesHeader')}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 text-[11px] font-mono font-bold tabular-nums">
@@ -809,7 +814,13 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                         : 'bg-[#3A3F45] border-[#4A5058] text-[#E8EAED]'
                     }`}
                   >
-                    {validationSummary.totalErrors} Error{validationSummary.totalErrors === 1 ? '' : 's'}
+                    {t('menu.errorsCount', {
+                      count: validationSummary.totalErrors,
+                      unit:
+                        validationSummary.totalErrors === 1
+                          ? t('menu.errorOne')
+                          : t('menu.errorMany'),
+                    })}
                   </span>
                   <span
                     className={`px-2 py-0.5 rounded border ${
@@ -818,11 +829,11 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                         : 'bg-[#3A3F45] border-[#4A5058] text-[#9AA0A6]'
                     }`}
                   >
-                    {validationSummary.totalWarnings} Warn
+                    {t('menu.warnCount', { count: validationSummary.totalWarnings })}
                   </span>
                   {validationSummary.totalInfos > 0 && (
                     <span className="px-2 py-0.5 rounded border bg-[#3A3F45] border-[#4A5058] text-[#E8EAED]">
-                      {validationSummary.totalInfos} Info
+                      {t('menu.infoCount', { count: validationSummary.totalInfos })}
                     </span>
                   )}
                 </div>
@@ -850,22 +861,22 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                         <button
                           type="button"
                           onClick={() => onSelectNetwork?.(net.id)}
-                          className="min-w-0 flex items-center gap-2 text-left cursor-pointer hover:underline"
+                          className="min-w-0 flex items-center gap-2 text-start cursor-pointer hover:underline"
                         >
-                          <span className="text-xs font-mono font-bold text-white shrink-0 tabular-nums">
+                          <span dir="ltr" className="text-xs font-mono font-bold text-white shrink-0 tabular-nums">
                             NW {idx + 1}
                           </span>
                           <span className="text-xs font-semibold text-[#E8EAED] truncate">
-                            {net.title || `Network ${idx + 1}`}
+                            {localizeNetworkTitle(net.title, idx + 1, lang)}
                           </span>
                         </button>
                         {issues.length === 0 ? (
                           <span className="px-2 py-0.5 rounded bg-[#3A3F45] border border-[#4A5058] text-[11px] font-mono font-semibold text-[#E8EAED] flex items-center gap-1 shrink-0">
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Valid LAD</span>
+                            <span>{t('menu.validLad')}</span>
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded bg-[#3A3F45] border border-[#4A5058] text-[10px] font-mono font-bold text-[#E8EAED] shrink-0 tabular-nums">
+                          <span dir="ltr" className="px-2 py-0.5 rounded bg-[#3A3F45] border border-[#4A5058] text-[10px] font-mono font-bold text-[#E8EAED] shrink-0 tabular-nums">
                             {errCount}E · {warnCount}W
                           </span>
                         )}
@@ -876,6 +887,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                           {issues.map((v) => {
                             const isErr = v.severity === 'error';
                             const isWarn = v.severity === 'warning';
+                            const tv = translateRuleViolation(v, lang);
                             return (
                               <div
                                 key={v.id}
@@ -890,17 +902,17 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                                     ) : (
                                       <Info className="w-3.5 h-3.5 text-[#9AA0A6] shrink-0" />
                                     )}
-                                    <span>{v.title}</span>
+                                    <span>{tv.title}</span>
                                   </div>
-                                  <span className="px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold uppercase shrink-0 bg-[#3A3F45] border border-[#4A5058] text-white">
+                                  <span dir="ltr" className="px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold uppercase shrink-0 bg-[#3A3F45] border border-[#4A5058] text-white">
                                     {v.ruleCode} · {v.severity}
                                   </span>
                                 </div>
                                 <p className="text-[11px] leading-snug text-[#E8EAED]">
-                                  {v.message}
+                                  {tv.message}
                                 </p>
                                 <p className="text-[10px] font-mono text-[#9AA0A6]">
-                                  Source: {v.sourceRef}
+                                  {t('menu.sourcePrefix', { source: tv.sourceRef })}
                                 </p>
                               </div>
                             );
@@ -914,10 +926,10 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
 
               {/* Official Siemens documentation references */}
               <div className="rounded-lg bg-[#2A2E33] border border-[#3A3F45] p-2.5 text-[10.5px] text-[#9AA0A6] space-y-1">
-                <div className="font-semibold text-white">Siemens Documentation Basis:</div>
-                <div>• TIA Portal Info System V21: Rules for LAD elements, branches & prohibited interconnections</div>
-                <div>• SIMATIC S7-1200 System Manual Collection</div>
-                <div>• Ladder Logic (LAD) for S7-300 and S7-400 Reference Manual (A5E00706949-01)</div>
+                <div className="font-semibold text-white">{t('menu.docsTitle')}</div>
+                <div>{t('menu.docsLine1')}</div>
+                <div>{t('menu.docsLine2')}</div>
+                <div>{t('menu.docsLine3')}</div>
               </div>
             </div>
           )}
@@ -925,22 +937,25 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
           {section === 'presets' && (
             <div className="space-y-2">
               <p className="text-xs text-[#9AA0A6]">
-                Load an example SIMATIC S7 program (saved to Undo history):
+                {t('menu.presetsIntro')}
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {PRESET_PROGRAMS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => onLoadPreset(preset)}
-                    className="min-h-[60px] p-3 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-left transition-colors cursor-pointer"
-                  >
-                    <div className="text-xs font-bold text-white">{preset.name}</div>
-                    <div className="text-[11px] text-[#9AA0A6] mt-0.5 leading-snug">
-                      {preset.summary}
-                    </div>
-                  </button>
-                ))}
+                {PRESET_PROGRAMS.map((preset) => {
+                  const copy = getPresetCopy(preset.id, preset.name, preset.summary, lang);
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => onLoadPreset(preset)}
+                      className="min-h-[60px] p-3 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-start transition-colors cursor-pointer"
+                    >
+                      <div className="text-xs font-bold text-white">{copy.name}</div>
+                      <div className="text-[11px] text-[#9AA0A6] mt-0.5 leading-snug">
+                        {copy.summary}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -948,9 +963,9 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
           {section === 'symbols' && (
             <div className="space-y-2">
               <p className="text-xs text-[#9AA0A6]">
-                PLC Tag / Symbol Table (shown below ladder contacts & on I/O rack):
+                {t('menu.symbolsIntro')}
               </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div dir="ltr" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {COMMON_SYMBOL_ADDRS.map((addr) => (
                   <div
                     key={addr}
@@ -963,7 +978,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                       type="text"
                       value={symbols[addr] || ''}
                       onChange={(e) => onUpdateSymbol(addr, e.target.value.toUpperCase())}
-                      placeholder="TAG"
+                      placeholder={t('menu.tagPlaceholder')}
                       className="w-full min-h-[36px] bg-transparent text-xs font-mono text-[#E8EAED] placeholder:text-[#9AA0A6] focus:outline-none"
                     />
                   </div>
@@ -976,8 +991,8 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
             <div className="space-y-3">
               {/* Scan cycle rate */}
               <div className="space-y-1">
-                <span className="text-xs font-medium text-[#9AA0A6]">PLC OB1 Scan Cycle</span>
-                <div className="grid grid-cols-3 gap-1.5">
+                <span className="text-xs font-medium text-[#9AA0A6]">{t('menu.scanCycleLabel')}</span>
+                <div dir="ltr" className="grid grid-cols-3 gap-1.5">
                   {[50, 100, 250].map((ms) => (
                     <button
                       key={ms}
@@ -989,7 +1004,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                           : 'bg-[#2A2E33] hover:bg-[#3A3F45] text-[#9AA0A6] border-[#3A3F45]'
                       }`}
                     >
-                      {ms} ms
+                      {t('menu.msUnit', { ms })}
                     </button>
                   ))}
                 </div>
@@ -997,7 +1012,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
 
               {/* Schematic Theme */}
               <div className="space-y-1">
-                <span className="text-xs font-medium text-[#9AA0A6]">Ladder Canvas Theme</span>
+                <span className="text-xs font-medium text-[#9AA0A6]">{t('menu.canvasThemeLabel')}</span>
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
@@ -1009,7 +1024,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                     }`}
                   >
                     <Moon className="w-4 h-4" />
-                    <span>TIA Dark</span>
+                    <span>{t('menu.themeDark')}</span>
                   </button>
                   <button
                     type="button"
@@ -1021,7 +1036,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                     }`}
                   >
                     <Sun className="w-4 h-4" />
-                    <span>Light Paper</span>
+                    <span>{t('menu.themeLight')}</span>
                   </button>
                 </div>
               </div>
@@ -1034,33 +1049,33 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
-                  <span>Reset I/O & Memory</span>
+                  <span>{t('menu.resetIoBtn')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() =>
                     hasVipAccess
                       ? onExportJSON()
-                      : onOpenUpgrade('JSON Export & Import is a VIP feature.')
+                      : onOpenUpgrade(t('app.vipJsonReason'))
                   }
                   className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   {!hasVipAccess && <Lock className="w-3.5 h-3.5 text-[#9AA0A6]" />}
                   <Download className="w-4 h-4" />
-                  <span>Export JSON</span>
+                  <span>{t('menu.exportJsonTitle')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() =>
                     hasVipAccess
                       ? fileInputRef.current?.click()
-                      : onOpenUpgrade('JSON Export & Import is a VIP feature.')
+                      : onOpenUpgrade(t('app.vipJsonReason'))
                   }
                   className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   {!hasVipAccess && <Lock className="w-3.5 h-3.5 text-[#9AA0A6]" />}
                   <Upload className="w-4 h-4" />
-                  <span>Import JSON</span>
+                  <span>{t('menu.importJsonTitle')}</span>
                 </button>
               </div>
 
@@ -1085,10 +1100,10 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
             <div className="space-y-3">
               <div className="space-y-0.5">
                 <h3 className="text-xs font-semibold text-white">
-                  Contact Us
+                  {t('menu.contactTitle')}
                 </h3>
                 <p className="text-xs text-[#9AA0A6]">
-                  Reach out on Telegram by tapping a contact below.
+                  {t('menu.contactSubtitle')}
                 </p>
               </div>
 
@@ -1104,11 +1119,11 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                       <Send className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-sm font-mono font-bold text-white truncate">
+                      <div dir="ltr" className="text-sm font-mono font-bold text-white truncate text-start">
                         @Varaleader
                       </div>
                       <div className="text-[11px] text-[#9AA0A6] truncate">
-                        Telegram · t.me/Varaleader
+                        {t('menu.telegramLine', { handle: 't.me/Varaleader' })}
                       </div>
                     </div>
                   </div>
@@ -1126,11 +1141,11 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                       <Send className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-sm font-mono font-bold text-white truncate">
+                      <div dir="ltr" className="text-sm font-mono font-bold text-white truncate text-start">
                         @mat4815
                       </div>
                       <div className="text-[11px] text-[#9AA0A6] truncate">
-                        Telegram · t.me/mat4815
+                        {t('menu.telegramLine', { handle: 't.me/mat4815' })}
                       </div>
                     </div>
                   </div>
@@ -1142,10 +1157,9 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
           {section === 'admin' && isAdminUser && (
             <div className="space-y-3">
               <div className="space-y-0.5">
-                <h3 className="text-xs font-semibold text-white">پنل مدیریت</h3>
+                <h3 className="text-xs font-semibold text-white">{t('menu.adminTitle')}</h3>
                 <p className="text-xs text-[#9AA0A6]">
-                  تایید و مدیریت حساب‌های ثبت‌نام‌شده — فقط نوید و متین. پنل به همان API سرور وصل است؛
-                  ثبت‌نام‌های در انتظار، تایید، رد، تعلیق، VIP و تمدید از آنجا انجام می‌شود.
+                  {t('menu.adminDesc')}
                 </p>
               </div>
               <a
@@ -1176,7 +1190,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                 <div className="flex items-center gap-2.5 min-w-0">
                   <ShieldCheck className="w-5 h-5 shrink-0" />
                   <div className="min-w-0">
-                    <div className="text-sm font-bold truncate">باز کردن پنل مدیریت</div>
+                    <div className="text-sm font-bold truncate">{t('menu.adminOpenBtn')}</div>
                     <div className="text-[11px] opacity-90 truncate" dir="ltr">
                       {ADMIN_PANEL_URL}
                     </div>

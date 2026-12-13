@@ -1,6 +1,12 @@
 import React from 'react';
 import { BranchClosingInfo, getBoxPinLabel } from '../engine/plcEngine';
 import { Check, GitMerge, Trash2, Unlink } from 'lucide-react';
+import { useI18n } from '../i18n/LanguageContext';
+import {
+  translateBranchOptionDetail,
+  translateBranchOptionLabel,
+  translateBranchShortLabel,
+} from '../i18n/translations';
 
 interface BranchClosePickerProps {
   info: BranchClosingInfo;
@@ -14,15 +20,23 @@ interface BranchClosePickerProps {
 export const BranchClosePicker: React.FC<BranchClosePickerProps> = ({
   info,
   variant = 'full',
-  deleteLabel = 'Delete Branch',
+  deleteLabel,
   onCloseAt,
   onUnclose,
   onDeleteBranch,
 }) => {
+  const { lang, t } = useI18n();
   const { branch, options, isClosed, currentLabel, pinContext } = info;
+  const resolvedDeleteLabel = deleteLabel ?? t('edit.deleteBranch');
+  const localizedCurrentLabel = translateBranchShortLabel(currentLabel, lang);
+
   const scopeLabel = pinContext
-    ? `${pinContext.owner.type} ${pinContext.owner.address} · ${getBoxPinLabel(pinContext.owner.type, pinContext.pin)} Pin`
-    : 'Main Rung';
+    ? t('branchClose.scopePin', {
+        type: pinContext.owner.type,
+        addr: pinContext.owner.address,
+        pin: getBoxPinLabel(pinContext.owner.type, pinContext.pin),
+      })
+    : t('branchClose.mainRung');
 
   if (variant === 'compact') {
     return (
@@ -32,14 +46,16 @@ export const BranchClosePicker: React.FC<BranchClosePickerProps> = ({
             <div className="flex items-center gap-1.5 min-w-0">
               <GitMerge className="w-3.5 h-3.5 shrink-0 text-[#E8EAED]" />
               <span className="font-semibold text-white truncate">
-                Close branch / Connect to…
+                {t('branchClose.title')}
               </span>
               <span className="text-[10px] font-mono text-[#9AA0A6] hidden sm:inline">
                 ({scopeLabel})
               </span>
             </div>
             <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded shrink-0 bg-[#3A3F45] text-[#E8EAED] border border-[#4A5058]">
-              {isClosed ? `Closes ${currentLabel}` : 'Open (unclosed)'}
+              {isClosed
+                ? t('branchClose.closesBadge', { label: localizedCurrentLabel })
+                : t('branchClose.openBadge')}
             </span>
           </div>
 
@@ -56,7 +72,7 @@ export const BranchClosePicker: React.FC<BranchClosePickerProps> = ({
                 }`}
               >
                 {opt.isCurrent && <Check className="w-3.5 h-3.5 shrink-0" />}
-                <span>{opt.label}</span>
+                <span>{translateBranchOptionLabel(opt.label, lang)}</span>
               </button>
             ))}
 
@@ -64,11 +80,11 @@ export const BranchClosePicker: React.FC<BranchClosePickerProps> = ({
               <button
                 type="button"
                 onClick={() => onUnclose(branch.id)}
-                title="Disconnect branch end (keep open)"
+                title={t('branchClose.uncloseTooltip')}
                 className="min-h-[44px] px-2.5 rounded-lg border border-[#4A5058] bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Unlink className="w-3.5 h-3.5" />
-                <span>Unclose</span>
+                <span>{t('branchClose.uncloseBtn')}</span>
               </button>
             )}
 
@@ -79,7 +95,7 @@ export const BranchClosePicker: React.FC<BranchClosePickerProps> = ({
                 className="delete-button min-h-[44px] px-3 rounded-lg bg-[#EF4444] hover:opacity-90 text-white border border-[#EF4444] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Trash2 className="w-4 h-4 shrink-0" />
-                <span>{deleteLabel}</span>
+                <span>{resolvedDeleteLabel}</span>
               </button>
             )}
           </div>
@@ -94,18 +110,20 @@ export const BranchClosePicker: React.FC<BranchClosePickerProps> = ({
         <div className="min-w-0">
           <div className="text-xs font-bold text-white flex items-center gap-1.5">
             <GitMerge className="w-4 h-4 shrink-0 text-[#E8EAED]" />
-            <span>Close branch / Connect to…</span>
+            <span>{t('branchClose.title')}</span>
           </div>
           <p className="text-[11px] text-[#9AA0A6]">
             {scopeLabel} ·{' '}
             {isClosed
-              ? `Currently closes ${currentLabel}. Tap any point below to move it.`
-              : 'Branch is open and does not energize anything until you connect it.'}
+              ? t('branchClose.currentlyClosedHelp', { label: localizedCurrentLabel })
+              : t('branchClose.currentlyOpenHelp')}
           </p>
         </div>
 
         <span className="text-[10px] font-mono font-semibold px-2 py-1 rounded shrink-0 bg-[#3A3F45] text-[#E8EAED] border border-[#4A5058]">
-          {isClosed ? `Closes ${currentLabel}` : 'Unclosed'}
+          {isClosed
+            ? t('branchClose.closesBadge', { label: localizedCurrentLabel })
+            : t('branchClose.unclosedBadge')}
         </span>
       </div>
 
@@ -115,7 +133,7 @@ export const BranchClosePicker: React.FC<BranchClosePickerProps> = ({
             key={opt.id}
             type="button"
             onClick={() => onCloseAt(branch.id, opt.splitCount)}
-            className={`min-h-[44px] px-3 py-2 rounded-lg border text-left flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+            className={`min-h-[44px] px-3 py-2 rounded-lg border text-start flex items-center justify-between gap-2 cursor-pointer transition-colors ${
               opt.isCurrent
                 ? 'bg-[#3A3F45] border-[#E8EAED] text-white'
                 : 'bg-[#3A3F45] hover:bg-[#464C54] border-[#4A5058] text-[#E8EAED]'
@@ -123,20 +141,20 @@ export const BranchClosePicker: React.FC<BranchClosePickerProps> = ({
           >
             <div className="min-w-0">
               <div className="font-mono text-xs font-semibold truncate">
-                {opt.label}
+                {translateBranchOptionLabel(opt.label, lang)}
               </div>
               <div className="text-[10px] text-[#9AA0A6] truncate">
-                {opt.detail}
+                {translateBranchOptionDetail(opt.detail, lang)}
               </div>
             </div>
             {opt.isCurrent ? (
               <span className="text-[10px] font-mono font-bold text-white flex items-center gap-0.5 shrink-0">
                 <Check className="w-3.5 h-3.5" />
-                <span>Joined</span>
+                <span>{t('branchClose.joined')}</span>
               </span>
             ) : (
               <span className="text-[10px] font-mono text-[#9AA0A6] shrink-0">
-                Close here
+                {t('branchClose.closeHere')}
               </span>
             )}
           </button>
@@ -152,7 +170,7 @@ export const BranchClosePicker: React.FC<BranchClosePickerProps> = ({
               className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <Unlink className="w-3.5 h-3.5" />
-              <span>Unclose Branch</span>
+              <span>{t('branchClose.uncloseBranchBtn')}</span>
             </button>
           )}
           {onDeleteBranch && (
@@ -162,7 +180,7 @@ export const BranchClosePicker: React.FC<BranchClosePickerProps> = ({
               className="delete-button min-h-[44px] px-3 rounded-lg bg-[#EF4444] hover:opacity-90 text-white border border-[#EF4444] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <Trash2 className="w-4 h-4 shrink-0" />
-              <span>{deleteLabel}</span>
+              <span>{resolvedDeleteLabel}</span>
             </button>
           )}
         </div>

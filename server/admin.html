@@ -24,9 +24,10 @@
   th, td { text-align: right; padding: 8px 6px; border-bottom: 1px solid #3A3F45; vertical-align: top; }
   .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; background: #3A3F45; }
   .badge.pending { background: #8a6d1a; }
-  .badge.approved { background: #22C55E; color: #fff; }
-  .badge.suspended, .badge.rejected { background: #EF4444; color: #fff; }
+  .badge.approved, .badge.done { background: #22C55E; color: #fff; }
+  .badge.suspended, .badge.rejected, .badge.withdrawn { background: #EF4444; color: #fff; }
   .err { color: #ff8a8a; font-size: 13px; }
+  .ok { color: #22C55E; font-size: 13px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .row input, .row select { width: auto; flex: 1; min-width: 140px; }
   @media (max-width: 640px) { table, thead, tbody, th, td, tr { display: block; } thead { display: none; } td { border: 0; padding: 4px 0; } tr { border-bottom: 1px solid #3A3F45; padding: 8px 0; } }
@@ -50,11 +51,54 @@
     <div class="card">
       <div class="grid" id="summary"></div>
       <div class="row" style="margin-top:12px">
-        <input id="search" placeholder="جستجو: نام یا جیمیل…" />
+        <input id="search" placeholder="جستجو: نام، نام کاربری یا جیمیل…" />
         <select id="filter"><option value="">همه وضعیت‌ها</option><option value="pending">در انتظار</option><option value="approved">تاییدشده</option><option value="suspended">معلق</option><option value="rejected">ردشده</option></select>
         <button id="refreshBtn">تازه‌کردن</button>
         <button id="logoutBtn">خروج</button>
       </div>
+    </div>
+
+    <div class="card" id="profileRequestsCard">
+      <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+        <h2 style="margin:0">Profile change requests · درخواست‌های تغییر پروفایل</h2>
+        <span class="badge" id="pendingReqCount">0 در انتظار</span>
+      </div>
+      <p class="muted" style="margin-top:0">درخواست‌های تغییر نام کاربری یا جیمیل کاربران و مدیران تا زمان تایید در اینجا اعمال نمی‌شوند.</p>
+      <table>
+        <thead>
+          <tr>
+            <th>درخواست‌کننده</th>
+            <th>نام کاربری (فعلی ← درخواستی)</th>
+            <th>جیمیل (فعلی ← درخواستی)</th>
+            <th>زمان / وضعیت</th>
+            <th>اقدام</th>
+          </tr>
+        </thead>
+        <tbody id="requestsBody"></tbody>
+      </table>
+      <p class="err" id="requestsErr"></p>
+    </div>
+
+    <div class="card" id="passwordResetRequestsCard">
+      <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+        <h2 style="margin:0">Password reset requests · درخواست‌های بازنشانی رمز</h2>
+        <span class="badge" id="pendingResetCount">0 در انتظار</span>
+      </div>
+      <p class="muted" style="margin-top:0">برای تایید، رمز موقت (حداقل ۶ کاراکتر) وارد کنید و سپس به صورت امن به کاربر اطلاع دهید. تمام نشست‌های قبلی حساب پس از تایید بسته می‌شوند.</p>
+      <table>
+        <thead>
+          <tr>
+            <th>شناسه ارسالی</th>
+            <th>حساب منطبق</th>
+            <th>وضعیت</th>
+            <th>ایجاد / انقضا</th>
+            <th>اقدام</th>
+          </tr>
+        </thead>
+        <tbody id="resetRequestsBody"></tbody>
+      </table>
+      <p class="ok" id="resetRequestsMsg"></p>
+      <p class="err" id="resetRequestsErr"></p>
     </div>
 
     <div class="card">
@@ -72,7 +116,7 @@
 
     <div class="card">
       <table>
-        <thead><tr><th>نام / جیمیل</th><th>وضعیت</th><th>VIP</th><th>انقضا</th><th>اقدام</th></tr></thead>
+        <thead><tr><th>نام / نام کاربری / جیمیل</th><th>وضعیت</th><th>VIP</th><th>انقضا</th><th>اقدام</th></tr></thead>
         <tbody id="usersBody"></tbody>
       </table>
       <p class="err" id="usersErr"></p>
@@ -90,31 +134,120 @@ async function api(path, opts) {
   return data;
 }
 function fmtDate(ms) { return ms ? new Date(ms).toLocaleDateString('fa-IR') : '—'; }
+function fmtDateTime(ms) {
+  if (!ms) return '—';
+  try { return new Date(ms).toLocaleString('fa-IR'); } catch (e) { return String(ms); }
+}
+
+function renderProfileRequests(requests) {
+  const list = Array.isArray(requests) ? requests : [];
+  const pendingCount = list.filter(r => r.status === 'pending').length;
+  $('pendingReqCount').textContent = pendingCount + ' در انتظار';
+  $('pendingReqCount').className = 'badge ' + (pendingCount > 0 ? 'pending' : '');
+
+  $('requestsBody').innerHTML = list.map(r => {
+    const uChange = r.requestedUsername
+      ? '<span dir="ltr">' + esc(r.currentUsername) + ' &rarr; <b>' + esc(r.requestedUsername) + '</b></span>'
+      : '<span class="muted" dir="ltr">بدون تغییر (' + esc(r.currentUsername) + ')</span>';
+    const gCurrent = r.currentGmail ? esc(r.currentGmail) : '—';
+    const gChange = r.requestedGmail
+      ? '<span dir="ltr">' + gCurrent + ' &rarr; <b>' + esc(r.requestedGmail) + '</b></span>'
+      : '<span class="muted" dir="ltr">بدون تغییر (' + gCurrent + ')</span>';
+    const requesterMeta = r.requesterType === 'builtin_admin'
+      ? '<span class="badge">مدیر داخلی</span>'
+      : '<span class="muted">کاربر</span>';
+    const actions = r.status === 'pending'
+      ? '<button class="green" data-req-act="approve" data-req-id="' + esc(r.id) + '">Approve · تایید</button>'
+        + '<button class="red" data-req-act="reject" data-req-id="' + esc(r.id) + '">Reject · رد</button>'
+      : '<span class="muted">' + (r.decidedAt ? fmtDateTime(r.decidedAt) : '—') + '</span>';
+
+    return '<tr>'
+      + '<td><b>' + esc(r.requesterLabel || r.currentUsername) + '</b><br>' + requesterMeta + '</td>'
+      + '<td>' + uChange + '</td>'
+      + '<td>' + gChange + '</td>'
+      + '<td><span class="badge ' + esc(r.status) + '">' + esc(r.status) + '</span><br><span class="muted">' + esc(fmtDateTime(r.createdAt)) + '</span>'
+      + (r.rejectionReason ? '<br><span class="err">' + esc(r.rejectionReason) + '</span>' : '') + '</td>'
+      + '<td>' + actions + '</td>'
+      + '</tr>';
+  }).join('') || '<tr><td colspan="5">درخواست تغییر پروفایلی ثبت نشده است.</td></tr>';
+}
+
+function renderPasswordResetRequests(requests) {
+  const list = Array.isArray(requests) ? requests : [];
+  const pendingCount = list.filter(r => r.status === 'pending').length;
+  $('pendingResetCount').textContent = pendingCount + ' در انتظار';
+  $('pendingResetCount').className = 'badge ' + (pendingCount > 0 ? 'pending' : '');
+
+  $('resetRequestsBody').innerHTML = list.map(r => {
+    let matchedHtml = '<span class="muted">حسابی یافت نشد (no matching account)</span>';
+    if (r.matchedType === 'builtin_admin') {
+      matchedHtml = '<span class="badge">مدیر داخلی (' + esc(r.matchedBuiltinKey) + ')</span>'
+        + ' <span dir="ltr">@' + esc(r.matchedUsername) + '</span>'
+        + (r.matchedGmail ? '<br><span class="muted" dir="ltr">' + esc(r.matchedGmail) + '</span>' : '');
+    } else if (r.matchedType === 'user') {
+      matchedHtml = '<b>' + esc(r.matchedFullName || r.matchedUsername) + '</b> '
+        + '<span class="muted" dir="ltr">@' + esc(r.matchedUsername) + '</span>'
+        + (r.matchedGmail ? '<br><span class="muted" dir="ltr">' + esc(r.matchedGmail) + '</span>' : '')
+        + (r.matchedUserStatus ? ' <span class="badge ' + esc(r.matchedUserStatus) + '">' + esc(r.matchedUserStatus) + '</span>' : '');
+    }
+
+    const canApprove = r.status === 'pending' && r.matchedType !== 'unmatched';
+    const actionsHtml = r.status === 'pending'
+      ? (canApprove
+          ? '<input type="password" data-reset-pw="' + esc(r.id) + '" placeholder="رمز موقت (۶+ کاراکتر)" autocomplete="new-password" style="margin:0 0 6px 0;padding:7px 10px;font-size:13px;" />'
+            + '<button class="green" data-reset-act="approve" data-reset-id="' + esc(r.id) + '">Approve · تایید</button>'
+          : '<span class="muted" style="display:block;margin-bottom:4px;">حساب منطبقی ندارد</span>')
+        + '<button class="red" data-reset-act="reject" data-reset-id="' + esc(r.id) + '">Reject · رد</button>'
+      : '<span class="muted">' + esc(r.resolvedAt ? fmtDateTime(r.resolvedAt) : '—') + '</span>';
+
+    return '<tr>'
+      + '<td dir="ltr"><b>' + esc(r.identifier) + '</b></td>'
+      + '<td>' + matchedHtml + '</td>'
+      + '<td><span class="badge ' + esc(r.status) + '">' + esc(r.status) + '</span></td>'
+      + '<td><span>' + esc(fmtDateTime(r.createdAt)) + '</span>'
+        + '<br><span class="muted">انقضا: ' + esc(fmtDateTime(r.expiresAt)) + '</span>'
+        + (r.resolvedAt ? '<br><span class="muted">رسیدگی: ' + esc(fmtDateTime(r.resolvedAt)) + '</span>' : '') + '</td>'
+      + '<td>' + actionsHtml + '</td>'
+      + '</tr>';
+  }).join('') || '<tr><td colspan="5">درخواست بازنشانی رمزی ثبت نشده است.</td></tr>';
+}
 
 async function loadAll() {
-  const [summary, list] = await Promise.all([
+  $('requestsErr').textContent = '';
+  $('resetRequestsErr').textContent = '';
+  const [summary, list, reqData, resetReqData] = await Promise.all([
     api('/api/admin/summary', { headers: headers() }),
     api('/api/admin/users', { headers: headers() }),
+    api('/api/admin/profile-change-requests', { headers: headers() }).catch(err => {
+      $('requestsErr').textContent = err.message;
+      return { requests: [] };
+    }),
+    api('/api/admin/password-reset-requests', { headers: headers() }).catch(err => {
+      $('resetRequestsErr').textContent = err.message;
+      return { requests: [] };
+    }),
   ]);
   $('storeLine').textContent = 'منبع داده: ' + (summary.store === 'supabase' ? 'Supabase (ماندگار)' : 'فایل سرور (در Render رایگان با ری‌استارت پاک می‌شود — Supabase را وصل کنید)') + ' — مدیران داخلی: navid و matin';
   $('summary').innerHTML = [
     ['کل', summary.total], ['در انتظار', summary.pending], ['تاییدشده', summary.approved],
     ['معلق', summary.suspended], ['ردشده', summary.rejected], ['VIP', summary.vip],
   ].map(([k, v]) => '<div class="stat"><b>' + v + '</b><span>' + k + '</span></div>').join('');
+  renderProfileRequests(reqData.requests);
+  renderPasswordResetRequests(resetReqData.requests);
   const q = $('search').value.trim().toLowerCase();
   const f = $('filter').value;
-  const users = list.users.filter(u => (!f || u.status === f) && (!q || (u.fullName + ' ' + u.gmail).toLowerCase().includes(q)));
-  $('usersBody').innerHTML = users.map(u => '<tr><td><b>' + esc(u.fullName) + '</b><br><span class="muted" dir="ltr">' + esc(u.gmail) + '</span>' + (u.vipRequested && !u.isVip ? '<br><span class="muted">VIP درخواست شده</span>' : '') + '</td>'
-    + '<td><span class="badge ' + u.status + '">' + u.status + '</span></td>'
-    + '<td>' + (u.isVip ? 'بله' : 'خیر') + ' <button data-act="vip" data-id="' + u.id + '" data-vip="' + (!u.isVip) + '">تغییر</button></td>'
-    + '<td>' + fmtDate(u.expiresAt) + '<br><button data-act="renew" data-id="' + u.id + '" data-m="1">۱ ماه</button><button data-act="renew" data-id="' + u.id + '" data-m="3">۳ ماه</button><button data-act="renew" data-id="' + u.id + '" data-m="12">۱۲ ماه</button></td>'
+  const users = list.users.filter(u => (!f || u.status === f) && (!q || (u.fullName + ' ' + u.username + ' ' + u.gmail).toLowerCase().includes(q)));
+  $('usersBody').innerHTML = users.map(u => '<tr><td><b>' + esc(u.fullName) + '</b> <span class="muted" dir="ltr">@' + esc(u.username) + '</span><br><span class="muted" dir="ltr">' + esc(u.gmail) + '</span>' + (u.vipRequested && !u.isVip ? '<br><span class="muted">VIP درخواست شده' + (u.vipRequestedAt ? ' (' + fmtDate(u.vipRequestedAt) + ')' : '') + '</span>' : '') + '</td>'
+    + '<td><span class="badge ' + esc(u.status) + '">' + esc(u.status) + '</span></td>'
+    + '<td>' + (u.isVip ? 'بله' : 'خیر') + ' <button data-act="vip" data-id="' + esc(u.id) + '" data-vip="' + (!u.isVip) + '">تغییر</button></td>'
+    + '<td>' + fmtDate(u.expiresAt) + '<br><button data-act="renew" data-id="' + esc(u.id) + '" data-m="1">۱ ماه</button><button data-act="renew" data-id="' + esc(u.id) + '" data-m="3">۳ ماه</button><button data-act="renew" data-id="' + esc(u.id) + '" data-m="12">۱۲ ماه</button></td>'
     + '<td>'
-    + (u.status !== 'approved' ? '<button class="green" data-act="approve" data-id="' + u.id + '">تایید</button>' : '')
-    + (u.status === 'approved' ? '<button data-act="suspend" data-id="' + u.id + '">تعلیق</button>' : '')
-    + (u.status === 'suspended' ? '<button class="green" data-act="reactivate" data-id="' + u.id + '">فعال</button>' : '')
-    + (u.status === 'pending' ? '<button class="red" data-act="reject" data-id="' + u.id + '">رد</button>' : '')
-    + '<button data-act="resetpw" data-id="' + u.id + '">رمز تازه</button>'
-    + '<button class="red" data-act="del" data-id="' + u.id + '">حذف</button>'
+    + (u.status !== 'approved' ? '<button class="green" data-act="approve" data-id="' + esc(u.id) + '">تایید</button>' : '')
+    + (u.status === 'approved' ? '<button data-act="suspend" data-id="' + esc(u.id) + '">تعلیق</button>' : '')
+    + (u.status === 'suspended' ? '<button class="green" data-act="reactivate" data-id="' + esc(u.id) + '">فعال</button>' : '')
+    + (u.status === 'pending' ? '<button class="red" data-act="reject" data-id="' + esc(u.id) + '">رد</button>' : '')
+    + '<button data-act="resetpw" data-id="' + esc(u.id) + '">رمز تازه</button>'
+    + '<button class="red" data-act="del" data-id="' + esc(u.id) + '">حذف</button>'
     + '</td></tr>').join('') || '<tr><td colspan="5">حسابی نیست.</td></tr>';
 }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -123,7 +256,7 @@ $('loginBtn').onclick = async () => {
   $('loginErr').textContent = '';
   try {
     const data = await api('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: $('username').value, password: $('password').value }) });
-    if (!['navid', 'matin'].includes((data.username || '').toLowerCase())) { $('loginErr').textContent = 'فقط نوید و متین مدیر هستند.'; return; }
+    if (!data.isBuiltinAdmin && !['navid', 'matin'].includes((data.username || '').toLowerCase())) { $('loginErr').textContent = 'فقط نوید و متین مدیر هستند.'; return; }
     token = data.token; sessionStorage.setItem('admin_token', token);
     $('loginCard').style.display = 'none'; $('panel').style.display = 'block';
     await loadAll();
@@ -141,9 +274,66 @@ $('createBtn').onclick = async () => {
     await loadAll();
   } catch (e) { $('createErr').textContent = e.message; }
 };
+$('requestsBody').onclick = async (ev) => {
+  const b = ev.target.closest('button[data-req-act]'); if (!b) return;
+  const id = b.dataset.reqId, act = b.dataset.reqAct;
+  $('requestsErr').textContent = '';
+  try {
+    if (act === 'approve') {
+      await api('/api/admin/profile-change-requests/' + encodeURIComponent(id) + '/approve', {
+        method: 'POST',
+        headers: headers(),
+        body: JSON.stringify({}),
+      });
+    } else if (act === 'reject') {
+      await api('/api/admin/profile-change-requests/' + encodeURIComponent(id) + '/reject', {
+        method: 'POST',
+        headers: headers(),
+        body: JSON.stringify({}),
+      });
+    }
+    await loadAll();
+  } catch (e) { $('requestsErr').textContent = e.message; }
+};
+$('resetRequestsBody').onclick = async (ev) => {
+  const b = ev.target.closest('button[data-reset-act]'); if (!b) return;
+  const id = b.dataset.resetId, act = b.dataset.resetAct;
+  $('resetRequestsErr').textContent = '';
+  $('resetRequestsMsg').textContent = '';
+  try {
+    if (act === 'approve') {
+      const inputs = $('resetRequestsBody').querySelectorAll('input[data-reset-pw]');
+      let inputEl = null;
+      for (const el of inputs) {
+        if (el.dataset.resetPw === id) { inputEl = el; break; }
+      }
+      const tempPw = inputEl ? inputEl.value : '';
+      if (!tempPw || tempPw.length < 6) {
+        $('resetRequestsErr').textContent = 'رمز موقت باید حداقل ۶ کاراکتر باشد.';
+        return;
+      }
+      if (inputEl) inputEl.value = '';
+      await api('/api/admin/password-reset-requests/' + encodeURIComponent(id) + '/approve', {
+        method: 'POST',
+        headers: headers(),
+        body: JSON.stringify({ temporaryPassword: tempPw }),
+      });
+      await loadAll();
+      $('resetRequestsMsg').textContent = 'رمز موقت تنظیم شد و تمام نشست‌های قبلی حساب بسته شدند. رمز جدید را به صورت امن به کاربر اطلاع دهید.';
+    } else if (act === 'reject') {
+      await api('/api/admin/password-reset-requests/' + encodeURIComponent(id) + '/reject', {
+        method: 'POST',
+        headers: headers(),
+        body: JSON.stringify({}),
+      });
+      await loadAll();
+      $('resetRequestsMsg').textContent = 'درخواست بازنشانی رمز رد شد.';
+    }
+  } catch (e) { $('resetRequestsErr').textContent = e.message; }
+};
 $('usersBody').onclick = async (ev) => {
   const b = ev.target.closest('button[data-act]'); if (!b) return;
-  const id = b.dataset.id, act = b.dataset.act;
+  const id = encodeURIComponent(b.dataset.id), act = b.dataset.act;
   try {
     if (act === 'approve') await api('/api/admin/users/' + id + '/approve', { method: 'POST', headers: headers(), body: JSON.stringify({}) });
     else if (act === 'reject') await api('/api/admin/users/' + id + '/reject', { method: 'POST', headers: headers() });

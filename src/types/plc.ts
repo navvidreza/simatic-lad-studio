@@ -306,11 +306,33 @@ export interface LocalAccountRecord {
   createdAt: number;
 }
 
+export type ProfileChangeRequestStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn';
+
+export interface ProfileChangeRequest {
+  id: string;
+  requestedUsername: string | null;
+  requestedGmail: string | null;
+  currentUsername: string;
+  currentGmail: string | null;
+  status: ProfileChangeRequestStatus;
+  rejectionReason: string | null;
+  createdAt: number;
+  decidedAt: number | null;
+}
+
 export interface AuthSession {
   username: string;
   accountKey: string;
   token: string;
   isVip: boolean;
+  fullName?: string;
+  gmail?: string | null;
+  vipRequested?: boolean;
+  vipRequestedAt?: number | null;
+  status?: string;
+  expiresAt?: number | null;
+  isBuiltinAdmin?: boolean;
+  profileChangeRequest?: ProfileChangeRequest | null;
 }
 
 export type SimSpeed = 0.25 | 0.5 | 1 | 2;

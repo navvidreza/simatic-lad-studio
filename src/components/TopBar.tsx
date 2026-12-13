@@ -1,16 +1,19 @@
 import React from 'react';
-import { ArrowLeft, Play, Square, Plus, Undo2, Redo2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Play, Square, Plus, Undo2, Redo2 } from 'lucide-react';
+import { useI18n } from '../i18n/LanguageContext';
 
 interface TopBarProps {
   isRunning: boolean;
   canUndo: boolean;
   canRedo: boolean;
   projectName?: string;
+  username?: string;
   onToggleRun: () => void;
   onNewNetwork: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onBackToProjects?: () => void;
+  onOpenProfile?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -18,35 +21,55 @@ export const TopBar: React.FC<TopBarProps> = ({
   canUndo,
   canRedo,
   projectName,
+  username,
   onToggleRun,
   onNewNetwork,
   onUndo,
   onRedo,
   onBackToProjects,
+  onOpenProfile,
 }) => {
+  const { t, isRtl } = useI18n();
+  const BackIcon = isRtl ? ArrowRight : ArrowLeft;
+  const avatarInitial = (username?.trim()[0] || 'U').toUpperCase();
+
   return (
     <header className="pt-safe w-full shrink-0 bg-[#23272C] border-b border-[#3A3F45] select-none z-30">
       <div className="w-full max-w-6xl mx-auto px-2.5 sm:px-4 pt-1.5 pb-1.5 flex flex-col md:flex-row md:items-center md:justify-between gap-1.5 md:gap-4">
-        {/* Brand line with Back to Projects */}
+        {/* Brand line with Top-Left Profile & Back to Projects */}
         <div className="flex items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-2 min-w-0">
+            {onOpenProfile && (
+              <button
+                type="button"
+                onClick={onOpenProfile}
+                aria-label={t('projects.openProfileAria')}
+                title={t('projects.profileTitle')}
+                className="w-9 h-9 rounded-full bg-[#3A3F45] hover:bg-[#464C54] text-xs font-bold text-white border border-[#4A5058] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+              >
+                <span>{avatarInitial}</span>
+              </button>
+            )}
             {onBackToProjects && (
               <button
                 type="button"
                 onClick={onBackToProjects}
-                aria-label="Back to Projects"
+                aria-label={t('topbar.backToProjects')}
                 className="min-h-[36px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer"
               >
-                <ArrowLeft className="w-3.5 h-3.5 shrink-0 text-[#E8EAED]" />
-                <span>Projects</span>
+                <BackIcon className="w-3.5 h-3.5 shrink-0 text-[#E8EAED]" />
+                <span>{t('topbar.projects')}</span>
               </button>
             )}
             <h1 className="text-[13px] sm:text-sm font-bold tracking-tight text-white truncate">
               {projectName || 'SIMATIC LAD Studio Mobile'}
             </h1>
           </div>
-          <span className="md:hidden text-[11px] font-mono tabular-nums text-[#9AA0A6] whitespace-nowrap shrink-0">
-            OB1 · {isRunning ? 'RUN' : 'STOP'}
+          <span
+            dir={isRtl ? 'rtl' : 'ltr'}
+            className="md:hidden text-[11px] font-mono tabular-nums text-[#9AA0A6] whitespace-nowrap shrink-0"
+          >
+            <span dir="ltr">OB1</span> · {isRunning ? t('topbar.run') : t('topbar.stop')}
           </span>
         </div>
 
@@ -56,6 +79,9 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onToggleRun}
             aria-pressed={isRunning}
+            aria-label={isRunning ? t('topbar.stop') : t('topbar.run')}
+            title={isRunning ? t('topbar.stop') : t('topbar.run')}
+            dir={isRtl ? 'rtl' : 'ltr'}
             className={`min-h-[44px] px-3 rounded-lg font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-opacity hover:opacity-90 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer border text-white ${
               isRunning
                 ? 'bg-[#EF4444] border-[#EF4444]'
@@ -66,12 +92,12 @@ export const TopBar: React.FC<TopBarProps> = ({
             {isRunning ? (
               <>
                 <Square className="w-3.5 h-3.5 fill-current shrink-0 text-white" />
-                <span>STOP</span>
+                <span>{t('topbar.stop')}</span>
               </>
             ) : (
               <>
                 <Play className="w-3.5 h-3.5 fill-current shrink-0 text-white" />
-                <span>RUN</span>
+                <span>{t('topbar.run')}</span>
               </>
             )}
           </button>
@@ -82,15 +108,15 @@ export const TopBar: React.FC<TopBarProps> = ({
             className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4 shrink-0 text-[#E8EAED]" />
-            <span>New Network</span>
+            <span>{t('topbar.newNetwork')}</span>
           </button>
 
           <button
             type="button"
             onClick={onUndo}
             disabled={!canUndo}
-            aria-label="Undo"
-            title="Undo (Ctrl+Z)"
+            aria-label={t('topbar.undo')}
+            title={t('topbar.undoTitle')}
             className={`min-h-[44px] min-w-[44px] px-2.5 rounded-lg border flex items-center justify-center transition-all ${
               canUndo
                 ? 'bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border-[#4A5058] active:scale-[0.97] cursor-pointer'
@@ -104,8 +130,8 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onRedo}
             disabled={!canRedo}
-            aria-label="Redo"
-            title="Redo (Ctrl+Y)"
+            aria-label={t('topbar.redo')}
+            title={t('topbar.redoTitle')}
             className={`min-h-[44px] min-w-[44px] px-2.5 rounded-lg border flex items-center justify-center transition-all ${
               canRedo
                 ? 'bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border-[#4A5058] active:scale-[0.97] cursor-pointer'

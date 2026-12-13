@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef } from 'react';
+import { useI18n } from '../i18n/LanguageContext';
 
 interface SplashScreenProps {
   onComplete: () => void;
@@ -7,6 +8,7 @@ interface SplashScreenProps {
 const SPLASH_DURATION_MS = 3000;
 
 export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
+  const { t } = useI18n();
   const completedRef = useRef(false);
 
   const finish = useCallback(() => {
@@ -40,7 +42,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
     <div
       role="button"
       tabIndex={0}
-      aria-label="SIMATIC LAD Studio Mobile splash — tap or click anywhere to skip"
+      aria-label={t('splash.ariaLabel')}
       onClick={finish}
       className="fixed inset-0 z-50 w-full h-[100dvh] bg-[#1F2328] flex flex-col items-center justify-center overflow-hidden cursor-pointer select-none focus:outline-none px-6"
     >
@@ -111,18 +113,18 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
 
         {/* App brand title fading up smoothly after the emblem */}
         <div className="splash-text-animate mt-6 space-y-1.5">
-          <h1 className="text-xl font-bold tracking-tight text-white">
+          <h1 dir="ltr" className="text-xl font-bold tracking-tight text-white">
             SIMATIC LAD Studio Mobile
           </h1>
           <p className="text-xs font-mono text-[#9AA0A6] tracking-wide">
-            S7 Ladder Logic Simulator
+            {t('splash.subtitle')}
           </p>
         </div>
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-6 flex justify-center px-4 pb-safe">
         <span className="px-3.5 py-1.5 rounded-lg bg-[#2A2E33] border border-[#3A3F45] text-xs font-medium text-[#E8EAED] tracking-wide">
-          Tap anywhere to skip
+          {t('splash.skip')}
         </span>
       </div>
     </div>

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Plus, X } from 'lucide-react';
 import { InputSwitchMode, PlcMemory } from '../types/plc';
 import { compareBitAddresses, parseBitAddress } from '../engine/plcEngine';
+import { useI18n } from '../i18n/LanguageContext';
 
 interface IORackProps {
   memory: PlcMemory;
@@ -44,6 +45,7 @@ export const IORack: React.FC<IORackProps> = ({
   onAddCustomIO,
   onRemoveCustomIO,
 }) => {
+  const { t } = useI18n();
   const [bank, setBank] = useState<RackBank>('byte0');
   const [showAddForm, setShowAddForm] = useState(false);
   const [draftAddr, setDraftAddr] = useState('');
@@ -124,17 +126,17 @@ export const IORack: React.FC<IORackProps> = ({
     e.preventDefault();
     const parsed = parseBitAddress(draftAddr);
     if (!parsed) {
-      setAddError('Enter a bit address like I10.0, I1.5, Q1.2, or M2.0 (bit 0–7).');
+      setAddError(t('io.errInvalidAddr'));
       setAddedFeedback(null);
       return;
     }
     if ((parsed.kind === 'I' || parsed.kind === 'Q') && parsed.byte === 0) {
-      setAddError(`${parsed.canonical} is already on Byte 0.`);
+      setAddError(t('io.errAlreadyByte0', { addr: parsed.canonical }));
       setAddedFeedback(null);
       return;
     }
     if (customSet.has(parsed.canonical)) {
-      setAddError(`${parsed.canonical} is already added.`);
+      setAddError(t('io.errAlreadyAdded', { addr: parsed.canonical }));
       setAddedFeedback(null);
       return;
     }
@@ -142,7 +144,7 @@ export const IORack: React.FC<IORackProps> = ({
     onAddCustomIO(parsed.canonical);
     setDraftAddr('');
     setAddError(null);
-    setAddedFeedback(`Added ${parsed.canonical}`);
+    setAddedFeedback(t('io.addedMsg', { addr: parsed.canonical }));
     if (
       bank === 'words' ||
       (bank === 'byte1' && (parsed.kind === 'M' || parsed.byte !== 1)) ||
@@ -280,8 +282,8 @@ export const IORack: React.FC<IORackProps> = ({
         <button
           type="button"
           onClick={() => onRemoveCustomIO(parsed.canonical)}
-          aria-label={`Remove ${parsed.canonical}`}
-          title={`Remove ${parsed.canonical}`}
+          aria-label={t('io.removeAria', { addr: parsed.canonical })}
+          title={t('io.removeAria', { addr: parsed.canonical })}
           className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] hover:text-white border border-[#4A5058] flex items-center justify-center shadow-md cursor-pointer z-10"
         >
           <X className="w-3.5 h-3.5" />
@@ -297,26 +299,34 @@ export const IORack: React.FC<IORackProps> = ({
           type="button"
           onClick={onToggleMinimize}
           aria-expanded={false}
-          aria-label="Expand I/O panel"
+          aria-label={t('io.expandAria')}
           className="w-full max-w-6xl mx-auto min-h-[44px] px-3 flex items-center justify-between gap-2 text-xs hover:bg-[#3A3F45]/60 active:bg-[#3A3F45] transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <span className="font-semibold text-white whitespace-nowrap">I/O Panel</span>
-            <span className="text-[11px] font-mono text-[#E8EAED] whitespace-nowrap tabular-nums">
+            <span className="font-semibold text-white whitespace-nowrap">
+              {t('io.panelTitle')}
+            </span>
+            <span
+              dir="ltr"
+              className="text-[11px] font-mono text-[#E8EAED] whitespace-nowrap tabular-nums"
+            >
               I ON:{activeInputCount}
             </span>
-            <span className="text-[11px] font-mono text-[#E8EAED] whitespace-nowrap tabular-nums">
+            <span
+              dir="ltr"
+              className="text-[11px] font-mono text-[#E8EAED] whitespace-nowrap tabular-nums"
+            >
               Q ON:{activeOutputCount}
             </span>
             {extraMainAddrs.length > 0 && (
               <span className="text-[10px] font-mono text-[#9AA0A6] truncate">
-                +{extraMainAddrs.length} extra
+                {t('io.extraCount', { count: extraMainAddrs.length })}
               </span>
             )}
           </div>
           <span className="inline-flex items-center gap-1 text-[#E8EAED] font-semibold shrink-0 whitespace-nowrap">
             <ChevronUp className="w-4 h-4 shrink-0" />
-            <span>Expand</span>
+            <span>{t('inst.expand')}</span>
           </span>
         </button>
       </div>
@@ -326,16 +336,16 @@ export const IORack: React.FC<IORackProps> = ({
   return (
     <div className="w-full shrink-0 bg-[#2A2E33] border-t border-[#3A3F45] select-none">
       <div className="w-full max-w-6xl mx-auto">
-        {/* Rack controls row: scrollable left tabs/+ Add/Latch-Push + pinned top-right Minimize (>=44px) */}
+        {/* Rack controls row: scrollable tabs/+ Add/Latch-Push + pinned Minimize (>=44px) */}
         <div className="px-2.5 pt-1.5 pb-1.5 flex items-center gap-1.5">
           <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             <div className="flex items-center gap-1 bg-[#23272C] p-0.5 rounded-lg border border-[#3A3F45] shrink-0">
               {(
                 [
-                  { id: 'byte0', label: 'I0 / Q0' },
-                  { id: 'byte1', label: 'I1 / Q1' },
-                  { id: 'markers', label: 'M Bits' },
-                  { id: 'words', label: 'MW / TC' },
+                  { id: 'byte0', label: t('io.tab.byte0') },
+                  { id: 'byte1', label: t('io.tab.byte1') },
+                  { id: 'markers', label: t('io.tab.markers') },
+                  { id: 'words', label: t('io.tab.words') },
                 ] as const
               ).map((opt) => (
                 <button
@@ -368,7 +378,7 @@ export const IORack: React.FC<IORackProps> = ({
               }`}
             >
               <Plus className="w-3.5 h-3.5 shrink-0" />
-              <span>Add</span>
+              <span>{t('io.add')}</span>
             </button>
 
             {(bank === 'byte0' || bank === 'byte1') && (
@@ -382,7 +392,7 @@ export const IORack: React.FC<IORackProps> = ({
                       : 'bg-[#3A3F45]/40 text-[#9AA0A6] hover:text-[#E8EAED] border-transparent'
                   }`}
                 >
-                  Latch
+                  {t('io.latch')}
                 </button>
                 <button
                   type="button"
@@ -393,13 +403,16 @@ export const IORack: React.FC<IORackProps> = ({
                       : 'bg-[#3A3F45]/40 text-[#9AA0A6] hover:text-[#E8EAED] border-transparent'
                   }`}
                 >
-                  Push
+                  {t('io.push')}
                 </button>
               </div>
             )}
 
             {bank === 'words' && (
-              <span className="font-mono text-[11px] text-[#E8EAED] whitespace-nowrap shrink-0 tabular-nums px-1">
+              <span
+                dir="ltr"
+                className="font-mono text-[11px] text-[#E8EAED] whitespace-nowrap shrink-0 tabular-nums px-1"
+              >
                 BR={memory.br ? 1 : 0}
               </span>
             )}
@@ -409,11 +422,11 @@ export const IORack: React.FC<IORackProps> = ({
             type="button"
             onClick={onToggleMinimize}
             aria-expanded={true}
-            aria-label="Minimize I/O panel"
+            aria-label={t('io.minimizeAria')}
             className="shrink-0 min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
           >
             <ChevronDown className="w-4 h-4 text-[#E8EAED] shrink-0" />
-            <span>Minimize</span>
+            <span>{t('inst.minimize')}</span>
           </button>
         </div>
 
@@ -432,8 +445,8 @@ export const IORack: React.FC<IORackProps> = ({
                   if (addError) setAddError(null);
                   if (addedFeedback) setAddedFeedback(null);
                 }}
-                placeholder="I10.0, I1.5, Q1.2, M2.0"
-                aria-label="Custom I/O bit address"
+                placeholder={t('io.addPlaceholder')}
+                aria-label={t('io.customAria')}
                 autoCapitalize="characters"
                 autoCorrect="off"
                 spellCheck={false}
@@ -443,7 +456,7 @@ export const IORack: React.FC<IORackProps> = ({
                 type="submit"
                 className="min-h-[44px] px-3.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-white border border-[#4A5058] text-xs font-semibold shrink-0 cursor-pointer"
               >
-                Add
+                {t('io.add')}
               </button>
               <button
                 type="button"
@@ -452,7 +465,7 @@ export const IORack: React.FC<IORackProps> = ({
                   setAddError(null);
                   setAddedFeedback(null);
                 }}
-                aria-label="Close Add address form"
+                aria-label={t('io.closeAddAria')}
                 className="min-h-[44px] min-w-[44px] rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] flex items-center justify-center shrink-0 cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -465,7 +478,7 @@ export const IORack: React.FC<IORackProps> = ({
             )}
             {addedFeedback && !addError && (
               <p className="text-[11px] text-[#E8EAED] font-medium px-0.5">
-                {addedFeedback} — tap it below or add another address.
+                {t('io.addedHint', { feedback: addedFeedback })}
               </p>
             )}
           </form>
@@ -480,12 +493,13 @@ export const IORack: React.FC<IORackProps> = ({
                 <div className="overflow-x-auto tia-scroll">
                   <div className="bg-[#23272C] border border-[#3A3F45] rounded-lg p-1.5 inline-flex flex-col gap-1 min-w-full">
                     <div className="px-1 flex items-center justify-between text-[10px] font-mono text-[#E8EAED] font-semibold gap-3">
-                      <span>Program & Custom I/O ({extraMainAddrs.length})</span>
+                      <span>{t('io.programCustomTitle', { count: extraMainAddrs.length })}</span>
                       <span className="text-[#9AA0A6]">
-                        {switchMode === 'latch' ? 'Latch' : 'Push'} · {isRunning ? 'RUN' : 'STOP'}
+                        {switchMode === 'latch' ? t('io.latch') : t('io.push')} ·{' '}
+                        {isRunning ? t('topbar.run') : t('topbar.stop')}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1.5 pt-1.5 pr-1.5">
+                    <div dir="ltr" className="flex items-center gap-1.5 pt-1.5 pr-1.5">
                       {extraMainAddrs.map((addr) => renderAnyBitTile(addr))}
                     </div>
                   </div>
@@ -496,23 +510,25 @@ export const IORack: React.FC<IORackProps> = ({
               <div className="overflow-x-auto tia-scroll">
                 <div className="flex items-stretch gap-3 min-w-max">
                   <div className="bg-[#23272C] border border-[#3A3F45] rounded-lg p-1.5 flex flex-col gap-1">
-                    <div className="px-1 flex items-center justify-between text-[10px] font-mono text-[#E8EAED] font-semibold">
-                      <span>DI 8x24VDC · Byte 0</span>
+                    <div className="px-1 flex items-center justify-between text-[10px] font-mono text-[#E8EAED] font-semibold gap-3">
+                      <span>{t('io.diByte', { n: 0 })}</span>
                       <span className="text-[#9AA0A6]">
-                        Tap to {switchMode === 'latch' ? 'toggle' : 'hold'}
+                        {switchMode === 'latch' ? t('io.tapToggle') : t('io.tapHold')}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div dir="ltr" className="flex items-center gap-1.5">
                       {inputAddrs.map((addr) => renderInputButton(addr))}
                     </div>
                   </div>
 
                   <div className="bg-[#23272C] border border-[#3A3F45] rounded-lg p-1.5 flex flex-col gap-1">
-                    <div className="px-1 flex items-center justify-between text-[10px] font-mono text-[#E8EAED] font-semibold">
-                      <span>DO 8x24VDC · Byte 0</span>
-                      <span className="text-[#9AA0A6]">{isRunning ? 'Live PIQ' : 'STOP (0)'}</span>
+                    <div className="px-1 flex items-center justify-between text-[10px] font-mono text-[#E8EAED] font-semibold gap-3">
+                      <span>{t('io.doByte', { n: 0 })}</span>
+                      <span className="text-[#9AA0A6]">
+                        {isRunning ? t('io.livePiq') : t('io.stopZero')}
+                      </span>
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div dir="ltr" className="flex items-center gap-1.5">
                       {outputAddrs.map((addr) => renderOutputTile(addr))}
                     </div>
                   </div>
@@ -525,23 +541,25 @@ export const IORack: React.FC<IORackProps> = ({
             <div className="overflow-x-auto tia-scroll">
               <div className="flex items-stretch gap-3 min-w-max">
                 <div className="bg-[#23272C] border border-[#3A3F45] rounded-lg p-1.5 flex flex-col gap-1">
-                  <div className="px-1 flex items-center justify-between text-[10px] font-mono text-[#E8EAED] font-semibold">
-                    <span>DI 8x24VDC · Byte 1</span>
+                  <div className="px-1 flex items-center justify-between text-[10px] font-mono text-[#E8EAED] font-semibold gap-3">
+                    <span>{t('io.diByte', { n: 1 })}</span>
                     <span className="text-[#9AA0A6]">
-                      Tap to {switchMode === 'latch' ? 'toggle' : 'hold'}
+                      {switchMode === 'latch' ? t('io.tapToggle') : t('io.tapHold')}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div dir="ltr" className="flex items-center gap-1.5">
                     {inputAddrs.map((addr) => renderInputButton(addr))}
                   </div>
                 </div>
 
                 <div className="bg-[#23272C] border border-[#3A3F45] rounded-lg p-1.5 flex flex-col gap-1">
-                  <div className="px-1 flex items-center justify-between text-[10px] font-mono text-[#E8EAED] font-semibold">
-                    <span>DO 8x24VDC · Byte 1</span>
-                    <span className="text-[#9AA0A6]">{isRunning ? 'Live PIQ' : 'STOP (0)'}</span>
+                  <div className="px-1 flex items-center justify-between text-[10px] font-mono text-[#E8EAED] font-semibold gap-3">
+                    <span>{t('io.doByte', { n: 1 })}</span>
+                    <span className="text-[#9AA0A6]">
+                      {isRunning ? t('io.livePiq') : t('io.stopZero')}
+                    </span>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div dir="ltr" className="flex items-center gap-1.5">
                     {outputAddrs.map((addr) => renderOutputTile(addr))}
                   </div>
                 </div>
@@ -549,9 +567,9 @@ export const IORack: React.FC<IORackProps> = ({
                 {extraByte1TabAddrs.length > 0 && (
                   <div className="bg-[#23272C] border border-[#3A3F45] rounded-lg p-1.5 flex flex-col gap-1">
                     <div className="px-1 flex items-center justify-between text-[10px] font-mono text-[#E8EAED] font-semibold">
-                      <span>Extra & Custom I/Q</span>
+                      <span>{t('io.extraCustomTitle')}</span>
                     </div>
-                    <div className="flex items-center gap-1.5 pt-1.5 pr-1.5">
+                    <div dir="ltr" className="flex items-center gap-1.5 pt-1.5 pr-1.5">
                       {extraByte1TabAddrs.map((addr) => renderAnyBitTile(addr))}
                     </div>
                   </div>
@@ -564,10 +582,10 @@ export const IORack: React.FC<IORackProps> = ({
             <div className="overflow-x-auto tia-scroll">
               <div className="bg-[#23272C] border border-[#3A3F45] rounded-lg p-1.5 inline-flex flex-col gap-1 min-w-max">
                 <div className="px-1 flex items-center justify-between text-[10px] font-mono text-[#E8EAED] font-semibold">
-                  <span>Memory Markers (M0.0 – M1.7) · BR={memory.br ? 1 : 0}</span>
-                  <span className="text-[#9AA0A6] ml-3">Tap to force bit</span>
+                  <span>{t('io.markersHeader', { br: memory.br ? 1 : 0 })}</span>
+                  <span className="text-[#9AA0A6] ms-3">{t('io.tapForce')}</span>
                 </div>
-                <div className="flex items-center gap-1.5 pt-1 pr-1.5">
+                <div dir="ltr" className="flex items-center gap-1.5 pt-1 pr-1.5">
                   {baseMarkerAddrs.map((addr) => renderAnyBitTile(addr))}
                   {extraMarkerAddrs.map((addr) => renderAnyBitTile(addr))}
                 </div>
@@ -581,9 +599,9 @@ export const IORack: React.FC<IORackProps> = ({
                 {/* Word Memory Registers MW0..MW8 + IW0 */}
                 <div className="bg-[#23272C] border border-[#3A3F45] rounded-lg p-1.5 flex flex-col gap-1">
                   <div className="px-1 text-[10px] font-mono text-[#E8EAED] font-semibold">
-                    Word Registers (MW / IW0)
+                    {t('io.wordRegisters')}
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div dir="ltr" className="flex items-center gap-1.5">
                     {WORD_ADDRS.map((mw) => (
                       <div
                         key={mw}
@@ -617,27 +635,27 @@ export const IORack: React.FC<IORackProps> = ({
                 {/* Active Timers & Counters Live Monitor */}
                 <div className="bg-[#23272C] border border-[#3A3F45] rounded-lg p-1.5 flex flex-col gap-1 min-w-[160px]">
                   <div className="px-1 text-[10px] font-mono text-[#E8EAED] font-semibold">
-                    Active Timers & Counters
+                    {t('io.activeTimersCounters')}
                   </div>
-                  <div className="flex items-center gap-1.5 flex-1">
+                  <div dir="ltr" className="flex items-center gap-1.5 flex-1">
                     {activeTimers.length === 0 && activeCounters.length === 0 ? (
                       <span className="px-2 text-[11px] font-mono text-[#9AA0A6]">
-                        Idle (no active T/C)
+                        {t('io.idleNoTC')}
                       </span>
                     ) : (
                       <>
-                        {activeTimers.map(([k, t]) => (
+                        {activeTimers.map(([k, tmr]) => (
                           <div
                             key={k}
                             className={`px-2 py-1 rounded border font-mono text-[11px] tabular-nums ${
-                              t.q
+                              tmr.q
                                 ? 'bg-[#3A3F45] border-[#E8EAED] text-white'
                                 : 'bg-[#2A2E33] border-[#3A3F45] text-[#E8EAED]'
                             }`}
                           >
-                            <div className="font-bold">{k} · Q={t.q ? 1 : 0}</div>
+                            <div className="font-bold">{k} · Q={tmr.q ? 1 : 0}</div>
                             <div className="text-[10px] text-[#9AA0A6]">
-                              ET {(t.etMs / 1000).toFixed(1)}s
+                              ET {(tmr.etMs / 1000).toFixed(1)}s
                             </div>
                           </div>
                         ))}

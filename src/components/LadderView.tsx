@@ -29,6 +29,8 @@ import {
 } from '../engine/plcEngine';
 import type { ProgramValidationSummary } from '../engine/siemensRules';
 import { AlertCircle, AlertTriangle, CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { useI18n } from '../i18n/LanguageContext';
+import { localizeNetworkTitle, translateBranchShortLabel } from '../i18n/translations';
 
 export type SelectOpenPanel = boolean | 'edit' | 'instructions';
 
@@ -698,6 +700,7 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
   onAddParallelLeg,
   depth,
 }) => {
+  const { t } = useI18n();
   const power = evaluation.nodePower[el.id];
   const pIn = isRunning && Boolean(power?.powerIn);
   const pOut = isRunning && Boolean(power?.powerOut);
@@ -969,7 +972,7 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
                 <button
                   type="button"
                   onClick={selectPinRow(spec.key, 'edit')}
-                  title={`Edit ${spec.label} pin row`}
+                  title={t('ladder.editPinTitle', { label: spec.label })}
                   className={`min-h-[44px] min-w-[30px] px-1 -ml-1 rounded flex items-center justify-start font-bold cursor-pointer transition-colors ${
                     isPinSelected
                       ? 'text-white bg-[#3A3F45]'
@@ -1052,6 +1055,7 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
   onAddParallelLeg,
   depth = 0,
 }) => {
+  const { t, lang, isRtl } = useI18n();
   const wireOn = theme === 'dark' ? WIRE_ON_DARK : WIRE_ON_LIGHT;
   const wireOff = theme === 'dark' ? WIRE_OFF_DARK : WIRE_OFF_LIGHT;
 
@@ -1130,9 +1134,10 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
           !selection.nodeId &&
           selection.branchId === br.id &&
           Boolean(selection.isBranchEnd);
-        const closeLabelText = isBranchClosed
+        const rawCloseLabel = isBranchClosed
           ? br.closeLabel || 'end of rung'
           : 'unclosed';
+        const closeLabelText = translateBranchShortLabel(rawCloseLabel, lang);
 
         const handleTapBranchEnd = (e: React.MouseEvent) => {
           e.stopPropagation();
@@ -1230,7 +1235,7 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                                 'instructions'
                               );
                             }}
-                            title="Tap to add an instruction or choose where to close this branch"
+                            title={t('ladder.tapToAddTitle')}
                             className={`min-h-[44px] min-w-[78px] px-2.5 rounded-md border border-dashed text-[11px] font-mono font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors shrink-0 ${
                               isEmptyLegSelected
                                 ? 'border-[#E8EAED] bg-[#3A3F45] text-white ring-2 ring-[#E8EAED]/60'
@@ -1240,7 +1245,7 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                             }`}
                           >
                             <Plus className="w-3.5 h-3.5" />
-                            <span>Tap to add</span>
+                            <span dir={isRtl ? 'rtl' : 'ltr'}>{t('ladder.tapToAdd')}</span>
                           </button>
                         ) : (
                           <SeriesRenderer
@@ -1275,7 +1280,7 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                             <button
                               type="button"
                               onClick={handleTapBranchEnd}
-                              title="Open branch — tap to choose where to connect / close"
+                              title={t('ladder.openBranchTitle')}
                               className={`min-h-[36px] px-2 rounded-md border text-[10px] font-mono font-bold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                                 isBranchEndSelected
                                   ? 'bg-[#3A3F45] border-[#E8EAED] text-white ring-2 ring-[#E8EAED]/60'
@@ -1285,7 +1290,7 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                               }`}
                             >
                               <span className="w-2 h-2 rounded-full border-2 border-current inline-block shrink-0" />
-                              <span>Connect…</span>
+                              <span dir={isRtl ? 'rtl' : 'ltr'}>{t('ladder.connect')}</span>
                             </button>
                           </div>
                         )}
@@ -1313,8 +1318,8 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                             <button
                               type="button"
                               onClick={handleTapBranchEnd}
-                              title={`Branch closes ${closeLabelText} — tap to change closing point`}
-                              aria-label={`Branch closes ${closeLabelText} — tap to change closing point`}
+                              title={t('ladder.joinDotTitle', { label: closeLabelText })}
+                              aria-label={t('ladder.joinDotTitle', { label: closeLabelText })}
                               className="absolute -right-[16px] top-1/2 -translate-y-1/2 w-[34px] h-[34px] flex items-center justify-center cursor-pointer z-10 group"
                             >
                               <span
@@ -1354,8 +1359,8 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                 onClick={handleTapBranchEnd}
                 title={
                   isBranchClosed
-                    ? `Closes ${closeLabelText} — tap to change closing point`
-                    : 'Branch is open (unclosed) — tap to choose closing point'
+                    ? t('ladder.chipTitleClosed', { label: closeLabelText })
+                    : t('ladder.chipTitleOpen')
                 }
                 className={`absolute right-0 -bottom-6 min-h-[24px] px-2 py-0.5 rounded text-[9px] font-mono font-semibold flex items-center gap-1 cursor-pointer transition-colors border whitespace-nowrap z-10 ${
                   isBranchEndSelected
@@ -1374,8 +1379,10 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                         : 'bg-current'
                   }`}
                 />
-                <span>
-                  {isBranchClosed ? `closes ${closeLabelText}` : 'open · Connect…'}
+                <span dir={isRtl ? 'rtl' : 'ltr'}>
+                  {isBranchClosed
+                    ? t('ladder.closesChip', { label: closeLabelText })
+                    : t('ladder.openChip')}
                 </span>
               </button>
             </div>
@@ -1423,6 +1430,7 @@ export const LadderView: React.FC<LadderViewProps> = ({
   onOpenSiemensRules,
   onNewNetwork,
 }) => {
+  const { lang, t, isRtl } = useI18n();
   const wireOn = theme === 'dark' ? WIRE_ON_DARK : WIRE_ON_LIGHT;
   const wireOff = theme === 'dark' ? WIRE_OFF_DARK : WIRE_OFF_LIGHT;
 
@@ -1441,9 +1449,9 @@ export const LadderView: React.FC<LadderViewProps> = ({
                 : 'bg-white border-[#9AA0A6] text-[#1F2328]'
             }`}
           >
-            <p className="text-sm font-semibold">Empty Project — 0 Networks</p>
+            <p className="text-sm font-semibold">{t('ladder.emptyTitle')}</p>
             <p className={`text-xs ${theme === 'dark' ? 'text-[#9AA0A6]' : 'text-[#5A6068]'}`}>
-              Add your first ladder network to start building from scratch.
+              {t('ladder.emptySubtitle')}
             </p>
             {onNewNetwork && (
               <button
@@ -1452,7 +1460,7 @@ export const LadderView: React.FC<LadderViewProps> = ({
                 className="min-h-[44px] px-4 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-4 h-4 text-[#E8EAED] shrink-0" />
-                <span>New Network</span>
+                <span>{t('ladder.newNetwork')}</span>
               </button>
             )}
           </div>
@@ -1492,6 +1500,7 @@ export const LadderView: React.FC<LadderViewProps> = ({
               >
                 <div className="min-w-0 flex items-baseline gap-2">
                   <span
+                    dir="ltr"
                     className={`text-xs font-mono font-bold tabular-nums shrink-0 ${
                       theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'
                     }`}
@@ -1503,7 +1512,7 @@ export const LadderView: React.FC<LadderViewProps> = ({
                       theme === 'dark' ? 'text-white' : 'text-[#1F2328]'
                     }`}
                   >
-                    {net.title || `Network ${idx + 1}`}
+                    {localizeNetworkTitle(net.title, idx + 1, lang)}
                   </h2>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
@@ -1513,8 +1522,16 @@ export const LadderView: React.FC<LadderViewProps> = ({
                       e.stopPropagation();
                       onOpenSiemensRules(net.id);
                     }}
-                    title={`Siemens LAD Rules: ${errCount} error(s), ${warnCount} warning(s), ${infoCount} note(s)`}
-                    aria-label={`Siemens Rules for NW ${idx + 1}: ${errCount} errors, ${warnCount} warnings`}
+                    title={t('ladder.rulesBadgeTitle', {
+                      errors: errCount,
+                      warnings: warnCount,
+                      infos: infoCount,
+                    })}
+                    aria-label={t('ladder.rulesBadgeAria', {
+                      index: idx + 1,
+                      errors: errCount,
+                      warnings: warnCount,
+                    })}
                     className={`min-h-[30px] px-2 rounded-md border text-[10px] font-mono font-bold tabular-nums flex items-center gap-1 cursor-pointer transition-colors shrink-0 ${
                       errCount > 0 || warnCount > 0
                         ? 'bg-[#3A3F45] border-[#E8EAED] text-white hover:bg-[#464C54]'
@@ -1524,29 +1541,30 @@ export const LadderView: React.FC<LadderViewProps> = ({
                     {errCount > 0 ? (
                       <>
                         <AlertCircle className="w-3 h-3 shrink-0" />
-                        <span>{errCount}E</span>
-                        {warnCount > 0 && <span className="text-[#9AA0A6]">·{warnCount}W</span>}
+                        <span dir="ltr">{errCount}E</span>
+                        {warnCount > 0 && <span dir="ltr" className="text-[#9AA0A6]">·{warnCount}W</span>}
                       </>
                     ) : warnCount > 0 ? (
                       <>
                         <AlertTriangle className="w-3 h-3 shrink-0" />
-                        <span>{warnCount}W</span>
+                        <span dir="ltr">{warnCount}W</span>
                       </>
                     ) : (
                       <>
                         <CheckCircle2 className="w-3 h-3 shrink-0" />
-                        <span>OK</span>
+                        <span>{t('ladder.ok')}</span>
                       </>
                     )}
                   </button>
                   <span
+                    dir={isRunning || !isRtl ? 'ltr' : 'rtl'}
                     className={`min-h-[30px] px-2 rounded-md border text-[10px] font-mono font-semibold tabular-nums flex items-center shrink-0 ${
                       isRunning && netHeaderRloOn
                         ? 'bg-[#3A3F45] border-[#E8EAED] text-white'
                         : 'bg-[#3A3F45] border-[#4A5058] text-[#E8EAED]'
                     }`}
                   >
-                    {isRunning ? (netHeaderRloOn ? 'RLO 1' : 'RLO 0') : 'STOP'}
+                    {isRunning ? (netHeaderRloOn ? 'RLO 1' : 'RLO 0') : t('topbar.stop')}
                   </span>
                   <button
                     type="button"
@@ -1557,10 +1575,10 @@ export const LadderView: React.FC<LadderViewProps> = ({
                     }}
                     title={
                       networks.length <= 1
-                        ? 'At least one network is required'
-                        : `Delete Network NW ${idx + 1}`
+                        ? t('ladder.minOneNetTitle')
+                        : t('ladder.deleteNetAria', { index: idx + 1 })
                     }
-                    aria-label={`Delete Network NW ${idx + 1}`}
+                    aria-label={t('ladder.deleteNetAria', { index: idx + 1 })}
                     className={`delete-button min-h-[36px] px-2.5 rounded-md border text-[11px] font-semibold flex items-center gap-1 transition-colors shrink-0 bg-[#EF4444] text-white border-[#EF4444] ${
                       networks.length <= 1
                         ? 'opacity-45 cursor-not-allowed'
@@ -1568,7 +1586,7 @@ export const LadderView: React.FC<LadderViewProps> = ({
                     }`}
                   >
                     <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                    <span>Delete</span>
+                    <span>{t('ladder.delete')}</span>
                   </button>
                 </div>
               </div>
@@ -1585,7 +1603,7 @@ export const LadderView: React.FC<LadderViewProps> = ({
                 </div>
               )}
 
-              <div className="w-full overflow-x-auto tia-scroll">
+              <div dir="ltr" className="w-full overflow-x-auto tia-scroll">
                 <div className="flex items-stretch min-w-full w-max pr-2.5 py-3">
                   <div
                     className={`sticky left-0 z-10 flex items-stretch shrink-0 pl-2.5 ${
@@ -1621,7 +1639,7 @@ export const LadderView: React.FC<LadderViewProps> = ({
                       }`}
                     >
                       <Plus className="w-4 h-4" />
-                      <span>Tap an instruction below to insert</span>
+                      <span dir={isRtl ? 'rtl' : 'ltr'}>{t('ladder.tapToInsert')}</span>
                     </button>
                   ) : (
                     <div className="flex items-center flex-1 min-w-max">

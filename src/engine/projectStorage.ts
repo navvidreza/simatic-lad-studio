@@ -463,6 +463,34 @@ export function verifyLocalAccountLogin(
   return match;
 }
 
+function sanitizeProfileChangeRequest(
+  raw: unknown
+): AuthSession['profileChangeRequest'] {
+  if (raw === null) return null;
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  if (
+    typeof r.id !== 'string' ||
+    typeof r.currentUsername !== 'string' ||
+    typeof r.status !== 'string' ||
+    !['pending', 'approved', 'rejected', 'withdrawn'].includes(r.status) ||
+    typeof r.createdAt !== 'number'
+  ) {
+    return undefined;
+  }
+  return {
+    id: r.id,
+    requestedUsername: typeof r.requestedUsername === 'string' ? r.requestedUsername : null,
+    requestedGmail: typeof r.requestedGmail === 'string' ? r.requestedGmail : null,
+    currentUsername: r.currentUsername,
+    currentGmail: typeof r.currentGmail === 'string' ? r.currentGmail : null,
+    status: r.status as NonNullable<AuthSession['profileChangeRequest']>['status'],
+    rejectionReason: typeof r.rejectionReason === 'string' ? r.rejectionReason : null,
+    createdAt: r.createdAt,
+    decidedAt: typeof r.decidedAt === 'number' ? r.decidedAt : null,
+  };
+}
+
 export function saveAuthSession(session: AuthSession): void {
   try {
     const payload: AuthSession = {
@@ -470,6 +498,22 @@ export function saveAuthSession(session: AuthSession): void {
       accountKey: normalizeAccountKey(session.accountKey),
       token: session.token,
       isVip: Boolean(session.isVip),
+      ...(typeof session.fullName === 'string' ? { fullName: session.fullName } : {}),
+      ...(session.gmail !== undefined ? { gmail: session.gmail } : {}),
+      ...(typeof session.vipRequested === 'boolean'
+        ? { vipRequested: session.vipRequested }
+        : {}),
+      ...(session.vipRequestedAt !== undefined
+        ? { vipRequestedAt: session.vipRequestedAt }
+        : {}),
+      ...(typeof session.status === 'string' ? { status: session.status } : {}),
+      ...(session.expiresAt !== undefined ? { expiresAt: session.expiresAt } : {}),
+      ...(typeof session.isBuiltinAdmin === 'boolean'
+        ? { isBuiltinAdmin: session.isBuiltinAdmin }
+        : {}),
+      ...(session.profileChangeRequest !== undefined
+        ? { profileChangeRequest: session.profileChangeRequest }
+        : {}),
     };
     localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(payload));
   } catch {
@@ -491,11 +535,30 @@ export function loadAuthSession(): AuthSession | null {
       typeof parsed.token === 'string' &&
       parsed.token.trim().length > 0
     ) {
+      const sanitizedReq = sanitizeProfileChangeRequest(parsed.profileChangeRequest);
       return {
         username: parsed.username,
         accountKey: normalizeAccountKey(parsed.accountKey),
         token: parsed.token,
         isVip: Boolean(parsed.isVip),
+        ...(typeof parsed.fullName === 'string' ? { fullName: parsed.fullName } : {}),
+        ...(parsed.gmail === null || typeof parsed.gmail === 'string'
+          ? { gmail: parsed.gmail }
+          : {}),
+        ...(typeof parsed.vipRequested === 'boolean'
+          ? { vipRequested: parsed.vipRequested }
+          : {}),
+        ...(parsed.vipRequestedAt === null || typeof parsed.vipRequestedAt === 'number'
+          ? { vipRequestedAt: parsed.vipRequestedAt }
+          : {}),
+        ...(typeof parsed.status === 'string' ? { status: parsed.status } : {}),
+        ...(parsed.expiresAt === null || typeof parsed.expiresAt === 'number'
+          ? { expiresAt: parsed.expiresAt }
+          : {}),
+        ...(typeof parsed.isBuiltinAdmin === 'boolean'
+          ? { isBuiltinAdmin: parsed.isBuiltinAdmin }
+          : {}),
+        ...(sanitizedReq !== undefined ? { profileChangeRequest: sanitizedReq } : {}),
       };
     }
   } catch {
@@ -509,6 +572,40 @@ export function clearAuthSession(): void {
     localStorage.removeItem(AUTH_SESSION_KEY);
   } catch {
     // Ignore storage errors
+  }
+}
+
+export function migrateAccountStorageKey(oldAccountKey: string, newAccountKey: string): void {
+  const oldKey = normalizeAccountKey(oldAccountKey);
+  const newKey = normalizeAccountKey(newAccountKey);
+  if (!oldKey || !newKey || oldKey === newKey) return;
+
+  try {
+    const oldProjKey = getProjectsStorageKey(oldKey);
+    const newProjKey = getProjectsStorageKey(newKey);
+    const oldProjectsRaw = localStorage.getItem(oldProjKey);
+    if (oldProjectsRaw !== null) {
+      if (localStorage.getItem(newProjKey) === null) {
+        localStorage.setItem(newProjKey, oldProjectsRaw);
+      }
+      localStorage.removeItem(oldProjKey);
+    }
+  } catch {
+    // Ignore storage migration issues
+  }
+
+  try {
+    const oldTrialKey = getVipTrialStorageKey(oldKey);
+    const newTrialKey = getVipTrialStorageKey(newKey);
+    const oldTrialRaw = localStorage.getItem(oldTrialKey);
+    if (oldTrialRaw !== null) {
+      if (localStorage.getItem(newTrialKey) === null) {
+        localStorage.setItem(newTrialKey, oldTrialRaw);
+      }
+      localStorage.removeItem(oldTrialKey);
+    }
+  } catch {
+    // Ignore storage migration issues
   }
 }
 

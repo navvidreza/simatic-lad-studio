@@ -68,7 +68,20 @@ import { SplashScreen } from './components/SplashScreen';
 import { PermissionsGate, permissionsAccepted } from './components/PermissionsGate';
 import { Capacitor } from '@capacitor/core';
 import { ProjectsScreen } from './components/ProjectsScreen';
+import { ProfileScreen } from './components/ProfileScreen';
 import { UpgradeModal } from './components/UpgradeScreen';
+import { LanguageSelectScreen } from './components/LanguageSelectScreen';
+import { useI18n } from './i18n/LanguageContext';
+import {
+  Language,
+  TranslationKey,
+  getPresetCopy,
+  getTemplateCopy,
+  localizeNetworkTitle,
+  translateBranchShortLabel,
+  translatePlacementGuardReason,
+  translateRuleViolation,
+} from './i18n/translations';
 import { exportLadderToPng, exportProgramToPdf } from './engine/exportUtils';
 import { apiUrl } from './config';
 import {
@@ -80,6 +93,7 @@ import {
   getVipAccessStatus,
   loadAuthSession,
   loadSavedProjects,
+  migrateAccountStorageKey,
   saveAuthSession,
   startVipTrial,
   updateSavedProjectSnapshot,
@@ -87,19 +101,34 @@ import {
 
 const MAX_HISTORY = 50;
 
-function formatRunBlockedMessage(errors: RuleViolation[]): string {
+function formatRunBlockedMessage(
+  errors: RuleViolation[],
+  lang: Language,
+  t: (key: TranslationKey, vars?: Record<string, string | number>) => string
+): string {
   const primary = errors[0];
   if (!primary) return '';
+  const translated = translateRuleViolation(primary, lang);
   const ruleMatch = /^R(\d+)$/i.exec(primary.ruleCode);
-  const ruleLabel = ruleMatch ? `Rule ${ruleMatch[1]}` : primary.ruleCode;
+  const ruleLabel = ruleMatch
+    ? t('app.ruleLabel', { num: ruleMatch[1] })
+    : primary.ruleCode;
   const netLabel = `NW${primary.networkIndex + 1}`;
-  const detail = primary.message.startsWith(ruleLabel)
-    ? primary.message
-    : `${ruleLabel}: ${primary.message}`;
+  const detail = translated.message.startsWith(ruleLabel)
+    ? translated.message
+    : `${ruleLabel}: ${translated.message}`;
   const extraCount = errors.length - 1;
   const suffix =
-    extraCount > 0 ? ` (+${extraCount} more error${extraCount === 1 ? '' : 's'})` : '';
-  return `Cannot run: ${netLabel} — ${detail}${suffix}`;
+    extraCount > 0
+      ? t('app.moreErrors', {
+          count: extraCount,
+          unit:
+            extraCount === 1
+              ? t('app.moreErrorOne')
+              : t('app.moreErrorMany'),
+        })
+      : '';
+  return t('app.cannotRunPrefix', { net: netLabel, detail, suffix });
 }
 
 interface HistoryState {
@@ -113,12 +142,13 @@ interface SimaticWorkspaceProps {
   onSaveProject: (projectId: string, snapshot: ProjectSnapshot) => void;
   onBackToProjects: () => void;
   username: string;
+  isBuiltinAdmin?: boolean;
   isVip: boolean;
   vipStatus: VipAccessStatus;
   onOpenUpgrade: (reason?: string) => void;
   onStartTrial: () => void;
   onCreateProjectFromTemplate: (template: PresetProgram) => void;
-  onLogout: () => void;
+  onOpenProfile: () => void;
 }
 
 function SimaticWorkspace({
@@ -126,13 +156,15 @@ function SimaticWorkspace({
   onSaveProject,
   onBackToProjects,
   username,
+  isBuiltinAdmin,
   isVip,
   vipStatus,
   onOpenUpgrade,
   onStartTrial,
   onCreateProjectFromTemplate,
-  onLogout,
+  onOpenProfile,
 }: SimaticWorkspaceProps) {
+  const { t, lang } = useI18n();
   const [history, setHistory] = useState<HistoryState>(() => ({
     past: [],
     present: {
@@ -346,20 +378,20 @@ function SimaticWorkspace({
       setIsStepActive(false);
       runScanStep(0);
       setRunErrorBanner({
-        message: formatRunBlockedMessage(hardErrors),
+        message: formatRunBlockedMessage(hardErrors, lang, t),
         networkId: hardErrors[0].networkId,
       });
     } else {
       setRunErrorBanner((prev) =>
         prev
           ? {
-              message: formatRunBlockedMessage(hardErrors),
+              message: formatRunBlockedMessage(hardErrors, lang, t),
               networkId: hardErrors[0].networkId,
             }
           : null
       );
     }
-  }, [hardErrors, isRunning, isStepActive, runScanStep]);
+  }, [hardErrors, isRunning, isStepActive, runScanStep, lang, t]);
 
   // Commit a new snapshot into Undo/Redo history
   const commitProject = useCallback(
@@ -496,7 +528,7 @@ function SimaticWorkspace({
       setIsRunning(false);
       setIsStepActive(false);
       runScanStep(0);
-      showToast('PLC switched to STOP');
+      showToast(t('app.toastStop'));
       return;
     }
 
@@ -507,7 +539,7 @@ function SimaticWorkspace({
       setIsStepActive(false);
       runScanStep(0);
       setRunErrorBanner({
-        message: formatRunBlockedMessage(hardErrors),
+        message: formatRunBlockedMessage(hardErrors, lang, t),
         networkId: hardErrors[0].networkId,
       });
       return;
@@ -518,12 +550,12 @@ function SimaticWorkspace({
     setIsStepActive(false);
     isRunningRef.current = true;
     setIsRunning(true);
-    showToast('PLC switched to RUN');
-  }, [hardErrors, runScanStep, showToast]);
+    showToast(t('app.toastRun'));
+  }, [hardErrors, runScanStep, showToast, lang, t]);
 
   const handleStepScan = useCallback(() => {
     if (!hasVipAccess) {
-      onOpenUpgrade('Step-by-step scan execution is a VIP simulation feature.');
+      onOpenUpgrade(t('app.vipStepReason'));
       return;
     }
     if (hardErrors.length > 0) {
@@ -533,7 +565,7 @@ function SimaticWorkspace({
       setIsStepActive(false);
       runScanStep(0);
       setRunErrorBanner({
-        message: formatRunBlockedMessage(hardErrors),
+        message: formatRunBlockedMessage(hardErrors, lang, t),
         networkId: hardErrors[0].networkId,
       });
       return;
@@ -548,7 +580,7 @@ function SimaticWorkspace({
     const stepDt = Math.max(10, Math.round(scanIntervalMs * effectiveSimSpeed));
     runScanStep(stepDt, true);
     setScanCount((c) => c + 1);
-  }, [hasVipAccess, onOpenUpgrade, hardErrors, scanIntervalMs, effectiveSimSpeed, runScanStep]);
+  }, [hasVipAccess, onOpenUpgrade, hardErrors, scanIntervalMs, effectiveSimSpeed, runScanStep, lang, t]);
 
   const handleNewNetwork = useCallback(() => {
     const newNetId = genId('net');
@@ -567,8 +599,8 @@ function SimaticWorkspace({
     setSelection({ networkId: newNetId, nodeId: null });
     setActiveTab('instructions');
     setIsInstructionsMinimized(false);
-    showToast('Added new network');
-  }, [commitProject, showToast]);
+    showToast(t('app.toastNewNet'));
+  }, [commitProject, showToast, t]);
 
   const handleSelect = useCallback(
     (target: SelectionTarget, openPanel: SelectOpenPanel = false) => {
@@ -601,7 +633,11 @@ function SimaticWorkspace({
       if (action.kind === 'F8_BRANCH') {
         const guard = checkF8BranchAllowed(networks, activeSelection);
         if (!guard.allowed) {
-          showToast(guard.reason || 'F8 branch blocked by Siemens LAD rules.');
+          showToast(
+            guard.reason
+              ? translatePlacementGuardReason(guard.reason, lang)
+              : t('app.toastF8Blocked')
+          );
           return;
         }
         let createdTarget: EmptyBranchTarget | null = null;
@@ -625,8 +661,8 @@ function SimaticWorkspace({
           setIsInstructionsMinimized(false);
           showToast(
             pinTargetName
-              ? `Open branch created in ${pinTargetName} pin — choose closing point & instruction`
-              : 'Open branch created — choose where to close it & tap an instruction'
+              ? t('app.toastF8OpenPin', { pin: pinTargetName })
+              : t('app.toastF8OpenMain')
           );
         }
         return;
@@ -641,15 +677,19 @@ function SimaticWorkspace({
         });
         showToast(
           didExtend
-            ? 'F9 branch extended right'
-            : 'Select a contact inside a branch with a neighbor on the right'
+            ? t('app.toastF9Extended')
+            : t('app.toastF9Hint')
         );
         return;
       }
 
       const guard = checkElementInsertAllowed(networks, activeSelection, action.type);
       if (!guard.allowed) {
-        showToast(guard.reason || 'Placement blocked by Siemens LAD rules.');
+        showToast(
+          guard.reason
+            ? translatePlacementGuardReason(guard.reason, lang)
+            : t('app.toastInsertBlocked')
+        );
         return;
       }
 
@@ -667,7 +707,7 @@ function SimaticWorkspace({
           : {}),
       });
     },
-    [selectedNetwork, activeSelection, pinParentContext, commitProject, showToast, networks]
+    [selectedNetwork, activeSelection, pinParentContext, commitProject, showToast, networks, lang, t]
   );
 
   const handleAddParallelLeg = useCallback(
@@ -693,15 +733,15 @@ function SimaticWorkspace({
         });
         setActiveTab('instructions');
         setIsInstructionsMinimized(false);
-        showToast('Empty parallel branch added — tap an instruction');
+        showToast(t('app.toastEmptyLegAdded'));
       }
     },
-    [activeSelection.pinOwnerId, activeSelection.pinName, pinParentContext, commitProject, showToast]
+    [activeSelection.pinOwnerId, activeSelection.pinName, pinParentContext, commitProject, showToast, t]
   );
 
   const handleCloseBranchAt = useCallback(
     (branchId: string, splitCount: number) => {
-      let chosenLabel = 'chosen point';
+      let chosenLabel = t('app.toastChosenPoint');
       commitProject((prev) => {
         const nextNets = setBranchCloseTarget(
           prev.networks,
@@ -714,12 +754,14 @@ function SimaticWorkspace({
           activeSelection.networkId,
           branchId
         );
-        if (updatedInfo) chosenLabel = updatedInfo.currentLabel;
+        if (updatedInfo) {
+          chosenLabel = translateBranchShortLabel(updatedInfo.currentLabel, lang);
+        }
         return { ...prev, networks: nextNets };
       });
-      showToast(`Branch closed ${chosenLabel}`);
+      showToast(t('app.toastBranchClosed', { label: chosenLabel }));
     },
-    [activeSelection.networkId, commitProject, showToast]
+    [activeSelection.networkId, commitProject, showToast, lang, t]
   );
 
   const handleUncloseBranch = useCallback(
@@ -728,9 +770,9 @@ function SimaticWorkspace({
         ...prev,
         networks: uncloseBranch(prev.networks, activeSelection.networkId, branchId),
       }));
-      showToast('Branch unclosed (open)');
+      showToast(t('app.toastBranchUnclosed'));
     },
-    [activeSelection.networkId, commitProject, showToast]
+    [activeSelection.networkId, commitProject, showToast, t]
   );
 
   const handleSelectBoxPin = useCallback(
@@ -771,9 +813,9 @@ function SimaticWorkspace({
         pinOwnerId: ownerId,
         pinName: pin,
       });
-      showToast(`Cleared ${pin} pin row`);
+      showToast(t('app.toastClearedPin', { pin }));
     },
-    [activeSelection.networkId, commitProject, showToast]
+    [activeSelection.networkId, commitProject, showToast, t]
   );
 
   const handleOpenInstructionsForPin = useCallback(() => {
@@ -804,7 +846,11 @@ function SimaticWorkspace({
       if (targetEl) {
         const guard = checkElementUpdateAllowed(targetEl, patch);
         if (!guard.allowed) {
-          showToast(guard.reason || 'Update blocked by Siemens LAD rules.');
+          showToast(
+            guard.reason
+              ? translatePlacementGuardReason(guard.reason, lang)
+              : t('app.toastUpdateBlocked')
+          );
           return;
         }
       }
@@ -818,7 +864,7 @@ function SimaticWorkspace({
         ),
       }));
     },
-    [activeSelection, networks, showToast, commitProject]
+    [activeSelection, networks, showToast, commitProject, lang, t]
   );
 
   const handleDeleteElement = useCallback(() => {
@@ -841,8 +887,8 @@ function SimaticWorkspace({
     } else {
       setSelection({ networkId: activeSelection.networkId, nodeId: null });
     }
-    showToast('Element deleted');
-  }, [activeSelection, pinParentContext, commitProject, showToast]);
+    showToast(t('app.toastElementDeleted'));
+  }, [activeSelection, pinParentContext, commitProject, showToast, t]);
 
   const handleDeleteEmptyBranchLeg = useCallback(() => {
     if (!selectedEmptyBranch) return;
@@ -865,8 +911,8 @@ function SimaticWorkspace({
     } else {
       setSelection({ networkId: activeSelection.networkId, nodeId: null });
     }
-    showToast('Empty branch deleted');
-  }, [selectedEmptyBranch, activeSelection.networkId, commitProject, showToast]);
+    showToast(t('app.toastEmptyBranchDeleted'));
+  }, [selectedEmptyBranch, activeSelection.networkId, commitProject, showToast, t]);
 
   const handleDeleteBranch = useCallback(
     (branchId: string) => {
@@ -885,9 +931,9 @@ function SimaticWorkspace({
       } else {
         setSelection({ networkId: activeSelection.networkId, nodeId: null });
       }
-      showToast('Branch deleted');
+      showToast(t('app.toastBranchDeleted'));
     },
-    [networks, activeSelection.networkId, commitProject, showToast]
+    [networks, activeSelection.networkId, commitProject, showToast, t]
   );
 
   const handleDeleteChildInPin = useCallback(
@@ -902,9 +948,9 @@ function SimaticWorkspace({
         pinOwnerId: ownerId,
         pinName: pin,
       });
-      showToast('Element deleted');
+      showToast(t('app.toastElementDeleted'));
     },
-    [activeSelection.networkId, commitProject, showToast]
+    [activeSelection.networkId, commitProject, showToast, t]
   );
 
   const handleMoveElement = useCallback(
@@ -969,18 +1015,18 @@ function SimaticWorkspace({
       ),
     }));
     setSelection({ networkId: activeSelection.networkId, nodeId: null });
-    showToast('Network rung cleared');
-  }, [activeSelection.networkId, commitProject, showToast]);
+    showToast(t('app.toastRungCleared'));
+  }, [activeSelection.networkId, commitProject, showToast, t]);
 
   const handleRequestDeleteNetwork = useCallback(
     (networkId: string) => {
       if (networks.length <= 1) {
-        showToast('At least one network is required');
+        showToast(t('app.toastMinOneNetwork'));
         return;
       }
       setPendingDeleteNetworkId(networkId);
     },
-    [networks.length, showToast]
+    [networks.length, showToast, t]
   );
 
   const handleConfirmDeleteNetwork = useCallback(() => {
@@ -999,8 +1045,8 @@ function SimaticWorkspace({
       setSelection({ networkId: nextNets[fallbackIdx]?.id ?? '', nodeId: null });
     }
     setPendingDeleteNetworkId(null);
-    showToast('Network deleted and renumbered');
-  }, [pendingDeleteNetworkId, networks, activeSelection.networkId, commitProject, showToast]);
+    showToast(t('app.toastNetworkDeleted'));
+  }, [pendingDeleteNetworkId, networks, activeSelection.networkId, commitProject, showToast, t]);
 
   const pendingDeleteNetworkInfo = useMemo(() => {
     if (!pendingDeleteNetworkId) return null;
@@ -1010,9 +1056,9 @@ function SimaticWorkspace({
     return {
       id: net.id,
       index: idx,
-      title: net.title || `Network ${idx + 1}`,
+      title: localizeNetworkTitle(net.title, idx + 1, lang),
     };
-  }, [pendingDeleteNetworkId, networks]);
+  }, [pendingDeleteNetworkId, networks, lang]);
 
   // I/O Rack direct handlers (update memory immediately & re-scan synchronously)
   const handleSetInput = useCallback(
@@ -1088,8 +1134,8 @@ function SimaticWorkspace({
     setIsStepActive(false);
     memoryRef.current = createInitialMemory();
     runScanStep(0);
-    showToast('I/O, memory, words, timers & counters reset');
-  }, [runScanStep, showToast]);
+    showToast(t('app.toastResetIo'));
+  }, [runScanStep, showToast, t]);
 
   const handleAddCustomIO = useCallback(
     (addr: string) => {
@@ -1101,9 +1147,9 @@ function SimaticWorkspace({
           customIO: [...current, addr],
         };
       });
-      showToast(`Added ${addr} to I/O rack`);
+      showToast(t('app.toastAddedIo', { addr }));
     },
-    [commitProject, showToast]
+    [commitProject, showToast, t]
   );
 
   const handleRemoveCustomIO = useCallback(
@@ -1115,9 +1161,9 @@ function SimaticWorkspace({
           customIO: next.length > 0 ? next : undefined,
         };
       });
-      showToast(`Removed ${addr}`);
+      showToast(t('app.toastRemovedIo', { addr }));
     },
-    [commitProject, showToast]
+    [commitProject, showToast, t]
   );
 
   const handleLoadPreset = useCallback(
@@ -1132,14 +1178,15 @@ function SimaticWorkspace({
       setSelection({ networkId: clonedNets[0]?.id ?? '', nodeId: null });
       setActiveTab('io');
       setIsIOMinimized(false);
-      showToast(`Loaded: ${preset.name}`);
+      const presetCopy = getPresetCopy(preset.id, preset.name, preset.summary, lang);
+      showToast(t('app.toastLoadedPreset', { name: presetCopy.name }));
     },
-    [commitProject, showToast]
+    [commitProject, showToast, lang, t]
   );
 
   const handleExportJSON = useCallback(() => {
     if (!hasVipAccess) {
-      onOpenUpgrade('JSON Export & Import is a VIP feature.');
+      onOpenUpgrade(t('app.vipJsonReason'));
       return;
     }
     const payload: ProjectSnapshot = {
@@ -1155,13 +1202,13 @@ function SimaticWorkspace({
     a.download = 'simatic-lad-project.json';
     a.click();
     URL.revokeObjectURL(url);
-    showToast('Project exported as simatic-lad-project.json');
-  }, [hasVipAccess, onOpenUpgrade, history.present, showToast]);
+    showToast(t('app.toastExportedJson'));
+  }, [hasVipAccess, onOpenUpgrade, history.present, showToast, t]);
 
   const handleImportJSON = useCallback(
     (jsonText: string) => {
       if (!hasVipAccess) {
-        onOpenUpgrade('JSON Export & Import is a VIP feature.');
+        onOpenUpgrade(t('app.vipJsonReason'));
         return;
       }
       const raw = JSON.parse(jsonText);
@@ -1176,23 +1223,23 @@ function SimaticWorkspace({
       setSelection({ networkId: imported.networks[0].id, nodeId: null });
       setActiveTab('io');
       setIsIOMinimized(false);
-      showToast('Project imported');
+      showToast(t('app.toastImportedJson'));
     },
-    [hasVipAccess, onOpenUpgrade, commitProject, showToast]
+    [hasVipAccess, onOpenUpgrade, commitProject, showToast, t]
   );
 
   const handleExportPDF = useCallback(() => {
     if (!hasVipAccess) {
-      onOpenUpgrade('Exporting printable PDF reports is a VIP feature.');
+      onOpenUpgrade(t('app.vipPdfReason'));
       return;
     }
     exportProgramToPdf(project.name, networks, symbols);
-    showToast('PDF report downloaded');
-  }, [hasVipAccess, onOpenUpgrade, project.name, networks, symbols, showToast]);
+    showToast(t('app.toastExportedPdf'));
+  }, [hasVipAccess, onOpenUpgrade, project.name, networks, symbols, showToast, t]);
 
   const handleExportPNG = useCallback(() => {
     if (!hasVipAccess) {
-      onOpenUpgrade('Exporting ladder schematic PNG images is a VIP feature.');
+      onOpenUpgrade(t('app.vipPngReason'));
       return;
     }
     exportLadderToPng(
@@ -1202,7 +1249,7 @@ function SimaticWorkspace({
       evaluation,
       isRunning || isStepActive
     );
-    showToast('Ladder schematic PNG downloaded');
+    showToast(t('app.toastExportedPng'));
   }, [
     hasVipAccess,
     onOpenUpgrade,
@@ -1213,6 +1260,7 @@ function SimaticWorkspace({
     isRunning,
     isStepActive,
     showToast,
+    t,
   ]);
 
   // Keyboard shortcuts (F8 branch, F9 extend, Ctrl+Z/Y undo/redo, Delete)
@@ -1281,15 +1329,20 @@ function SimaticWorkspace({
 
     if (selectedEmptyBranch) {
       if (selectedEmptyBranch.pinOwner && selectedEmptyBranch.pinName) {
-        return `NW${selectedNetworkIndex + 1} · ${selectedEmptyBranch.pinOwner.type} ${selectedEmptyBranch.pinOwner.address} (${getBoxPinLabel(selectedEmptyBranch.pinOwner.type, selectedEmptyBranch.pinName)}) → Empty Branch`;
+        return `NW${selectedNetworkIndex + 1} · ${selectedEmptyBranch.pinOwner.type} ${selectedEmptyBranch.pinOwner.address} (${getBoxPinLabel(selectedEmptyBranch.pinOwner.type, selectedEmptyBranch.pinName)}) → ${t('app.emptyBranchWord')}`;
       }
-      return `NW${selectedNetworkIndex + 1} → Empty Branch`;
+      return `NW${selectedNetworkIndex + 1} → ${t('app.emptyBranchWord')}`;
     }
     if (activeSelection.isBranchEnd && activeBranchClosingInfo) {
-      return `NW${selectedNetworkIndex + 1} · Branch (${activeBranchClosingInfo.isClosed ? `closes ${activeBranchClosingInfo.currentLabel}` : 'open'})`;
+      const stateLabel = activeBranchClosingInfo.isClosed
+        ? t('app.closesWord', {
+            label: translateBranchShortLabel(activeBranchClosingInfo.currentLabel, lang),
+          })
+        : t('app.openWord');
+      return `NW${selectedNetworkIndex + 1} · ${t('app.branchLabel')} (${stateLabel})`;
     }
     if (selectedElement && activeBoxPin) {
-      return `NW${selectedNetworkIndex + 1} · ${selectedElement.type} ${selectedElement.address} → ${getBoxPinLabel(selectedElement.type, activeBoxPin)} Pin`;
+      return `NW${selectedNetworkIndex + 1} · ${selectedElement.type} ${selectedElement.address} → ${t('app.pinSuffix', { label: getBoxPinLabel(selectedElement.type, activeBoxPin) })}`;
     }
     if (selectedElement && pinParentContext) {
       return `NW${selectedNetworkIndex + 1} · ${pinParentContext.owner.type} ${pinParentContext.owner.address} (${getBoxPinLabel(pinParentContext.owner.type, pinParentContext.pin)}) · ${selectedElement.type} ${selectedElement.address || selectedElement.edgeBit || ''}`.trim();
@@ -1307,21 +1360,25 @@ function SimaticWorkspace({
     activeBranchClosingInfo,
     activeBoxPin,
     pinParentContext,
+    lang,
+    t,
   ]);
 
   return (
     <div className="w-full max-w-full h-[100dvh] overflow-hidden flex flex-col bg-[#1F2328] text-[#E8EAED]">
-      {/* Top Bar: Back to Projects + Project Title + 4 controls (RUN, New Network, Undo, Redo) */}
+      {/* Top Bar: Profile + Back to Projects + Project Title + 4 controls (RUN, New Network, Undo, Redo) */}
       <TopBar
         isRunning={isRunning}
         canUndo={history.past.length > 0}
         canRedo={history.future.length > 0}
         projectName={project.name}
+        username={username}
         onToggleRun={handleToggleRun}
         onNewNetwork={handleNewNetwork}
         onUndo={handleUndo}
         onRedo={handleRedo}
         onBackToProjects={onBackToProjects}
+        onOpenProfile={onOpenProfile}
       />
 
       {/* Persistent Siemens rule violation banner blocking RUN until dismissed or fixed */}
@@ -1344,12 +1401,12 @@ function SimaticWorkspace({
                 onClick={() => handleOpenSiemensRules(runErrorBanner.networkId)}
                 className="min-h-[36px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
               >
-                Siemens Rules
+                {t('menu.tab.rules')}
               </button>
               <button
                 type="button"
                 onClick={() => setRunErrorBanner(null)}
-                aria-label="Dismiss error"
+                aria-label={t('app.dismissErrorAria')}
                 className="min-h-[36px] min-w-[36px] rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -1394,7 +1451,7 @@ function SimaticWorkspace({
           <BranchClosePicker
             info={activeBranchClosingInfo}
             variant="compact"
-            deleteLabel="Delete Branch"
+            deleteLabel={t('inst.deleteBranch')}
             onCloseAt={handleCloseBranchAt}
             onUnclose={handleUncloseBranch}
             onDeleteBranch={(brId) =>
@@ -1408,7 +1465,7 @@ function SimaticWorkspace({
         <InstructionToolbar
           onTrigger={handleToolbarAction}
           selectedLabel={selectedLabel}
-          deleteLabel="Delete Branch"
+          deleteLabel={t('inst.deleteBranch')}
           isMinimized={isInstructionsMinimized}
           onToggleMinimize={() => setIsInstructionsMinimized((prev) => !prev)}
           onDeleteSelected={
@@ -1507,7 +1564,7 @@ function SimaticWorkspace({
           simSpeed={effectiveSimSpeed}
           onChangeSimSpeed={(spd) => {
             if (!hasVipAccess) {
-              onOpenUpgrade('Simulation speed control (0.25x – 2x) is a VIP feature.');
+              onOpenUpgrade(t('app.vipSpeedReason'));
               return;
             }
             setSimSpeed(spd);
@@ -1517,11 +1574,11 @@ function SimaticWorkspace({
           ioHistory={ioHistory}
           onClearIoHistory={() => setIoHistory([])}
           username={username}
+          isBuiltinAdmin={isBuiltinAdmin}
           isVip={hasVipAccess}
           vipStatus={vipStatus}
           onOpenUpgrade={onOpenUpgrade}
           onStartTrial={onStartTrial}
-          onLogout={onLogout}
           onBackToProjects={onBackToProjects}
           isMinimized={isMenuMinimized}
           onToggleMinimize={() => setIsMenuMinimized((prev) => !prev)}
@@ -1559,7 +1616,7 @@ function SimaticWorkspace({
                   id="delete-network-dialog-title"
                   className="text-sm font-bold text-white"
                 >
-                  Delete Network NW{pendingDeleteNetworkInfo.index + 1}?
+                  {t('app.deleteNetTitle', { index: pendingDeleteNetworkInfo.index + 1 })}
                 </h3>
                 <p className="text-xs font-mono text-[#E8EAED] mt-0.5 break-words">
                   NW {pendingDeleteNetworkInfo.index + 1} · {pendingDeleteNetworkInfo.title}
@@ -1568,7 +1625,7 @@ function SimaticWorkspace({
             </div>
 
             <p className="text-xs text-[#9AA0A6] leading-relaxed">
-              This removes the entire network and renumbers the remaining networks in order. You can still Undo if needed.
+              {t('app.deleteNetBody')}
             </p>
 
             <div className="flex items-center gap-2 pt-1">
@@ -1577,7 +1634,7 @@ function SimaticWorkspace({
                 onClick={() => setPendingDeleteNetworkId(null)}
                 className="flex-1 min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold cursor-pointer"
               >
-                Cancel
+                {t('projects.cancel')}
               </button>
               <button
                 type="button"
@@ -1585,7 +1642,7 @@ function SimaticWorkspace({
                 className="delete-button flex-1 min-h-[44px] px-3 rounded-lg bg-[#EF4444] hover:opacity-90 text-white border border-[#EF4444] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Trash2 className="w-4 h-4 shrink-0" />
-                <span>Delete Network</span>
+                <span>{t('edit.deleteNetwork')}</span>
               </button>
             </div>
           </div>
@@ -1596,6 +1653,7 @@ function SimaticWorkspace({
 }
 
 export default function App() {
+  const { lang, hasChosenLanguage, t } = useI18n();
   // Always show VARA splash on every fresh load.
   const [showSplash, setShowSplash] = useState<boolean>(true);
   // First-run permissions gate (native APK only): the user grants
@@ -1610,6 +1668,7 @@ export default function App() {
     authSession ? loadSavedProjects(authSession.accountKey) : []
   );
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [showProfile, setShowProfile] = useState<boolean>(false);
   const [vipClockMs, setVipClockMs] = useState<number>(() => Date.now());
   const [upgradeModal, setUpgradeModal] = useState<{
     open: boolean;
@@ -1671,7 +1730,7 @@ export default function App() {
       if (!vipStatus?.effectiveVip && projects.length >= FREE_PROJECT_LIMIT) {
         setUpgradeModal({
           open: true,
-          reason: `Free accounts can save up to ${FREE_PROJECT_LIMIT} projects. Upgrade to VIP or start your 7-day trial for unlimited projects.`,
+          reason: t('projects.limitReason', { limit: FREE_PROJECT_LIMIT }),
         });
         return;
       }
@@ -1683,23 +1742,24 @@ export default function App() {
       setProjects(nextList);
       setActiveProjectId(project.id);
     },
-    [accountKey, vipStatus?.effectiveVip, projects]
+    [accountKey, vipStatus?.effectiveVip, projects, t]
   );
 
   const handleCreateProjectFromTemplate = useCallback(
     (template: PresetProgram) => {
       if (!accountKey) return;
+      const tplCopy = getTemplateCopy(template.id, template.name, template.summary, lang);
       if (!vipStatus?.effectiveVip) {
         setUpgradeModal({
           open: true,
-          reason: `"${template.name}" is a VIP industrial template. Upgrade to VIP or start your 7-day trial to use templates.`,
+          reason: t('projects.templateLockReasonShort', { name: tplCopy.name }),
         });
         return;
       }
       const { project, projects: nextList } = createNewProjectFromSnapshot(
         accountKey,
         projects,
-        template.name,
+        tplCopy.name,
         {
           networks: template.networks,
           symbols: template.symbols,
@@ -1709,7 +1769,7 @@ export default function App() {
       setProjects(nextList);
       setActiveProjectId(project.id);
     },
-    [accountKey, vipStatus?.effectiveVip, projects]
+    [accountKey, vipStatus?.effectiveVip, projects, lang, t]
   );
 
   const handleDeleteProject = useCallback(
@@ -1729,14 +1789,28 @@ export default function App() {
     setActiveProjectId(null);
   }, []);
 
+  const handleSessionUpdated = useCallback((nextSession: AuthSession) => {
+    setAuthSession((prev) => {
+      if (!prev) return nextSession;
+      if (prev.accountKey !== nextSession.accountKey) {
+        migrateAccountStorageKey(prev.accountKey, nextSession.accountKey);
+      }
+      if (loadAuthSession()) {
+        saveAuthSession(nextSession);
+      }
+      return nextSession;
+    });
+  }, []);
+
   const handleLogout = useCallback(() => {
     const token = authSession?.token;
     clearAuthSession();
     setAuthSession(null);
     setProjects([]);
     setActiveProjectId(null);
+    setShowProfile(false);
     setUpgradeModal({ open: false, reason: null });
-    if (token && !token.startsWith('local_')) {
+    if (token && !token.startsWith('local_') && !token.startsWith('offline_')) {
       void fetch(apiUrl('/api/auth/logout'), {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
@@ -1746,11 +1820,11 @@ export default function App() {
     }
   }, [authSession?.token]);
 
-  // Security & live VIP sync: a remembered ("remember me") server session is verified
-  // on launch and foreground return. Also syncs live `isVip` granted/revoked by admin.
+  // Security & live profile/VIP sync: a remembered ("remember me") server session is verified
+  // on launch and foreground return. Syncs live `isVip`, `vipRequested`, `username`, `gmail`, etc.
   useEffect(() => {
     const token = authSession?.token;
-    if (!token || token.startsWith('local_')) return;
+    if (!token || token.startsWith('local_') || token.startsWith('offline_')) return;
     let cancelled = false;
     const validate = async () => {
       try {
@@ -1763,14 +1837,90 @@ export default function App() {
           setAuthSession(null);
           setProjects([]);
           setActiveProjectId(null);
+          setShowProfile(false);
           return;
         }
         if (res.ok) {
-          const data = (await res.json()) as { isVip?: boolean; fullName?: string } | null;
+          const data = (await res.json()) as {
+            username?: string;
+            fullName?: string;
+            gmail?: string | null;
+            isVip?: boolean;
+            vipRequested?: boolean;
+            vipRequestedAt?: number | null;
+            status?: string;
+            expiresAt?: number | null;
+            isBuiltinAdmin?: boolean;
+            profileChangeRequest?: AuthSession['profileChangeRequest'];
+          } | null;
           if (data && typeof data.isVip === 'boolean') {
             setAuthSession((prev) => {
-              if (!prev || prev.isVip === data.isVip) return prev;
-              const updated: AuthSession = { ...prev, isVip: data.isVip! };
+              if (!prev) return prev;
+              const nextUsername =
+                typeof data.username === 'string' && data.username.trim().length > 0
+                  ? data.username.trim()
+                  : prev.username;
+              const nextAccountKey = nextUsername.toLowerCase();
+              const nextFullName =
+                typeof data.fullName === 'string' ? data.fullName : prev.fullName;
+              const nextGmail =
+                data.gmail !== undefined ? data.gmail : prev.gmail;
+              const nextVipRequested =
+                typeof data.vipRequested === 'boolean'
+                  ? data.vipRequested
+                  : prev.vipRequested;
+              const nextVipRequestedAt =
+                data.vipRequestedAt !== undefined
+                  ? data.vipRequestedAt
+                  : prev.vipRequestedAt;
+              const nextStatus =
+                typeof data.status === 'string' ? data.status : prev.status;
+              const nextExpiresAt =
+                data.expiresAt !== undefined ? data.expiresAt : prev.expiresAt;
+              const nextBuiltin =
+                typeof data.isBuiltinAdmin === 'boolean'
+                  ? data.isBuiltinAdmin
+                  : prev.isBuiltinAdmin;
+              const nextProfileChangeRequest =
+                data.profileChangeRequest !== undefined
+                  ? data.profileChangeRequest
+                  : prev.profileChangeRequest;
+
+              if (
+                prev.username === nextUsername &&
+                prev.accountKey === nextAccountKey &&
+                prev.isVip === data.isVip &&
+                prev.fullName === nextFullName &&
+                prev.gmail === nextGmail &&
+                prev.vipRequested === nextVipRequested &&
+                prev.vipRequestedAt === nextVipRequestedAt &&
+                prev.status === nextStatus &&
+                prev.expiresAt === nextExpiresAt &&
+                prev.isBuiltinAdmin === nextBuiltin &&
+                JSON.stringify(prev.profileChangeRequest ?? null) ===
+                  JSON.stringify(nextProfileChangeRequest ?? null)
+              ) {
+                return prev;
+              }
+
+              if (prev.accountKey !== nextAccountKey) {
+                migrateAccountStorageKey(prev.accountKey, nextAccountKey);
+              }
+
+              const updated: AuthSession = {
+                ...prev,
+                username: nextUsername,
+                accountKey: nextAccountKey,
+                isVip: data.isVip!,
+                fullName: nextFullName,
+                gmail: nextGmail,
+                vipRequested: nextVipRequested,
+                vipRequestedAt: nextVipRequestedAt,
+                status: nextStatus,
+                expiresAt: nextExpiresAt,
+                isBuiltinAdmin: nextBuiltin,
+                profileChangeRequest: nextProfileChangeRequest,
+              };
               if (loadAuthSession()) {
                 saveAuthSession(updated);
               }
@@ -1797,6 +1947,10 @@ export default function App() {
     return <SplashScreen onComplete={() => setShowSplash(false)} />;
   }
 
+  if (!hasChosenLanguage) {
+    return <LanguageSelectScreen />;
+  }
+
   if (showPermissions) {
     return <PermissionsGate onComplete={() => setShowPermissions(false)} />;
   }
@@ -1812,6 +1966,7 @@ export default function App() {
           }
           const accountProjects = loadSavedProjects(session.accountKey);
           setActiveProjectId(null);
+          setShowProfile(false);
           setProjects(accountProjects);
           setVipClockMs(Date.now());
           setUpgradeModal({ open: false, reason: null });
@@ -1838,22 +1993,37 @@ export default function App() {
           onOpenProject={handleOpenProject}
           onDeleteProject={handleDeleteProject}
           onOpenUpgrade={handleOpenUpgrade}
-          onLogout={handleLogout}
+          onOpenProfile={() => setShowProfile(true)}
         />
       ) : (
         <SimaticWorkspace
-          key={`${authSession.accountKey}:${activeProject.id}`}
+          key={activeProject.id}
           project={activeProject}
           onSaveProject={handleSaveProject}
           onBackToProjects={handleBackToProjects}
           username={authSession.username}
+          isBuiltinAdmin={authSession.isBuiltinAdmin}
           isVip={vipStatus.effectiveVip}
           vipStatus={vipStatus}
           onOpenUpgrade={handleOpenUpgrade}
           onStartTrial={handleStartTrial}
           onCreateProjectFromTemplate={handleCreateProjectFromTemplate}
-          onLogout={handleLogout}
+          onOpenProfile={() => setShowProfile(true)}
         />
+      )}
+
+      {showProfile && (
+        <div className="fixed inset-0 z-40 bg-[#1F2328]">
+          <ProfileScreen
+            session={authSession}
+            vipStatus={vipStatus}
+            onBack={() => setShowProfile(false)}
+            onLogout={handleLogout}
+            onStartTrial={handleStartTrial}
+            onOpenUpgrade={handleOpenUpgrade}
+            onSessionUpdated={handleSessionUpdated}
+          />
+        </div>
       )}
 
       {upgradeModal.open && (

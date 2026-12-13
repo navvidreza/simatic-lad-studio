@@ -34,6 +34,7 @@ import {
   ArrowUp,
   ChevronDown,
   ChevronLeft,
+  ChevronRight,
   ChevronUp,
   GitBranch,
   GitMerge,
@@ -41,6 +42,8 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
+import { useI18n } from '../i18n/LanguageContext';
+import { localizeNetworkTitle, translatePinDesc } from '../i18n/translations';
 
 interface EditDrawerProps {
   selectedNetwork: Network | null;
@@ -132,8 +135,8 @@ function collectFlatElements(nodes: LadderNode[]): ElementNode[] {
   return out;
 }
 
-function summarizePinExpression(nodes: LadderNode[]): string {
-  if (nodes.length === 0) return 'Empty (unconnected = 0)';
+function summarizePinExpression(nodes: LadderNode[], emptyLabel: string): string {
+  if (nodes.length === 0) return emptyLabel;
   const fmt = (list: LadderNode[]): string =>
     list
       .map((n) => {
@@ -188,6 +191,8 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
   isMinimized = false,
   onToggleMinimize,
 }) => {
+  const { lang, t, isRtl } = useI18n();
+  const BackChevron = isRtl ? ChevronRight : ChevronLeft;
   const [addrBank, setAddrBank] = useState<'I' | 'Q' | 'M' | 'T' | 'C'>('I');
   const [addrByte, setAddrByte] = useState<number>(0);
   const [pinTarget, setPinTarget] = useState<PinTarget>('main');
@@ -198,11 +203,11 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
       type="button"
       onClick={onToggleMinimize}
       aria-expanded={true}
-      aria-label="Minimize Edit panel"
+      aria-label={t('edit.minimizeAria')}
       className="shrink-0 min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
     >
       <ChevronDown className="w-4 h-4 text-[#E8EAED] shrink-0" />
-      <span>Minimize</span>
+      <span>{t('inst.minimize')}</span>
     </button>
   ) : null;
 
@@ -210,30 +215,37 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
     const summaryLabel = selectedElement
       ? `${selectedElement.type} ${selectedElement.address || selectedElement.in1 || selectedElement.edgeBit || ''}`.trim()
       : selectedEmptyBranch
-        ? `Empty Branch (Leg ${selectedEmptyBranch.legIndex + 1})`
+        ? t('edit.emptyBranchSummary', { leg: selectedEmptyBranch.legIndex + 1 })
         : isBranchEndSelected
-          ? 'Branch Closing'
+          ? t('edit.branchClosing')
           : selectedNetwork
-            ? `NW ${selectedNetworkIndex + 1} · ${selectedNetwork.title || 'Properties'}`
-            : 'Inspector';
+            ? t('edit.networkPropsSummary', {
+                index: selectedNetworkIndex + 1,
+                title: selectedNetwork.title
+                  ? localizeNetworkTitle(selectedNetwork.title, selectedNetworkIndex + 1, lang)
+                  : t('edit.propertiesWord'),
+              })
+            : t('edit.inspector');
     return (
       <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] select-none">
         <button
           type="button"
           onClick={onToggleMinimize}
           aria-expanded={false}
-          aria-label="Expand Edit panel"
+          aria-label={t('edit.expandAria')}
           className="w-full max-w-6xl mx-auto min-h-[44px] px-3 flex items-center justify-between gap-2 text-xs hover:bg-[#3A3F45]/60 active:bg-[#3A3F45] transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <span className="font-semibold text-white whitespace-nowrap">Edit</span>
+            <span className="font-semibold text-white whitespace-nowrap">
+              {t('edit.panelTitle')}
+            </span>
             <span className="text-[11px] font-mono text-[#9AA0A6] truncate">
               {summaryLabel}
             </span>
           </div>
           <span className="inline-flex items-center gap-1 text-[#E8EAED] font-semibold shrink-0 whitespace-nowrap">
             <ChevronUp className="w-4 h-4 shrink-0" />
-            <span>Expand</span>
+            <span>{t('inst.expand')}</span>
           </span>
         </button>
       </div>
@@ -244,9 +256,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
     return (
       <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] px-3 py-2">
         <div className="w-full max-w-6xl mx-auto flex items-center justify-between gap-2">
-          <span className="text-xs text-[#9AA0A6]">
-            Tap any ladder element or network above to edit its properties.
-          </span>
+          <span className="text-xs text-[#9AA0A6]">{t('edit.tapElementHint')}</span>
           {minimizeBtn}
         </div>
       </div>
@@ -262,10 +272,13 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="text-xs font-bold text-white font-mono">
-                Branch Closing Point
+                {t('edit.branchClosingPoint')}
               </div>
               <p className="text-[11px] text-[#9AA0A6] truncate">
-                Network {selectedNetworkIndex + 1} · {selectedNetwork.title}
+                {t('edit.networkSubtitle', {
+                  index: selectedNetworkIndex + 1,
+                  title: localizeNetworkTitle(selectedNetwork.title, selectedNetworkIndex + 1, lang),
+                })}
               </p>
             </div>
             {minimizeBtn}
@@ -278,13 +291,18 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               className="w-full min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] border border-[#4A5058] text-xs font-semibold text-[#E8EAED] flex items-center justify-between gap-2 cursor-pointer"
             >
               <span className="flex items-center gap-1.5 truncate">
-                <ChevronLeft className="w-4 h-4 shrink-0 text-[#E8EAED]" />
+                <BackChevron className="w-4 h-4 shrink-0 text-[#E8EAED]" />
                 <span className="truncate">
-                  Back to {pinCtx.owner.type} {pinCtx.owner.address} ·{' '}
-                  {getBoxPinLabel(pinCtx.owner.type, pinCtx.pin)} Pin
+                  {t('edit.backToPin', {
+                    type: pinCtx.owner.type,
+                    addr: pinCtx.owner.address,
+                    pin: getBoxPinLabel(pinCtx.owner.type, pinCtx.pin),
+                  })}
                 </span>
               </span>
-              <span className="text-[10px] font-mono text-[#9AA0A6] shrink-0">Pin Row</span>
+              <span className="text-[10px] font-mono text-[#9AA0A6] shrink-0">
+                {t('edit.pinRowBadge')}
+              </span>
             </button>
           )}
 
@@ -303,7 +321,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               className="flex-1 min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>Add Parallel Leg</span>
+              <span>{t('edit.addParallelLeg')}</span>
             </button>
             <button
               type="button"
@@ -311,7 +329,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               className="delete-button min-h-[44px] px-3 rounded-lg bg-[#EF4444] hover:opacity-90 text-white border border-[#EF4444] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />
-              <span>Delete Branch</span>
+              <span>{t('edit.deleteBranch')}</span>
             </button>
           </div>
         </div>
@@ -327,7 +345,9 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
           <div className="flex items-center justify-between gap-2">
             <div className="text-xs font-bold text-white flex items-center gap-1.5 min-w-0">
               <GitBranch className="w-4 h-4 text-[#E8EAED] shrink-0" />
-              <span className="truncate">Empty Parallel Branch (Leg {selectedEmptyBranch.legIndex + 1})</span>
+              <span className="truncate">
+                {t('edit.emptyBranchTitle', { leg: selectedEmptyBranch.legIndex + 1 })}
+              </span>
             </div>
             {minimizeBtn}
           </div>
@@ -341,20 +361,26 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               className="w-full min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] border border-[#4A5058] text-xs font-semibold text-[#E8EAED] flex items-center justify-between gap-2 cursor-pointer"
             >
               <span className="flex items-center gap-1.5 truncate">
-                <ChevronLeft className="w-4 h-4 shrink-0 text-[#E8EAED]" />
+                <BackChevron className="w-4 h-4 shrink-0 text-[#E8EAED]" />
                 <span className="truncate">
-                  Back to {selectedEmptyBranch.pinOwner.type} {selectedEmptyBranch.pinOwner.address} ·{' '}
-                  {getBoxPinLabel(selectedEmptyBranch.pinOwner.type, selectedEmptyBranch.pinName)} Pin
+                  {t('edit.backToPin', {
+                    type: selectedEmptyBranch.pinOwner.type,
+                    addr: selectedEmptyBranch.pinOwner.address,
+                    pin: getBoxPinLabel(
+                      selectedEmptyBranch.pinOwner.type,
+                      selectedEmptyBranch.pinName
+                    ),
+                  })}
                 </span>
               </span>
-              <span className="text-[10px] font-mono text-[#9AA0A6] shrink-0">Pin Row</span>
+              <span className="text-[10px] font-mono text-[#9AA0A6] shrink-0">
+                {t('edit.pinRowBadge')}
+              </span>
             </button>
           )}
 
           <div className="rounded-lg bg-[#2A2E33] border border-[#3A3F45] px-3 py-2.5 space-y-1">
-            <p className="text-[11px] text-[#9AA0A6]">
-              An empty or unclosed branch does not energize anything. Pick an instruction to insert here, choose where this branch closes, or delete it.
-            </p>
+            <p className="text-[11px] text-[#9AA0A6]">{t('edit.emptyBranchHelp')}</p>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
@@ -364,7 +390,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               className="flex-1 min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Layers className="w-4 h-4" />
-              <span>Choose Instruction</span>
+              <span>{t('edit.chooseInstruction')}</span>
             </button>
             <button
               type="button"
@@ -372,7 +398,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               className="delete-button min-h-[44px] px-3 rounded-lg bg-[#EF4444] hover:opacity-90 text-white border border-[#EF4444] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />
-              <span>Delete Branch</span>
+              <span>{t('edit.deleteBranch')}</span>
             </button>
           </div>
 
@@ -380,7 +406,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
             <BranchClosePicker
               info={activeBranchClosingInfo}
               variant="full"
-              deleteLabel="Delete Whole Branch"
+              deleteLabel={t('edit.deleteWholeBranch')}
               onCloseAt={onCloseBranchAt}
               onUnclose={onUncloseBranch}
               onDeleteBranch={onDeleteBranch}
@@ -421,10 +447,10 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
     const pinTabs: { id: PinTarget; label: string }[] = [];
     if (!hasNoOperand && !isWordBox && !isJumpOrLabel && !isMultiPinBox) {
       if (!onlyEdgeBit) {
-        pinTabs.push({ id: 'main', label: `Main (${el.address || '-'})` });
+        pinTabs.push({ id: 'main', label: t('edit.mainTab', { value: el.address || '-' }) });
       }
       if (hasEdgeBit) {
-        pinTabs.push({ id: 'edge', label: `Edge (${el.edgeBit || 'M1.0'})` });
+        pinTabs.push({ id: 'edge', label: t('edit.edgeTab', { value: el.edgeBit || 'M1.0' }) });
       }
     }
 
@@ -534,16 +560,21 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
     return (
       <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] max-h-[50dvh] overflow-y-auto tia-scroll">
         <div className="w-full max-w-6xl mx-auto px-3 py-2.5 space-y-3">
-          {/* Header, Delete & pinned top-right Minimize */}
+          {/* Header, Delete & pinned Minimize */}
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="text-xs font-bold text-white flex items-center gap-2">
                 <span className="font-mono text-white">{el.type}</span>
                 <span className="text-[#9AA0A6]">·</span>
-                <span className="font-mono text-[#E8EAED] truncate">{summaryOperand}</span>
+                <span dir="ltr" className="font-mono text-[#E8EAED] truncate">
+                  {summaryOperand}
+                </span>
               </div>
               <p className="text-[11px] text-[#9AA0A6] truncate">
-                Network {selectedNetworkIndex + 1} · {selectedNetwork.title}
+                {t('edit.networkSubtitle', {
+                  index: selectedNetworkIndex + 1,
+                  title: localizeNetworkTitle(selectedNetwork.title, selectedNetworkIndex + 1, lang),
+                })}
               </p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
@@ -553,7 +584,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                 className="delete-button min-h-[44px] min-w-[44px] px-3 rounded-lg bg-[#EF4444] hover:opacity-90 text-white border border-[#EF4444] flex items-center gap-1.5 text-xs font-semibold cursor-pointer shrink-0"
               >
                 <Trash2 className="w-4 h-4" />
-                <span>Delete</span>
+                <span>{t('inst.delete')}</span>
               </button>
               {minimizeBtn}
             </div>
@@ -569,13 +600,18 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               className="w-full min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] border border-[#4A5058] text-xs font-semibold text-[#E8EAED] flex items-center justify-between gap-2 cursor-pointer"
             >
               <span className="flex items-center gap-1.5 truncate">
-                <ChevronLeft className="w-4 h-4 shrink-0 text-[#E8EAED]" />
+                <BackChevron className="w-4 h-4 shrink-0 text-[#E8EAED]" />
                 <span className="truncate">
-                  Back to {pinParentContext.owner.type} {pinParentContext.owner.address} ·{' '}
-                  {getBoxPinLabel(pinParentContext.owner.type, pinParentContext.pin)} Pin
+                  {t('edit.backToPin', {
+                    type: pinParentContext.owner.type,
+                    addr: pinParentContext.owner.address,
+                    pin: getBoxPinLabel(pinParentContext.owner.type, pinParentContext.pin),
+                  })}
                 </span>
               </span>
-              <span className="text-[10px] font-mono text-[#9AA0A6] shrink-0">Pin Row</span>
+              <span className="text-[10px] font-mono text-[#9AA0A6] shrink-0">
+                {t('edit.pinRowBadge')}
+              </span>
             </button>
           )}
 
@@ -591,7 +627,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                     : 'bg-transparent text-[#9AA0A6] hover:text-[#E8EAED] border-transparent'
                 }`}
               >
-                Main ({el.address})
+                {t('edit.mainTab', { value: el.address })}
               </button>
               {boxPinSpecs.map((spec) => {
                 const count = collectFlatElements(el[spec.field] ?? []).length;
@@ -607,7 +643,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                         : 'bg-transparent text-[#9AA0A6] hover:text-[#E8EAED] border-transparent'
                     }`}
                   >
-                    {spec.label} Pin ({count})
+                    {t('edit.pinTab', { label: spec.label, count })}
                   </button>
                 );
               })}
@@ -619,14 +655,18 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
             <div className="space-y-2.5">
               <div className="rounded-lg bg-[#2A2E33] border border-[#3A3F45] px-3 py-2 space-y-1">
                 <div className="text-xs font-semibold text-white">
-                  {activePinSpec.label} Pin Row ({activePinSpec.desc})
+                  {t('edit.pinRowHeader', {
+                    label: activePinSpec.label,
+                    desc: translatePinDesc(activePinSpec.desc, lang),
+                  })}
                 </div>
-                <p className="text-[11px] font-mono text-[#E8EAED] break-words">
-                  {summarizePinExpression(activePinRow)}
+                <p
+                  dir={activePinRow.length === 0 ? undefined : 'ltr'}
+                  className="text-[11px] font-mono text-[#E8EAED] break-words"
+                >
+                  {summarizePinExpression(activePinRow, t('edit.emptyPinExpr'))}
                 </p>
-                <p className="text-[11px] text-[#9AA0A6]">
-                  Instructions toolbar and F8 OR Branch insert directly into this pin row.
-                </p>
+                <p className="text-[11px] text-[#9AA0A6]">{t('edit.pinInsertHelp')}</p>
               </div>
 
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
@@ -652,7 +692,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                   className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <GitBranch className="w-4 h-4" />
-                  <span>F8 OR Branch</span>
+                  <span>{t('edit.f8OrBranch')}</span>
                 </button>
                 <button
                   type="button"
@@ -660,7 +700,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                   className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Layers className="w-4 h-4" />
-                  <span>All Instructions</span>
+                  <span>{t('edit.allInstructions')}</span>
                 </button>
                 {activePinRow.length > 0 && (
                   <button
@@ -669,7 +709,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                     className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>Clear Pin</span>
+                    <span>{t('edit.clearPin')}</span>
                   </button>
                 )}
               </div>
@@ -677,32 +717,36 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               {activePinFlatElements.length > 0 && (
                 <div className="space-y-1">
                   <span className="text-[11px] font-medium text-[#9AA0A6]">
-                    Tap an element in {activePinSpec.label} row to edit, or tap its Delete button:
+                    {t('edit.pinElementsHint', { label: activePinSpec.label })}
                   </span>
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    {activePinFlatElements.map((child) => (
-                      <div
-                        key={child.id}
-                        className="inline-flex items-stretch rounded-lg overflow-hidden border border-[#4A5058] bg-[#3A3F45]"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => onSelectChildInPin(child.id, el.id, activePinSpec.key)}
-                          className="min-h-[44px] px-3 hover:bg-[#464C54] font-mono text-xs font-semibold text-[#E8EAED] cursor-pointer"
+                    {activePinFlatElements.map((child) => {
+                      const itemLabel = `${child.type} ${child.address || ''}`.trim();
+                      return (
+                        <div
+                          key={child.id}
+                          className="inline-flex items-stretch rounded-lg overflow-hidden border border-[#4A5058] bg-[#3A3F45]"
                         >
-                          {child.type} {child.address || child.in1 || child.edgeBit || ''}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onDeleteChildInPin(child.id, el.id, activePinSpec.key)}
-                          title={`Delete ${child.type} ${child.address || ''}`}
-                          aria-label={`Delete ${child.type} ${child.address || ''}`}
-                          className="delete-button min-h-[44px] min-w-[44px] px-2 bg-[#EF4444] hover:opacity-90 text-white border-l border-[#EF4444] flex items-center justify-center cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
+                          <button
+                            type="button"
+                            onClick={() => onSelectChildInPin(child.id, el.id, activePinSpec.key)}
+                            dir="ltr"
+                            className="min-h-[44px] px-3 hover:bg-[#464C54] font-mono text-xs font-semibold text-[#E8EAED] cursor-pointer"
+                          >
+                            {child.type} {child.address || child.in1 || child.edgeBit || ''}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteChildInPin(child.id, el.id, activePinSpec.key)}
+                            title={t('edit.deleteItemAria', { label: itemLabel })}
+                            aria-label={t('edit.deleteItemAria', { label: itemLabel })}
+                            className="delete-button min-h-[44px] min-w-[44px] px-2 bg-[#EF4444] hover:opacity-90 text-white border-s border-[#EF4444] flex items-center justify-center cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -718,7 +762,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                 className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <GitBranch className="w-4 h-4" />
-                <span>F8 Branch</span>
+                <span>{t('edit.f8Branch')}</span>
               </button>
 
               {parentBranchId && (
@@ -728,7 +772,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                   className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>Add Leg</span>
+                  <span>{t('edit.addLeg')}</span>
                 </button>
               )}
 
@@ -739,26 +783,28 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                   className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <GitMerge className="w-4 h-4" />
-                  <span>F9 Extend</span>
+                  <span>{t('edit.f9Extend')}</span>
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={() => onMoveElement('left')}
-                aria-label="Move element left"
-                className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] flex items-center justify-center shrink-0 cursor-pointer"
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onMoveElement('right')}
-                aria-label="Move element right"
-                className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] flex items-center justify-center shrink-0 cursor-pointer"
-              >
-                <ArrowRight className="w-4 h-4" />
-              </button>
+              <div dir="ltr" className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onMoveElement('left')}
+                  aria-label={t('edit.moveLeftAria')}
+                  className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] flex items-center justify-center shrink-0 cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onMoveElement('right')}
+                  aria-label={t('edit.moveRightAria')}
+                  className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] flex items-center justify-center shrink-0 cursor-pointer"
+                >
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
             </div>
           )}
 
@@ -776,20 +822,22 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
           {/* Instruction Type Switcher (hidden when a box pin tab is active) */}
           {!showingBoxPinTab && (
             <div className="space-y-1">
-              <label className="text-[11px] font-medium text-[#9AA0A6]">Instruction Type</label>
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                {typeChoices.map((t) => (
+              <label className="text-[11px] font-medium text-[#9AA0A6]">
+                {t('edit.instructionType')}
+              </label>
+              <div dir="ltr" className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {typeChoices.map((choice) => (
                   <button
-                    key={t}
+                    key={choice}
                     type="button"
-                    onClick={() => handleTypeSwitch(t)}
+                    onClick={() => handleTypeSwitch(choice)}
                     className={`min-h-[44px] min-w-[54px] px-2.5 rounded-lg font-mono text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                      el.type === t
+                      el.type === choice
                         ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
                         : 'bg-[#2A2E33] text-[#9AA0A6] border-[#3A3F45] hover:bg-[#3A3F45] hover:text-[#E8EAED]'
                     }`}
                   >
-                    {t}
+                    {choice}
                   </button>
                 ))}
               </div>
@@ -801,17 +849,18 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
             <div className="space-y-2">
               <div>
                 <label className="block text-[11px] text-[#9AA0A6] mb-1">
-                  {el.type === 'LBL' ? 'Target Label Name' : 'Jump Destination Label'}
+                  {el.type === 'LBL' ? t('edit.targetLabelName') : t('edit.jumpDestLabel')}
                 </label>
                 <input
                   type="text"
+                  dir="ltr"
                   value={el.address}
                   onChange={(e) => onUpdateElement({ address: normalizeAddress(e.target.value) })}
                   placeholder="LBL1"
                   className="w-full min-h-[44px] px-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] text-white placeholder:text-[#9AA0A6] font-mono text-sm font-semibold focus:outline-none focus:border-[#E8EAED]"
                 />
               </div>
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <div dir="ltr" className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                 {LABEL_QUICK.map((lbl) => (
                   <button
                     key={lbl}
@@ -840,6 +889,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                   </label>
                   <input
                     type="text"
+                    dir="ltr"
                     value={el.in1 ?? 'MW0'}
                     onFocus={() => setWordField('in1')}
                     onChange={(e) => onUpdateElement({ in1: normalizeAddress(e.target.value) })}
@@ -856,6 +906,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                     <label className="block text-[11px] text-[#9AA0A6] mb-1">IN2</label>
                     <input
                       type="text"
+                      dir="ltr"
                       value={el.in2 ?? '1'}
                       onFocus={() => setWordField('in2')}
                       onChange={(e) => onUpdateElement({ in2: normalizeAddress(e.target.value) })}
@@ -873,6 +924,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                     <label className="block text-[11px] text-[#9AA0A6] mb-1">OUT (MW)</label>
                     <input
                       type="text"
+                      dir="ltr"
                       value={el.out ?? 'MW2'}
                       onFocus={() => setWordField('out')}
                       onChange={(e) => onUpdateElement({ out: normalizeAddress(e.target.value) })}
@@ -888,9 +940,9 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
 
               <div className="space-y-1">
                 <span className="text-[11px] text-[#9AA0A6]">
-                  Quick pick for <span className="font-mono text-white">{wordField.toUpperCase()}</span>:
+                  {t('edit.quickPickFor', { field: wordField.toUpperCase() })}
                 </span>
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                <div dir="ltr" className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                   {(wordField === 'out' ? WORD_QUICK_OUT : WORD_QUICK_IN).map((tok) => (
                     <button
                       key={tok}
@@ -932,10 +984,13 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block text-[11px] text-[#9AA0A6] mb-1">
-                    {effectivePinTarget === 'edge' ? 'Edge Memory Bit' : 'Operand Address'}
+                    {effectivePinTarget === 'edge'
+                      ? t('edit.edgeMemoryBit')
+                      : t('edit.operandAddress')}
                   </label>
                   <input
                     type="text"
+                    dir="ltr"
                     value={activeAddressTarget}
                     onChange={(e) => applyPickedAddress(e.target.value)}
                     placeholder={isTimer ? 'T0' : isCounter ? 'C0' : 'I0.0'}
@@ -945,16 +1000,17 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                 {effectivePinTarget !== 'edge' && (
                   <div>
                     <label className="block text-[11px] text-[#9AA0A6] mb-1">
-                      Symbol ({activeAddressTarget || '-'})
+                      {t('edit.symbolLabel', { addr: activeAddressTarget || '-' })}
                     </label>
                     <input
                       type="text"
+                      dir="ltr"
                       value={symbols[activeAddressTarget] || ''}
                       onChange={(e) =>
                         activeAddressTarget &&
                         onUpdateSymbol(activeAddressTarget, e.target.value.toUpperCase())
                       }
-                      placeholder="e.g. MOTOR_1"
+                      placeholder={t('edit.symbolPlaceholder')}
                       className="w-full min-h-[44px] px-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] text-white placeholder:text-[#9AA0A6] font-mono text-xs focus:outline-none focus:border-[#E8EAED]"
                     />
                   </div>
@@ -962,7 +1018,10 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+                <div
+                  dir="ltr"
+                  className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar"
+                >
                   <div className="flex items-center gap-1 shrink-0">
                     {(['I', 'Q', 'M', 'T', 'C'] as const).map((b) => (
                       <button
@@ -1013,7 +1072,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+                <div dir="ltr" className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
                   {quickAddresses.map((addr) => (
                     <button
                       key={addr}
@@ -1038,10 +1097,11 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <label className="text-[11px] text-[#9AA0A6]">
-                  Timer Value (TV / PT)
+                  {t('edit.timerValueLabel')}
                 </label>
                 <input
                   type="text"
+                  dir="ltr"
                   value={el.tv ?? getTimerTV(el)}
                   onChange={(e) => {
                     const tv = normalizeAddress(e.target.value);
@@ -1051,7 +1111,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                   className="w-32 min-h-[38px] px-2.5 rounded-lg bg-[#1F2328] border border-[#3A3F45] text-white placeholder:text-[#9AA0A6] font-mono text-xs font-bold focus:outline-none focus:border-[#E8EAED]"
                 />
               </div>
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <div dir="ltr" className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                 {TIMER_TV_PRESETS.map((tvStr) => (
                   <button
                     key={tvStr}
@@ -1075,8 +1135,10 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
           {/* Counter Preset PV Editor (Main tab only, 0..999) */}
           {!showingBoxPinTab && isCounter && (
             <div className="flex items-center justify-between gap-3 bg-[#2A2E33] px-3 py-2 rounded-lg border border-[#3A3F45]">
-              <span className="text-xs font-medium text-[#E8EAED]">Counter Preset (PV)</span>
-              <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-[#E8EAED]">
+                {t('edit.counterPresetLabel')}
+              </span>
+              <div dir="ltr" className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() =>
@@ -1121,18 +1183,16 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
         <div className="flex items-center justify-between gap-2">
           <div>
             <div className="text-xs font-bold text-white font-mono">
-              Network {selectedNetworkIndex + 1} Properties
+              {t('edit.networkPropertiesTitle', { index: selectedNetworkIndex + 1 })}
             </div>
-            <p className="text-[11px] text-[#9AA0A6]">
-              Tap an element on the ladder to edit contacts, coils, timers, math, or flip-flops.
-            </p>
+            <p className="text-[11px] text-[#9AA0A6]">{t('edit.networkPropertiesHint')}</p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => onMoveNetwork('up')}
               disabled={selectedNetworkIndex === 0}
-              aria-label="Move network up"
+              aria-label={t('edit.moveNetworkUpAria')}
               className="min-h-[44px] min-w-[44px] rounded-lg bg-[#3A3F45] hover:bg-[#464C54] disabled:opacity-40 text-[#E8EAED] border border-[#4A5058] flex items-center justify-center cursor-pointer"
             >
               <ArrowUp className="w-4 h-4" />
@@ -1141,7 +1201,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               type="button"
               onClick={() => onMoveNetwork('down')}
               disabled={selectedNetworkIndex >= totalNetworks - 1}
-              aria-label="Move network down"
+              aria-label={t('edit.moveNetworkDownAria')}
               className="min-h-[44px] min-w-[44px] rounded-lg bg-[#3A3F45] hover:bg-[#464C54] disabled:opacity-40 text-[#E8EAED] border border-[#4A5058] flex items-center justify-center cursor-pointer"
             >
               <ArrowDown className="w-4 h-4" />
@@ -1152,21 +1212,30 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div>
-            <label className="block text-[11px] text-[#9AA0A6] mb-1">Network Title</label>
+            <label className="block text-[11px] text-[#9AA0A6] mb-1">
+              {t('edit.networkTitleLabel')}
+            </label>
             <input
               type="text"
-              value={selectedNetwork.title}
+              value={
+                selectedNetwork.title
+                  ? localizeNetworkTitle(selectedNetwork.title, selectedNetworkIndex + 1, lang)
+                  : ''
+              }
               onChange={(e) => onUpdateNetwork({ title: e.target.value })}
+              placeholder={t('ladder.defaultNetTitle', { index: selectedNetworkIndex + 1 })}
               className="w-full min-h-[44px] px-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] text-white text-xs font-medium focus:outline-none focus:border-[#E8EAED]"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-[#9AA0A6] mb-1">Comment</label>
+            <label className="block text-[11px] text-[#9AA0A6] mb-1">
+              {t('edit.commentLabel')}
+            </label>
             <input
               type="text"
               value={selectedNetwork.comment}
               onChange={(e) => onUpdateNetwork({ comment: e.target.value })}
-              placeholder="Optional network documentation..."
+              placeholder={t('edit.commentPlaceholder')}
               className="w-full min-h-[44px] px-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] text-[#E8EAED] placeholder:text-[#9AA0A6] text-xs focus:outline-none focus:border-[#E8EAED]"
             />
           </div>
@@ -1178,7 +1247,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
             onClick={onClearNetwork}
             className="flex-1 min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold cursor-pointer"
           >
-            Clear Rung
+            {t('edit.clearRung')}
           </button>
           <button
             type="button"
@@ -1187,7 +1256,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
             className="delete-button flex-1 min-h-[44px] px-3 rounded-lg bg-[#EF4444] hover:opacity-90 disabled:opacity-45 text-white border border-[#EF4444] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Trash2 className="w-4 h-4" />
-            <span>Delete Network</span>
+            <span>{t('edit.deleteNetwork')}</span>
           </button>
         </div>
       </div>

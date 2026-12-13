@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { ElementType, InstructionCategory } from '../types/plc';
 import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
+import { useI18n } from '../i18n/LanguageContext';
+import { TranslationKey } from '../i18n/translations';
 
 export type ToolbarAction =
   | { kind: 'ELEMENT'; type: ElementType }
@@ -79,13 +81,13 @@ const contactSvg = (text: string, slash = false) => (
   </svg>
 );
 
-const CATEGORIES: { id: InstructionCategory; label: string }[] = [
-  { id: 'bit', label: 'Bit Logic' },
-  { id: 'timers', label: 'Timers' },
-  { id: 'counters', label: 'Counters' },
-  { id: 'compare', label: 'Compare' },
-  { id: 'math', label: 'Math & Conv' },
-  { id: 'move_jump', label: 'Move & Jump' },
+const CATEGORIES: { id: InstructionCategory; labelKey: TranslationKey }[] = [
+  { id: 'bit', labelKey: 'inst.cat.bit' },
+  { id: 'timers', labelKey: 'inst.cat.timers' },
+  { id: 'counters', labelKey: 'inst.cat.counters' },
+  { id: 'compare', labelKey: 'inst.cat.compare' },
+  { id: 'math', labelKey: 'inst.cat.math' },
+  { id: 'move_jump', labelKey: 'inst.cat.move_jump' },
 ];
 
 const INSTRUCTIONS: InstructionItem[] = [
@@ -214,6 +216,7 @@ export const InstructionToolbar: React.FC<InstructionToolbarProps> = ({
   isMinimized = false,
   onToggleMinimize,
 }) => {
+  const { t } = useI18n();
   const [activeCategory, setActiveCategory] = useState<InstructionCategory>('bit');
   const visibleItems = INSTRUCTIONS.filter((i) => i.category === activeCategory);
 
@@ -224,18 +227,20 @@ export const InstructionToolbar: React.FC<InstructionToolbarProps> = ({
           type="button"
           onClick={onToggleMinimize}
           aria-expanded={false}
-          aria-label="Expand Instructions panel"
+          aria-label={t('inst.expandAria')}
           className="w-full max-w-6xl mx-auto min-h-[44px] px-3 flex items-center justify-between gap-2 text-xs hover:bg-[#3A3F45]/60 active:bg-[#3A3F45] transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <span className="font-semibold text-white whitespace-nowrap">Instructions</span>
+            <span className="font-semibold text-white whitespace-nowrap">
+              {t('inst.panelTitle')}
+            </span>
             <span className="text-[11px] font-mono text-[#9AA0A6] truncate">
               {selectedLabel}
             </span>
           </div>
           <span className="inline-flex items-center gap-1 text-[#E8EAED] font-semibold shrink-0 whitespace-nowrap">
             <ChevronUp className="w-4 h-4 shrink-0" />
-            <span>Expand</span>
+            <span>{t('inst.expand')}</span>
           </span>
         </button>
       </div>
@@ -245,7 +250,7 @@ export const InstructionToolbar: React.FC<InstructionToolbarProps> = ({
   return (
     <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] select-none">
       <div className="w-full max-w-6xl mx-auto">
-        {/* Category selector strip + Delete (if active) + pinned top-right Minimize (>=44px) */}
+        {/* Category selector strip + Delete (if active) + pinned top-end Minimize (>=44px) */}
         <div className="px-2.5 pt-1.5 pb-1 flex items-center gap-1.5">
           <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             {CATEGORIES.map((cat) => {
@@ -261,7 +266,7 @@ export const InstructionToolbar: React.FC<InstructionToolbarProps> = ({
                       : 'bg-[#2A2E33] text-[#9AA0A6] border-[#3A3F45] hover:text-[#E8EAED]'
                   }`}
                 >
-                  {cat.label}
+                  {t(cat.labelKey)}
                 </button>
               );
             })}
@@ -274,7 +279,7 @@ export const InstructionToolbar: React.FC<InstructionToolbarProps> = ({
               className="delete-button min-h-[44px] px-3 rounded-lg bg-[#EF4444] hover:opacity-90 text-white border border-[#EF4444] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Trash2 className="w-4 h-4 shrink-0" />
-              <span>{deleteLabel || 'Delete'}</span>
+              <span>{deleteLabel || t('inst.delete')}</span>
             </button>
           )}
 
@@ -283,26 +288,30 @@ export const InstructionToolbar: React.FC<InstructionToolbarProps> = ({
               type="button"
               onClick={onToggleMinimize}
               aria-expanded={true}
-              aria-label="Minimize Instructions panel"
+              aria-label={t('inst.minimizeAria')}
               className="shrink-0 min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
             >
               <ChevronDown className="w-4 h-4 text-[#E8EAED] shrink-0" />
-              <span>Minimize</span>
+              <span>{t('inst.minimize')}</span>
             </button>
           )}
         </div>
 
         <div className="px-3 pb-1 flex items-center justify-between text-[10px] text-[#9AA0A6]">
           <span className="truncate">
-            Insert into: <span className="font-mono text-[#E8EAED]">{selectedLabel}</span>
+            {t('inst.insertInto')}{' '}
+            <span className="font-mono text-[#E8EAED]">{selectedLabel}</span>
           </span>
-          <span className="text-[#9AA0A6] whitespace-nowrap shrink-0 ml-2">
-            {visibleItems.length} items · Scroll →
+          <span className="text-[#9AA0A6] whitespace-nowrap shrink-0 ms-2">
+            {t('inst.itemsScroll', { count: visibleItems.length })}
           </span>
         </div>
 
-        {/* Horizontally scrolling SIMATIC instruction strip with >=44px touch targets */}
-        <div className="flex items-center gap-1.5 px-2.5 pb-2 overflow-x-auto tia-scroll flex-nowrap">
+        {/* Horizontally scrolling SIMATIC instruction strip with >=44px touch targets (LTR schematic symbols) */}
+        <div
+          dir="ltr"
+          className="flex items-center gap-1.5 px-2.5 pb-2 overflow-x-auto tia-scroll flex-nowrap"
+        >
           {visibleItems.map((item) => (
             <button
               key={item.id}

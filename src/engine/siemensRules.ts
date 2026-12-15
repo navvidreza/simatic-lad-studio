@@ -8,12 +8,17 @@ import {
 } from '../types/plc';
 import {
   ALL_PIN_FIELDS,
+  IEC_COUNTER_TYPES,
+  IEC_TIMER_TYPES,
+  S5_COUNTER_BOX_TYPES,
+  S5_TIMER_BOX_TYPES,
   findBranchById,
   findPinContext,
   getBoxPinField,
   isBlockType,
   isCoilType,
   normalizeAddress,
+  parseBitAddress,
 } from './plcEngine';
 
 const SRC_USE_ELEMENTS = "TIA Portal Info System V21: 'Rules for the use of LAD elements'";
@@ -21,6 +26,17 @@ const SRC_BRANCHES = "TIA Portal Info System V21: 'Rules for branches in LAD'";
 const SRC_PROHIBITED = "TIA Portal Info System V21: 'Prohibited interconnections in LAD'";
 const SRC_S7_300 = 'LAD for S7-300/400 Reference Manual (A5E00706949-01)';
 const SRC_S7_1200 = 'S7-1200 System Manual Collection';
+const SRC_SIMATIC_LAD_STL = 'SIMATIC Manager LAD/STL compatibility';
+
+const IEC_TIMER_COUNTER_BOX_TYPES = new Set<ElementType>([
+  ...IEC_TIMER_TYPES,
+  ...IEC_COUNTER_TYPES,
+]);
+
+const S5_TIMER_COUNTER_BOX_TYPES = new Set<ElementType>([
+  ...S5_TIMER_BOX_TYPES,
+  ...S5_COUNTER_BOX_TYPES,
+]);
 
 const END_ONLY_CLASSIC_COILS = new Set<ElementType>([
   'SET',
@@ -145,6 +161,33 @@ function terminatesProperly(nodes: LadderNode[]): {
   return { ok: true };
 }
 
+/**
+ * Finds timer/counter boxes that sit at the end of a network (or a network-ending branch leg)
+ * with no following coil/logic and no connected Q output bit.
+ * Timer/counter COIL elements (SP_COIL..SF_COIL, CU_COIL, CD_COIL, SC_COIL) are outputs
+ * themselves and are intentionally excluded.
+ */
+function findTrailingUnconnectedTimerCounterBoxes(nodes: LadderNode[]): ElementNode[] {
+  if (nodes.length === 0) return [];
+  const last = nodes[nodes.length - 1];
+  if (last.kind === 'ELEMENT') {
+    if (IEC_TIMER_COUNTER_BOX_TYPES.has(last.type)) {
+      const hasConnectedQ = Boolean(last.out && parseBitAddress(last.out));
+      return hasConnectedQ ? [] : [last];
+    }
+    if (S5_TIMER_COUNTER_BOX_TYPES.has(last.type)) {
+      return [last];
+    }
+    return [];
+  }
+  const nonEmptyLegs = last.branches.filter((leg) => leg.length > 0);
+  const found: ElementNode[] = [];
+  for (const leg of nonEmptyLegs) {
+    found.push(...findTrailingUnconnectedTimerCounterBoxes(leg));
+  }
+  return found;
+}
+
 export interface ProgramValidationSummary {
   violations: RuleViolation[];
   byNetwork: Record<string, RuleViolation[]>;
@@ -199,6 +242,21 @@ export function validateProgramRules(networks: Network[]): ProgramValidationSumm
             term.reason ||
             'Every network must terminate with a coil or box (not a comparator, P/N edge, or midline output).',
           sourceRef: `${SRC_USE_ELEMENTS}; ${SRC_S7_300}`,
+        });
+      }
+
+      // Warning: Network ends with a timer/counter box whose Q output is unconnected
+      // (non-blocking warning; in SIMATIC Manager such a network may stay STL)
+      const trailingUnconnectedBoxes = findTrailingUnconnectedTimerCounterBoxes(net.nodes);
+      for (const box of trailingUnconnectedBoxes) {
+        addIssue({
+          ruleCode: 'W_TC_Q',
+          severity: 'warning',
+          nodeId: box.id,
+          title: 'Timer/counter Q output unconnected',
+          message:
+            'Network ends with a timer/counter box whose Q output is not connected — connect Q to a coil/output; in SIMATIC Manager this network may stay STL.',
+          sourceRef: SRC_SIMATIC_LAD_STL,
         });
       }
     }

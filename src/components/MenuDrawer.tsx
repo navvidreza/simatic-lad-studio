@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   IoHistoryEntry,
   Network,
@@ -35,6 +35,7 @@ import {
   Crown,
   Download,
   ExternalLink,
+  FileCode2,
   FileText,
   FolderOpen,
   Image as ImageIcon,
@@ -76,6 +77,7 @@ interface MenuDrawerProps {
   theme: SchematicTheme;
   section?: MenuSection;
   onChangeSection?: (section: MenuSection) => void;
+  focusRuleTarget?: { networkId: string; ruleId?: string; seq: number } | null;
   onSelectNetwork?: (networkId: string) => void;
   onChangeScanInterval: (ms: number) => void;
   onChangeTheme: (theme: SchematicTheme) => void;
@@ -87,6 +89,7 @@ interface MenuDrawerProps {
   onImportJSON: (jsonText: string) => void;
   onExportPDF: () => void;
   onExportPNG: () => void;
+  onExportAWL: () => void;
   simSpeed: SimSpeed;
   onChangeSimSpeed: (speed: SimSpeed) => void;
   onStepScan: () => void;
@@ -122,6 +125,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   theme,
   section: controlledSection,
   onChangeSection,
+  focusRuleTarget = null,
   onSelectNetwork,
   onChangeScanInterval,
   onChangeTheme,
@@ -133,6 +137,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   onImportJSON,
   onExportPDF,
   onExportPNG,
+  onExportAWL,
   simSpeed,
   onChangeSimSpeed,
   onStepScan,
@@ -158,6 +163,18 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   const [copied, setCopied] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const ruleNetworkRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const ruleItemRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  useEffect(() => {
+    if (section !== 'rules' || isMinimized || !focusRuleTarget) return;
+    const targetEl =
+      (focusRuleTarget.ruleId && ruleItemRefs.current[focusRuleTarget.ruleId]) ||
+      ruleNetworkRefs.current[focusRuleTarget.networkId];
+    if (targetEl) {
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [section, isMinimized, focusRuleTarget]);
 
   const { t, lang, isRtl } = useI18n();
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
@@ -424,10 +441,10 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
           )}
 
           {section === 'exports' && (
-            <div className="space-y-2.5">
+            <div className="space-y-3.5 min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-xs font-bold text-white">
+                <div className="min-w-0">
+                  <h3 className="text-xs font-bold text-white truncate">
                     {t('menu.exportsTitle', { name: projectName })}
                   </h3>
                   <p className="text-[11px] text-[#9AA0A6]">
@@ -440,115 +457,200 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {/* Section 1: SIMATIC Manager OB1 (.awl) — Blue accent */}
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex items-center gap-1.5 px-0.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-400 shrink-0" />
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-300">
+                    {t('menu.exportsSectionOb1')}
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() =>
                     hasVipAccess
-                      ? onExportPDF()
-                      : onOpenUpgrade(t('app.vipPdfReason'))
+                      ? onExportAWL()
+                      : onOpenUpgrade(t('app.vipAwlReason'))
                   }
-                  className="min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-start flex items-center justify-between gap-2 cursor-pointer"
+                  className="w-full min-h-[60px] px-3.5 py-3 rounded-lg bg-[#23272C] hover:bg-[#2A2F38] border border-blue-500/60 hover:border-blue-400/85 shadow-[0_0_16px_-4px_rgba(59,130,246,0.45)] text-start flex items-center justify-between gap-2.5 cursor-pointer transition-colors"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <FileText className="w-4 h-4 text-[#E8EAED] shrink-0" />
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-white">{t('menu.exportPdfTitle')}</div>
-                      <div className="text-[11px] text-[#9AA0A6] truncate">
-                        {t('menu.exportPdfDesc')}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-8 h-8 rounded-md bg-blue-500/15 border border-blue-400/35 flex items-center justify-center shrink-0">
+                      <FileCode2 className="w-4 h-4 text-blue-400 shrink-0" />
+                    </span>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center flex-wrap gap-1.5">
+                        <span className="text-xs font-bold text-white">
+                          {t('menu.exportAwlTitle')}
+                        </span>
+                        <span
+                          dir="ltr"
+                          className="px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-400/35 text-[10px] font-mono font-bold text-blue-300 leading-none shrink-0"
+                        >
+                          .awl
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#9AA0A6] leading-snug break-words">
+                        {t('menu.exportAwlDesc')}
                       </div>
                     </div>
                   </div>
-                  {!hasVipAccess && <Lock className="w-4 h-4 text-[#9AA0A6] shrink-0" />}
+                  {!hasVipAccess && <Lock className="w-4 h-4 text-blue-300/85 shrink-0" />}
                 </button>
+              </div>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    hasVipAccess
-                      ? onExportPNG()
-                      : onOpenUpgrade(t('app.vipPngReason'))
-                  }
-                  className="min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-start flex items-center justify-between gap-2 cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <ImageIcon className="w-4 h-4 text-[#E8EAED] shrink-0" />
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-white">{t('menu.exportPngTitle')}</div>
-                      <div className="text-[11px] text-[#9AA0A6] truncate">
-                        {t('menu.exportPngDesc')}
-                      </div>
-                    </div>
-                  </div>
-                  {!hasVipAccess && <Lock className="w-4 h-4 text-[#9AA0A6] shrink-0" />}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!hasVipAccess) {
-                      onOpenUpgrade(t('app.vipStlReason'));
-                      return;
+              {/* Section 2: Project Backup (JSON Export / Import) — Amber/Gold accent */}
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex items-center gap-1.5 px-0.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                    {t('menu.exportsSectionJson')}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      hasVipAccess
+                        ? onExportJSON()
+                        : onOpenUpgrade(t('app.vipJsonReason'))
                     }
-                    setSection('stl');
-                  }}
-                  className="min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-start flex items-center justify-between gap-2 cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Code2 className="w-4 h-4 text-[#E8EAED] shrink-0" />
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-white">{t('menu.viewStlTitle')}</div>
-                      <div className="text-[11px] text-[#9AA0A6] truncate">
-                        {t('menu.viewStlDesc')}
+                    className="w-full min-h-[56px] px-3.5 py-2.5 rounded-lg bg-[#23272C] hover:bg-[#2C2F35] border border-amber-500/55 hover:border-amber-400/85 shadow-[0_0_14px_-4px_rgba(245,158,11,0.38)] text-start flex items-center justify-between gap-2.5 cursor-pointer transition-colors"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-8 h-8 rounded-md bg-amber-500/15 border border-amber-400/35 flex items-center justify-center shrink-0">
+                        <Download className="w-4 h-4 text-amber-400 shrink-0" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-white truncate">
+                            {t('menu.exportJsonTitle')}
+                          </span>
+                          <span
+                            dir="ltr"
+                            className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/35 text-[10px] font-mono font-bold text-amber-300 leading-none shrink-0"
+                          >
+                            .json
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#9AA0A6] truncate">
+                          {t('menu.exportJsonDesc')}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  {!hasVipAccess && <Lock className="w-4 h-4 text-[#9AA0A6] shrink-0" />}
-                </button>
+                    {!hasVipAccess && <Lock className="w-4 h-4 text-amber-300/85 shrink-0" />}
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    hasVipAccess
-                      ? onExportJSON()
-                      : onOpenUpgrade(t('app.vipJsonReason'))
-                  }
-                  className="min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-start flex items-center justify-between gap-2 cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Download className="w-4 h-4 text-[#E8EAED] shrink-0" />
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-white">{t('menu.exportJsonTitle')}</div>
-                      <div className="text-[11px] text-[#9AA0A6] truncate">
-                        {t('menu.exportJsonDesc')}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!hasVipAccess) {
+                        onOpenUpgrade(t('app.vipJsonReason'));
+                        return;
+                      }
+                      fileInputRef.current?.click();
+                    }}
+                    className="w-full min-h-[56px] px-3.5 py-2.5 rounded-lg bg-[#23272C] hover:bg-[#2C2F35] border border-amber-500/55 hover:border-amber-400/85 shadow-[0_0_14px_-4px_rgba(245,158,11,0.38)] text-start flex items-center justify-between gap-2.5 cursor-pointer transition-colors"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-8 h-8 rounded-md bg-amber-500/15 border border-amber-400/35 flex items-center justify-center shrink-0">
+                        <Upload className="w-4 h-4 text-amber-400 shrink-0" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-white truncate">
+                            {t('menu.importJsonTitle')}
+                          </span>
+                          <span
+                            dir="ltr"
+                            className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/35 text-[10px] font-mono font-bold text-amber-300 leading-none shrink-0"
+                          >
+                            .json
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#9AA0A6] truncate">
+                          {t('menu.importJsonDesc')}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  {!hasVipAccess && <Lock className="w-4 h-4 text-[#9AA0A6] shrink-0" />}
-                </button>
+                    {!hasVipAccess && <Lock className="w-4 h-4 text-amber-300/85 shrink-0" />}
+                  </button>
+                </div>
+              </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!hasVipAccess) {
-                      onOpenUpgrade(t('app.vipJsonReason'));
-                      return;
+              {/* Section 3: Documents, Image & STL — Neutral styling */}
+              <div className="space-y-1.5 pt-2.5 border-t border-[#3A3F45]/80 min-w-0">
+                <div className="flex items-center gap-1.5 px-0.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#9AA0A6]">
+                    {t('menu.exportsSectionOther')}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      hasVipAccess
+                        ? onExportPDF()
+                        : onOpenUpgrade(t('app.vipPdfReason'))
                     }
-                    fileInputRef.current?.click();
-                  }}
-                  className="sm:col-span-2 min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-start flex items-center justify-between gap-2 cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Upload className="w-4 h-4 text-[#E8EAED] shrink-0" />
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-white">{t('menu.importJsonTitle')}</div>
-                      <div className="text-[11px] text-[#9AA0A6] truncate">
-                        {t('menu.importJsonDesc')}
+                    className="w-full min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-start flex items-center justify-between gap-2 cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <FileText className="w-4 h-4 text-[#E8EAED] shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-white">{t('menu.exportPdfTitle')}</div>
+                        <div className="text-[11px] text-[#9AA0A6] truncate">
+                          {t('menu.exportPdfDesc')}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  {!hasVipAccess && <Lock className="w-4 h-4 text-[#9AA0A6] shrink-0" />}
-                </button>
+                    {!hasVipAccess && <Lock className="w-4 h-4 text-[#9AA0A6] shrink-0" />}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      hasVipAccess
+                        ? onExportPNG()
+                        : onOpenUpgrade(t('app.vipPngReason'))
+                    }
+                    className="w-full min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-start flex items-center justify-between gap-2 cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <ImageIcon className="w-4 h-4 text-[#E8EAED] shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-white">{t('menu.exportPngTitle')}</div>
+                        <div className="text-[11px] text-[#9AA0A6] truncate">
+                          {t('menu.exportPngDesc')}
+                        </div>
+                      </div>
+                    </div>
+                    {!hasVipAccess && <Lock className="w-4 h-4 text-[#9AA0A6] shrink-0" />}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!hasVipAccess) {
+                        onOpenUpgrade(t('app.vipStlReason'));
+                        return;
+                      }
+                      setSection('stl');
+                    }}
+                    className="w-full min-h-[52px] px-3.5 py-2.5 rounded-lg bg-[#2A2E33] hover:bg-[#3A3F45] border border-[#3A3F45] text-start flex items-center justify-between gap-2 cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Code2 className="w-4 h-4 text-[#E8EAED] shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-white">{t('menu.viewStlTitle')}</div>
+                        <div className="text-[11px] text-[#9AA0A6] truncate">
+                          {t('menu.viewStlDesc')}
+                        </div>
+                      </div>
+                    </div>
+                    {!hasVipAccess && <Lock className="w-4 h-4 text-[#9AA0A6] shrink-0" />}
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -762,7 +864,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
               ) : (
                 <pre
                   dir="ltr"
-                  className="w-full p-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] font-mono text-xs leading-relaxed text-[#E8EAED] text-left overflow-x-auto tia-scroll select-text"
+                  className="w-full p-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] font-mono text-xs leading-relaxed text-[#E8EAED] text-left overflow-x-auto tia-scroll"
                 >
                   {stlCode.split('\n').map((line, idx) => {
                     const isHeader = line.startsWith('NETWORK') || line.startsWith('TITLE');
@@ -846,15 +948,26 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   const errCount = validationSummary.errorCountByNetwork[net.id] ?? 0;
                   const warnCount = validationSummary.warningCountByNetwork[net.id] ?? 0;
 
+                  const isFocusedNet = focusRuleTarget?.networkId === net.id;
+
                   return (
                     <div
                       key={net.id}
-                      className={`rounded-lg border p-2.5 space-y-2 bg-[#2A2E33] ${
-                        errCount > 0
-                          ? 'border-[#E8EAED]/60'
-                          : warnCount > 0
-                            ? 'border-[#5A6068]'
-                            : 'border-[#3A3F45]'
+                      ref={(el) => {
+                        ruleNetworkRefs.current[net.id] = el;
+                      }}
+                      className={`rounded-lg border p-2.5 space-y-2 bg-[#2A2E33] transition-colors ${
+                        isFocusedNet
+                          ? errCount > 0
+                            ? 'border-[#EF4444]/80'
+                            : warnCount > 0
+                              ? 'border-amber-400/80'
+                              : 'border-[#E8EAED]/60'
+                          : errCount > 0
+                            ? 'border-[#E8EAED]/60'
+                            : warnCount > 0
+                              ? 'border-[#5A6068]'
+                              : 'border-[#3A3F45]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -888,23 +1001,44 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                             const isErr = v.severity === 'error';
                             const isWarn = v.severity === 'warning';
                             const tv = translateRuleViolation(v, lang);
+                            const isFocusedRule = focusRuleTarget?.ruleId === v.id;
                             return (
                               <div
                                 key={v.id}
-                                className="rounded-md border border-[#4A5058] bg-[#1F2328] p-2 text-xs text-[#E8EAED] space-y-0.5"
+                                ref={(el) => {
+                                  ruleItemRefs.current[v.id] = el;
+                                }}
+                                className={`rounded-md border bg-[#1F2328] p-2 text-xs text-[#E8EAED] space-y-0.5 transition-all ${
+                                  isFocusedRule
+                                    ? isErr
+                                      ? 'border-[#EF4444] ring-1 ring-[#EF4444]/65'
+                                      : isWarn
+                                        ? 'border-amber-400 ring-1 ring-amber-400/65'
+                                        : 'border-[#E8EAED]'
+                                    : 'border-[#4A5058]'
+                                }`}
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <div className="flex items-center gap-1.5 font-semibold text-white">
+                                  <div className="flex items-center gap-1.5 font-semibold text-white min-w-0">
                                     {isErr ? (
-                                      <AlertCircle className="w-3.5 h-3.5 text-[#E8EAED] shrink-0" />
+                                      <AlertCircle className="w-3.5 h-3.5 text-[#EF4444] shrink-0" />
                                     ) : isWarn ? (
-                                      <AlertTriangle className="w-3.5 h-3.5 text-[#E8EAED] shrink-0" />
+                                      <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                                     ) : (
                                       <Info className="w-3.5 h-3.5 text-[#9AA0A6] shrink-0" />
                                     )}
-                                    <span>{tv.title}</span>
+                                    <span className="break-words">{tv.title}</span>
                                   </div>
-                                  <span dir="ltr" className="px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold uppercase shrink-0 bg-[#3A3F45] border border-[#4A5058] text-white">
+                                  <span
+                                    dir="ltr"
+                                    className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold uppercase shrink-0 border ${
+                                      isErr
+                                        ? 'bg-[#EF4444]/15 border-[#EF4444]/50 text-red-200'
+                                        : isWarn
+                                          ? 'bg-amber-500/15 border-amber-400/50 text-amber-200'
+                                          : 'bg-[#3A3F45] border-[#4A5058] text-white'
+                                    }`}
+                                  >
                                     {v.ruleCode} · {v.severity}
                                   </span>
                                 </div>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   BoxPinKey,
   BranchNode,
@@ -41,6 +41,8 @@ interface LadderViewProps {
   validationSummary: ProgramValidationSummary;
   isRunning: boolean;
   selection: SelectionTarget;
+  highlightedNetworkId?: string | null;
+  scrollTarget?: { networkId: string; seq: number } | null;
   theme: SchematicTheme;
   onSelect: (target: SelectionTarget, openPanel?: SelectOpenPanel) => void;
   onAddParallelLeg: (networkId: string, branchId: string) => void;
@@ -1423,6 +1425,8 @@ export const LadderView: React.FC<LadderViewProps> = ({
   validationSummary,
   isRunning,
   selection,
+  highlightedNetworkId = null,
+  scrollTarget = null,
   theme,
   onSelect,
   onAddParallelLeg,
@@ -1433,6 +1437,15 @@ export const LadderView: React.FC<LadderViewProps> = ({
   const { lang, t, isRtl } = useI18n();
   const wireOn = theme === 'dark' ? WIRE_ON_DARK : WIRE_ON_LIGHT;
   const wireOff = theme === 'dark' ? WIRE_OFF_DARK : WIRE_OFF_LIGHT;
+  const networkRefs = useRef<Record<string, HTMLElement | null>>({});
+
+  useEffect(() => {
+    if (!scrollTarget?.networkId) return;
+    const el = networkRefs.current[scrollTarget.networkId];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [scrollTarget]);
 
   return (
     <main
@@ -1472,19 +1485,31 @@ export const LadderView: React.FC<LadderViewProps> = ({
           const errCount = validationSummary.errorCountByNetwork[net.id] ?? 0;
           const warnCount = validationSummary.warningCountByNetwork[net.id] ?? 0;
           const infoCount = validationSummary.infoCountByNetwork[net.id] ?? 0;
+          const isHighlighted = highlightedNetworkId === net.id;
 
           return (
             <section
               key={net.id}
+              ref={(el) => {
+                networkRefs.current[net.id] = el;
+              }}
               onClick={() => onSelect({ networkId: net.id, nodeId: null })}
-              className={`w-full min-w-0 rounded-lg border transition-colors overflow-hidden ${
-                theme === 'dark'
-                  ? isNetSelected
-                    ? 'bg-[#2A2E33] border-[#E8EAED]/65'
-                    : 'bg-[#2A2E33] border-[#3A3F45]'
-                  : isNetSelected
-                    ? 'bg-white border-[#23272C]'
-                    : 'bg-white border-[#9AA0A6]'
+              className={`w-full min-w-0 rounded-lg border transition-all duration-300 overflow-hidden ${
+                isHighlighted
+                  ? errCount > 0
+                    ? theme === 'dark'
+                      ? 'bg-[#2A2E33] border-[#EF4444] ring-2 ring-[#EF4444]/65 shadow-[0_0_20px_-4px_rgba(239,68,68,0.6)]'
+                      : 'bg-white border-[#EF4444] ring-2 ring-[#EF4444]/65 shadow-[0_0_20px_-4px_rgba(239,68,68,0.45)]'
+                    : theme === 'dark'
+                      ? 'bg-[#2A2E33] border-amber-400 ring-2 ring-amber-400/65 shadow-[0_0_20px_-4px_rgba(245,158,11,0.55)]'
+                      : 'bg-white border-amber-500 ring-2 ring-amber-400/65 shadow-[0_0_20px_-4px_rgba(245,158,11,0.45)]'
+                  : theme === 'dark'
+                    ? isNetSelected
+                      ? 'bg-[#2A2E33] border-[#E8EAED]/65'
+                      : 'bg-[#2A2E33] border-[#3A3F45]'
+                    : isNetSelected
+                      ? 'bg-white border-[#23272C]'
+                      : 'bg-white border-[#9AA0A6]'
               }`}
             >
               <div

@@ -1,9 +1,21 @@
 import React from 'react';
-import { ArrowLeft, ArrowRight, Play, Square, Plus, Undo2, Redo2 } from 'lucide-react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Play,
+  Square,
+  Plus,
+  Undo2,
+  Redo2,
+} from 'lucide-react';
 import { useI18n } from '../i18n/LanguageContext';
 
 interface TopBarProps {
   isRunning: boolean;
+  blockingErrorCount?: number;
+  blockingWarningCount?: number;
   canUndo: boolean;
   canRedo: boolean;
   projectName?: string;
@@ -18,6 +30,8 @@ interface TopBarProps {
 
 export const TopBar: React.FC<TopBarProps> = ({
   isRunning,
+  blockingErrorCount = 0,
+  blockingWarningCount = 0,
   canUndo,
   canRedo,
   projectName,
@@ -32,6 +46,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   const { t, isRtl } = useI18n();
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
   const avatarInitial = (username?.trim()[0] || 'U').toUpperCase();
+  const totalBlockingIssues = blockingErrorCount + blockingWarningCount;
+  const isRunBlocked = !isRunning && totalBlockingIssues > 0;
+  const hasBlockingErrors = blockingErrorCount > 0;
 
   return (
     <header className="pt-safe w-full shrink-0 bg-[#23272C] border-b border-[#3A3F45] select-none z-30">
@@ -79,13 +96,29 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onToggleRun}
             aria-pressed={isRunning}
-            aria-label={isRunning ? t('topbar.stop') : t('topbar.run')}
-            title={isRunning ? t('topbar.stop') : t('topbar.run')}
+            aria-label={
+              isRunning
+                ? t('topbar.stop')
+                : isRunBlocked
+                  ? t('app.runBlockedAria', { count: totalBlockingIssues })
+                  : t('topbar.run')
+            }
+            title={
+              isRunning
+                ? t('topbar.stop')
+                : isRunBlocked
+                  ? t('app.runBlockedAria', { count: totalBlockingIssues })
+                  : t('topbar.run')
+            }
             dir={isRtl ? 'rtl' : 'ltr'}
-            className={`min-h-[44px] px-3 rounded-lg font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-opacity hover:opacity-90 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer border text-white ${
+            className={`min-h-[44px] px-3 rounded-lg font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all hover:opacity-95 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer border text-white ${
               isRunning
                 ? 'bg-[#EF4444] border-[#EF4444]'
-                : 'run-button bg-[#22C55E] border-[#22C55E]'
+                : isRunBlocked
+                  ? hasBlockingErrors
+                    ? 'bg-[#2A2E33] border-[#EF4444]/85 hover:bg-[#343940]'
+                    : 'bg-[#2A2E33] border-amber-400/85 hover:bg-[#343940]'
+                  : 'run-button bg-[#22C55E] border-[#22C55E]'
             }`}
           >
             {/* The button shows the ACTION: STOP while running, RUN while stopped. */}
@@ -93,6 +126,25 @@ export const TopBar: React.FC<TopBarProps> = ({
               <>
                 <Square className="w-3.5 h-3.5 fill-current shrink-0 text-white" />
                 <span>{t('topbar.stop')}</span>
+              </>
+            ) : isRunBlocked ? (
+              <>
+                {hasBlockingErrors ? (
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[#EF4444]" />
+                ) : (
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-400" />
+                )}
+                <span>{t('topbar.run')}</span>
+                <span
+                  dir="ltr"
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold leading-none tabular-nums ${
+                    hasBlockingErrors
+                      ? 'bg-[#EF4444]/20 border border-[#EF4444]/50 text-red-200'
+                      : 'bg-amber-500/20 border border-amber-400/50 text-amber-200'
+                  }`}
+                >
+                  {totalBlockingIssues}
+                </span>
               </>
             ) : (
               <>

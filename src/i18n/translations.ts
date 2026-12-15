@@ -525,12 +525,17 @@ const en = {
   'menu.exportsTitle': 'Project Exports — {name}',
   'menu.exportsSubtitle':
     'Export printable PDF documentation, high-resolution ladder PNG image, STL code, or JSON backup.',
+  'menu.exportsSectionOb1': 'SIMATIC Manager (STEP 7)',
+  'menu.exportsSectionJson': 'Project Backup (JSON)',
+  'menu.exportsSectionOther': 'Documents, Image & STL',
   'menu.exportPdfTitle': 'Export as PDF',
   'menu.exportPdfDesc': 'Printable report with project name, networks & STL',
   'menu.exportPngTitle': 'Export Ladder Image (PNG)',
   'menu.exportPngDesc': 'Download rendered ladder schematic diagram',
   'menu.viewStlTitle': 'View / Copy STL Code',
   'menu.viewStlDesc': 'SIMATIC S7 Statement List (AWL) code',
+  'menu.exportAwlTitle': 'SIMATIC Manager OB1 (.awl)',
+  'menu.exportAwlDesc': 'Import via Sources → External Source → Compile in SIMATIC Manager',
   'menu.exportJsonTitle': 'Export JSON',
   'menu.exportJsonDesc': 'Full project snapshot & word values',
   'menu.importJsonTitle': 'Import JSON',
@@ -617,6 +622,9 @@ const en = {
   'app.toastImportedJson': 'Project imported',
   'app.toastExportedPdf': 'PDF report downloaded',
   'app.toastExportedPng': 'Ladder schematic PNG downloaded',
+  'app.toastExportedAwl': 'Downloaded {filename}',
+  'app.toastExportedAwlStlWarn':
+    'Warning: network(s) {list} may stay STL in SIMATIC Manager',
   'app.toastF8Blocked': 'F8 branch blocked by Siemens LAD rules.',
   'app.toastInsertBlocked': 'Placement blocked by Siemens LAD rules.',
   'app.toastUpdateBlocked': 'Update blocked by Siemens LAD rules.',
@@ -630,6 +638,7 @@ const en = {
   'app.vipPdfReason': 'Exporting printable PDF reports is a VIP feature.',
   'app.vipPngReason': 'Exporting ladder schematic PNG images is a VIP feature.',
   'app.vipStlReason': 'Viewing & copying STL code is a VIP feature.',
+  'app.vipAwlReason': 'Exporting SIMATIC Manager OB1 (.awl) source is a VIP feature.',
   'app.dismissErrorAria': 'Dismiss error',
   'app.deleteNetTitle': 'Delete Network NW{index}?',
   'app.deleteNetBody':
@@ -646,6 +655,12 @@ const en = {
   'app.moreErrorMany': 'errors',
   'app.sourceRun': 'RUN',
   'app.sourceStep': 'STEP',
+  'app.runBlockedHeaderTap': 'Cannot run — fix Siemens rule issues first',
+  'app.runBlockedHeaderAutoStop': 'Simulation stopped — Siemens rule issue detected',
+  'app.tapIssueHint': 'Tap an issue to jump to its network and view rule details',
+  'app.severityError': 'Error',
+  'app.severityWarning': 'Warning',
+  'app.runBlockedAria': 'Run blocked ({count} issues) — tap for details',
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -1161,12 +1176,18 @@ const fa: Record<TranslationKey, string> = {
   'menu.exportsTitle': 'خروجی‌های پروژه — {name}',
   'menu.exportsSubtitle':
     'گزارش چاپی PDF، تصویر باکیفیت مدار نردبانی PNG، کد STL یا فایل پشتیبان JSON بگیرید.',
+  'menu.exportsSectionOb1': 'خروجی مستقیم SIMATIC Manager',
+  'menu.exportsSectionJson': 'پشتیبان‌گیری پروژه (JSON)',
+  'menu.exportsSectionOther': 'اسناد، تصویر و کد STL',
   'menu.exportPdfTitle': 'خروجی PDF',
   'menu.exportPdfDesc': 'گزارش قابل چاپ شامل نام پروژه، شبکه‌ها و STL',
   'menu.exportPngTitle': 'خروجی تصویر مدار (PNG)',
   'menu.exportPngDesc': 'دانلود تصویر رندرشده مدار نردبانی',
   'menu.viewStlTitle': 'مشاهده / کپی کد STL',
   'menu.viewStlDesc': 'کد لیست دستورات SIMATIC S7 (STL / AWL)',
+  'menu.exportAwlTitle': 'خروجی OB1 برای SIMATIC Manager',
+  'menu.exportAwlDesc':
+    'درون‌ریزی فایل .awl از مسیر Sources → External Source → Compile در SIMATIC Manager',
   'menu.exportJsonTitle': 'خروجی JSON',
   'menu.exportJsonDesc': 'نسخه کامل پروژه و مقادیر Word',
   'menu.importJsonTitle': 'ورودی JSON',
@@ -1250,6 +1271,9 @@ const fa: Record<TranslationKey, string> = {
   'app.toastImportedJson': 'پروژه وارد شد',
   'app.toastExportedPdf': 'گزارش PDF دانلود شد',
   'app.toastExportedPng': 'تصویر PNG مدار دانلود شد',
+  'app.toastExportedAwl': 'فایل {filename} دانلود شد',
+  'app.toastExportedAwlStlWarn':
+    'هشدار: شبکه‌های {list} ممکن است در SIMATIC Manager به‌صورت STL باقی بمانند',
   'app.toastF8Blocked': 'درج شاخه F8 طبق قوانین LAD زیمنس مجاز نیست.',
   'app.toastInsertBlocked': 'درج در این محل طبق قوانین LAD زیمنس مجاز نیست.',
   'app.toastUpdateBlocked': 'تغییر طبق قوانین LAD زیمنس مجاز نیست.',
@@ -1262,6 +1286,7 @@ const fa: Record<TranslationKey, string> = {
   'app.vipPdfReason': 'خروجی گزارش چاپی PDF یک قابلیت VIP است.',
   'app.vipPngReason': 'خروجی تصویر PNG مدار نردبانی یک قابلیت VIP است.',
   'app.vipStlReason': 'مشاهده و کپی کد STL یک قابلیت VIP است.',
+  'app.vipAwlReason': 'خروجی OB1 برای SIMATIC Manager (.awl) یک قابلیت VIP است.',
   'app.dismissErrorAria': 'بستن خطا',
   'app.deleteNetTitle': 'شبکه NW{index} حذف شود؟',
   'app.deleteNetBody':
@@ -1278,6 +1303,12 @@ const fa: Record<TranslationKey, string> = {
   'app.moreErrorMany': 'خطا',
   'app.sourceRun': 'شروع',
   'app.sourceStep': 'STEP',
+  'app.runBlockedHeaderTap': 'اجرا ممکن نیست — ابتدا موارد قوانین زیمنس را برطرف کنید',
+  'app.runBlockedHeaderAutoStop': 'شبیه‌سازی متوقف شد — موردی در قوانین زیمنس شناسایی شد',
+  'app.tapIssueHint': 'برای رفتن به شبکه و مشاهده توضیح کامل قانون، روی هر مورد لمس کنید',
+  'app.severityError': 'خطا',
+  'app.severityWarning': 'هشدار',
+  'app.runBlockedAria': 'اجرا مسدود است ({count} مورد) — برای جزئیات لمس کنید',
 };
 
 export const translations = { en, fa } as const;
@@ -1514,6 +1545,7 @@ const RULE_TITLE_FA: Record<string, string> = {
   'Too many outputs in network': 'تعداد زیاد خروجی در شبکه',
   'Multiple jump instructions': 'چند دستور پرش در شبکه',
   'Multiple jump labels': 'چند برچسب پرش در شبکه',
+  'Timer/counter Q output unconnected': 'خروجی Q تایمر/شمارنده متصل نیست',
 };
 
 function translateRuleSourceRef(sourceRef: string, lang: Language): string {
@@ -1539,6 +1571,10 @@ function translateRuleSourceRef(sourceRef: string, lang: Language): string {
     .replace(
       'Scan cycle note (allowed in Siemens LAD)',
       'نکته چرخه اسکن (در Siemens LAD مجاز است)'
+    )
+    .replace(
+      'SIMATIC Manager LAD/STL compatibility',
+      'سازگاری LAD/STL در SIMATIC Manager'
     );
 }
 
@@ -1648,6 +1684,12 @@ export function translateRuleViolation(
     message = `شبکه دارای ${m[1]} برچسب پرش (LBL) است؛ فقط یکی در هر شبکه مجاز است.`;
   } else if (v.message === 'last write wins in scan order') {
     message = 'آخرین نوشتن در ترتیب اسکن برنده می‌شود';
+  } else if (
+    v.message ===
+    'Network ends with a timer/counter box whose Q output is not connected — connect Q to a coil/output; in SIMATIC Manager this network may stay STL.'
+  ) {
+    message =
+      'شبکه با بلوک تایمر/شمارنده تمام شده و خروجی Q آن متصل نیست — Q را به یک بوبین/خروجی وصل کنید؛ در SIMATIC Manager این شبکه ممکن است به‌صورت STL باقی بماند.';
   }
 
   return {

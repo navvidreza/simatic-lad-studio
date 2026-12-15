@@ -54,7 +54,8 @@ import {
   checkF8BranchAllowed,
   validateProgramRules,
 } from './engine/siemensRules';
-import { AlertCircle, AlertTriangle, Trash2, X } from 'lucide-react';
+import { evaluateRunGate, formatBlockingIssue } from './engine/runGate';
+import { AlertCircle, AlertTriangle, ChevronLeft, ChevronRight, Trash2, X } from 'lucide-react';
 import { TopBar } from './components/TopBar';
 import { LadderView, SelectOpenPanel } from './components/LadderView';
 import { InstructionToolbar, ToolbarAction } from './components/InstructionToolbar';
@@ -83,6 +84,7 @@ import {
   translateRuleViolation,
 } from './i18n/translations';
 import { exportLadderToPng, exportProgramToPdf } from './engine/exportUtils';
+import { generateAwlExport } from './engine/awlExport';
 import { apiUrl } from './config';
 import {
   FREE_PROJECT_LIMIT,
@@ -100,36 +102,6 @@ import {
 } from './engine/projectStorage';
 
 const MAX_HISTORY = 50;
-
-function formatRunBlockedMessage(
-  errors: RuleViolation[],
-  lang: Language,
-  t: (key: TranslationKey, vars?: Record<string, string | number>) => string
-): string {
-  const primary = errors[0];
-  if (!primary) return '';
-  const translated = translateRuleViolation(primary, lang);
-  const ruleMatch = /^R(\d+)$/i.exec(primary.ruleCode);
-  const ruleLabel = ruleMatch
-    ? t('app.ruleLabel', { num: ruleMatch[1] })
-    : primary.ruleCode;
-  const netLabel = `NW${primary.networkIndex + 1}`;
-  const detail = translated.message.startsWith(ruleLabel)
-    ? translated.message
-    : `${ruleLabel}: ${translated.message}`;
-  const extraCount = errors.length - 1;
-  const suffix =
-    extraCount > 0
-      ? t('app.moreErrors', {
-          count: extraCount,
-          unit:
-            extraCount === 1
-              ? t('app.moreErrorOne')
-              : t('app.moreErrorMany'),
-        })
-      : '';
-  return t('app.cannotRunPrefix', { net: netLabel, detail, suffix });
-}
 
 interface HistoryState {
   past: ProjectSnapshot[];
@@ -195,11 +167,19 @@ function SimaticWorkspace({
   const [isMenuMinimized, setIsMenuMinimized] = useState<boolean>(false);
   const [theme, setTheme] = useState<SchematicTheme>('dark');
   const [toast, setToast] = useState<string | null>(null);
-  const [runErrorBanner, setRunErrorBanner] = useState<{
-    message: string;
+  const [runBlockedBannerVisible, setRunBlockedBannerVisible] = useState<boolean>(false);
+  const [runBlockedReason, setRunBlockedReason] = useState<'tap' | 'auto_stop'>('tap');
+  const [highlightedNetworkId, setHighlightedNetworkId] = useState<string | null>(null);
+  const [scrollTarget, setScrollTarget] = useState<{ networkId: string; seq: number } | null>(null);
+  const [focusRuleTarget, setFocusRuleTarget] = useState<{
     networkId: string;
+    ruleId?: string;
+    seq: number;
   } | null>(null);
   const [pendingDeleteNetworkId, setPendingDeleteNetworkId] = useState<string | null>(null);
+
+  const highlightTimerRef = useRef<number | null>(null);
+  const navSeqRef = useRef<number>(0);
 
   const customIO = history.present.customIO ?? [];
   const programBitAddresses = useMemo(
@@ -210,9 +190,14 @@ function SimaticWorkspace({
     () => validateProgramRules(networks),
     [networks]
   );
-  const hardErrors = useMemo(
-    () => validationSummary.violations.filter((v) => v.severity === 'error'),
+  const runGate = useMemo(
+    () => evaluateRunGate(validationSummary),
     [validationSummary]
+  );
+  const blockingIssues = runGate.issues;
+  const formattedBlockingIssues = useMemo(
+    () => blockingIssues.map((v) => formatBlockingIssue(v, lang)),
+    [blockingIssues, lang]
   );
 
   const [selection, setSelection] = useState<SelectionTarget>(() => ({
@@ -246,6 +231,28 @@ function SimaticWorkspace({
     const t = setTimeout(() => setToast(null), 2600);
     return () => clearTimeout(t);
   }, [toast]);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  const focusProblemNetwork = useCallback((networkId: string, nodeId?: string | null) => {
+    setSelection({ networkId, nodeId: nodeId ?? null });
+    navSeqRef.current += 1;
+    setScrollTarget({ networkId, seq: navSeqRef.current });
+    setHighlightedNetworkId(networkId);
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedNetworkId(null);
+      highlightTimerRef.current = null;
+    }, 2600);
+  }, []);
 
   // Persist active project snapshot to saved projects in localStorage on edits
   const didMountProjectRef = useRef(false);
@@ -364,11 +371,12 @@ function SimaticWorkspace({
     runScanStep(0);
   }, [isRunning, networks, runScanStep]);
 
-  // If a hard Siemens rule error is introduced while running, stop execution immediately
-  // and de-energise outputs; if all hard errors are resolved, clear the banner.
+  // If ANY Siemens-rule issue (error OR warning, including W_TC_Q) is introduced while running,
+  // auto-stop immediately, de-energise outputs, show the issue banner, and highlight the first problem network.
+  // When all blocking issues are fixed, auto-clear the banner.
   useEffect(() => {
-    if (hardErrors.length === 0) {
-      setRunErrorBanner(null);
+    if (runGate.canRun) {
+      setRunBlockedBannerVisible(false);
       return;
     }
     if (isRunning || isStepActive) {
@@ -377,21 +385,13 @@ function SimaticWorkspace({
       setIsRunning(false);
       setIsStepActive(false);
       runScanStep(0);
-      setRunErrorBanner({
-        message: formatRunBlockedMessage(hardErrors, lang, t),
-        networkId: hardErrors[0].networkId,
-      });
-    } else {
-      setRunErrorBanner((prev) =>
-        prev
-          ? {
-              message: formatRunBlockedMessage(hardErrors, lang, t),
-              networkId: hardErrors[0].networkId,
-            }
-          : null
-      );
+      setRunBlockedReason('auto_stop');
+      setRunBlockedBannerVisible(true);
+      if (runGate.firstProblemNetworkId) {
+        focusProblemNetwork(runGate.firstProblemNetworkId, runGate.firstProblemNodeId);
+      }
     }
-  }, [hardErrors, isRunning, isStepActive, runScanStep, lang, t]);
+  }, [runGate, isRunning, isStepActive, runScanStep, focusProblemNetwork]);
 
   // Commit a new snapshot into Undo/Redo history
   const commitProject = useCallback(
@@ -532,45 +532,47 @@ function SimaticWorkspace({
       return;
     }
 
-    if (hardErrors.length > 0) {
+    if (!runGate.canRun) {
       isRunningRef.current = false;
       isStepActiveRef.current = false;
       setIsRunning(false);
       setIsStepActive(false);
       runScanStep(0);
-      setRunErrorBanner({
-        message: formatRunBlockedMessage(hardErrors, lang, t),
-        networkId: hardErrors[0].networkId,
-      });
+      setRunBlockedReason('tap');
+      setRunBlockedBannerVisible(true);
+      if (runGate.firstProblemNetworkId) {
+        focusProblemNetwork(runGate.firstProblemNetworkId, runGate.firstProblemNodeId);
+      }
       return;
     }
 
-    setRunErrorBanner(null);
+    setRunBlockedBannerVisible(false);
     isStepActiveRef.current = false;
     setIsStepActive(false);
     isRunningRef.current = true;
     setIsRunning(true);
     showToast(t('app.toastRun'));
-  }, [hardErrors, runScanStep, showToast, lang, t]);
+  }, [runGate, runScanStep, focusProblemNetwork, showToast, t]);
 
   const handleStepScan = useCallback(() => {
     if (!hasVipAccess) {
       onOpenUpgrade(t('app.vipStepReason'));
       return;
     }
-    if (hardErrors.length > 0) {
+    if (!runGate.canRun) {
       isRunningRef.current = false;
       isStepActiveRef.current = false;
       setIsRunning(false);
       setIsStepActive(false);
       runScanStep(0);
-      setRunErrorBanner({
-        message: formatRunBlockedMessage(hardErrors, lang, t),
-        networkId: hardErrors[0].networkId,
-      });
+      setRunBlockedReason('tap');
+      setRunBlockedBannerVisible(true);
+      if (runGate.firstProblemNetworkId) {
+        focusProblemNetwork(runGate.firstProblemNetworkId, runGate.firstProblemNodeId);
+      }
       return;
     }
-    setRunErrorBanner(null);
+    setRunBlockedBannerVisible(false);
     if (isRunningRef.current) {
       isRunningRef.current = false;
       setIsRunning(false);
@@ -580,7 +582,16 @@ function SimaticWorkspace({
     const stepDt = Math.max(10, Math.round(scanIntervalMs * effectiveSimSpeed));
     runScanStep(stepDt, true);
     setScanCount((c) => c + 1);
-  }, [hasVipAccess, onOpenUpgrade, hardErrors, scanIntervalMs, effectiveSimSpeed, runScanStep, lang, t]);
+  }, [
+    hasVipAccess,
+    onOpenUpgrade,
+    runGate,
+    scanIntervalMs,
+    effectiveSimSpeed,
+    runScanStep,
+    focusProblemNetwork,
+    t,
+  ]);
 
   const handleNewNetwork = useCallback(() => {
     const newNetId = genId('net');
@@ -616,12 +627,30 @@ function SimaticWorkspace({
     []
   );
 
-  const handleOpenSiemensRules = useCallback((networkId: string) => {
+  const handleOpenSiemensRules = useCallback((networkId: string, ruleId?: string) => {
     setSelection({ networkId, nodeId: null });
+    navSeqRef.current += 1;
+    setFocusRuleTarget({ networkId, ruleId, seq: navSeqRef.current });
     setMenuSection('rules');
     setActiveTab('menu');
     setIsMenuMinimized(false);
   }, []);
+
+  const handleJumpToBlockingIssue = useCallback(
+    (issue: { id: string; networkId: string; nodeId?: string }) => {
+      focusProblemNetwork(issue.networkId, issue.nodeId);
+      navSeqRef.current += 1;
+      setFocusRuleTarget({
+        networkId: issue.networkId,
+        ruleId: issue.id,
+        seq: navSeqRef.current,
+      });
+      setMenuSection('rules');
+      setActiveTab('menu');
+      setIsMenuMinimized(false);
+    },
+    [focusProblemNetwork]
+  );
 
   const handleToolbarAction = useCallback(
     (action: ToolbarAction) => {
@@ -1263,6 +1292,36 @@ function SimaticWorkspace({
     t,
   ]);
 
+  const handleExportAWL = useCallback(() => {
+    if (!hasVipAccess) {
+      onOpenUpgrade(t('app.vipAwlReason'));
+      return;
+    }
+    const result = generateAwlExport({
+      name: project.name,
+      networks,
+      symbols,
+    });
+    const blob = new Blob([result.content], {
+      type: 'text/plain;charset=us-ascii',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = result.filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    if (result.stlNetworks.length > 0) {
+      const list = result.stlNetworks.join(lang === 'fa' ? '، ' : ', ');
+      showToast(t('app.toastExportedAwlStlWarn', { list }));
+    } else {
+      showToast(t('app.toastExportedAwl', { filename: result.filename }));
+    }
+  }, [hasVipAccess, onOpenUpgrade, project.name, networks, symbols, lang, showToast, t]);
+
   // Keyboard shortcuts (F8 branch, F9 extend, Ctrl+Z/Y undo/redo, Delete)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1369,6 +1428,8 @@ function SimaticWorkspace({
       {/* Top Bar: Profile + Back to Projects + Project Title + 4 controls (RUN, New Network, Undo, Redo) */}
       <TopBar
         isRunning={isRunning}
+        blockingErrorCount={runGate.errorCount}
+        blockingWarningCount={runGate.warningCount}
         canUndo={history.past.length > 0}
         canRedo={history.future.length > 0}
         projectName={project.name}
@@ -1381,36 +1442,113 @@ function SimaticWorkspace({
         onOpenProfile={onOpenProfile}
       />
 
-      {/* Persistent Siemens rule violation banner blocking RUN until dismissed or fixed */}
-      {runErrorBanner && (
+      {/* Dismissible Siemens-rule issue banner blocking RUN until dismissed or fixed */}
+      {runBlockedBannerVisible && formattedBlockingIssues.length > 0 && (
         <div
           role="alert"
           aria-live="assertive"
-          className="w-full shrink-0 bg-[#2A2E33] border-b border-[#EF4444] px-2.5 sm:px-4 py-2 z-20"
+          className={`w-full shrink-0 bg-[#23272C] border-b px-2.5 sm:px-4 py-2 z-20 ${
+            runGate.errorCount > 0 ? 'border-[#EF4444]/85' : 'border-amber-400/85'
+          }`}
         >
-          <div className="w-full max-w-6xl mx-auto flex items-start sm:items-center justify-between gap-2">
-            <div className="flex items-start gap-2 min-w-0">
-              <AlertCircle className="w-4 h-4 text-[#EF4444] shrink-0 mt-0.5 sm:mt-0" />
-              <p className="text-xs font-medium text-[#E8EAED] leading-snug break-words">
-                {runErrorBanner.message}
-              </p>
+          <div className="w-full max-w-6xl mx-auto space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                {runGate.errorCount > 0 ? (
+                  <AlertCircle className="w-4 h-4 text-[#EF4444] shrink-0" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                )}
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-white leading-snug break-words">
+                    {runBlockedReason === 'auto_stop'
+                      ? t('app.runBlockedHeaderAutoStop')
+                      : t('app.runBlockedHeaderTap')}
+                  </div>
+                  <div className="text-[10.5px] text-[#9AA0A6] leading-snug">
+                    {t('app.tapIssueHint')}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span
+                  dir="ltr"
+                  className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold tabular-nums border ${
+                    runGate.errorCount > 0
+                      ? 'bg-[#EF4444]/15 border-[#EF4444]/50 text-red-200'
+                      : 'bg-amber-500/15 border-amber-400/50 text-amber-200'
+                  }`}
+                >
+                  {runGate.errorCount > 0 && runGate.warningCount > 0
+                    ? `${runGate.errorCount}E · ${runGate.warningCount}W`
+                    : runGate.errorCount > 0
+                      ? `${runGate.errorCount}E`
+                      : `${runGate.warningCount}W`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setRunBlockedBannerVisible(false)}
+                  aria-label={t('app.dismissErrorAria')}
+                  className="min-h-[34px] min-w-[34px] rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] flex items-center justify-center cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => handleOpenSiemensRules(runErrorBanner.networkId)}
-                className="min-h-[36px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
-              >
-                {t('menu.tab.rules')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setRunErrorBanner(null)}
-                aria-label={t('app.dismissErrorAria')}
-                className="min-h-[36px] min-w-[36px] rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+
+            <div className="max-h-40 overflow-y-auto tia-scroll space-y-1.5">
+              {formattedBlockingIssues.map((item) => {
+                const isErr = item.severity === 'error';
+                const GoIcon = lang === 'fa' ? ChevronLeft : ChevronRight;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleJumpToBlockingIssue(item)}
+                    className={`w-full text-start rounded-md bg-[#1F2328] hover:bg-[#2A2E33] border px-2.5 py-2 flex items-start justify-between gap-2 cursor-pointer transition-colors ${
+                      isErr
+                        ? 'border-[#EF4444]/45 hover:border-[#EF4444]/80'
+                        : 'border-amber-500/45 hover:border-amber-400/80'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2 min-w-0">
+                      {isErr ? (
+                        <AlertCircle className="w-3.5 h-3.5 text-[#EF4444] shrink-0 mt-0.5" />
+                      ) : (
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                      )}
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center flex-wrap gap-1.5">
+                          <span className="text-xs font-semibold text-white leading-snug break-words">
+                            {item.headline}
+                          </span>
+                          <span
+                            dir="ltr"
+                            className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold uppercase leading-none shrink-0 border ${
+                              isErr
+                                ? 'bg-[#EF4444]/15 border-[#EF4444]/45 text-red-200'
+                                : 'bg-amber-500/15 border-amber-400/45 text-amber-200'
+                            }`}
+                          >
+                            {item.ruleCode}
+                          </span>
+                          <span
+                            className={`text-[10px] font-semibold ${
+                              isErr ? 'text-red-300' : 'text-amber-300'
+                            }`}
+                          >
+                            {isErr ? t('app.severityError') : t('app.severityWarning')}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#9AA0A6] leading-snug break-words">
+                          {item.message}
+                        </p>
+                      </div>
+                    </div>
+                    <GoIcon className="w-4 h-4 text-[#9AA0A6] shrink-0 mt-0.5" />
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -1424,6 +1562,8 @@ function SimaticWorkspace({
         validationSummary={validationSummary}
         isRunning={isRunning || isStepActive}
         selection={activeSelection}
+        highlightedNetworkId={highlightedNetworkId}
+        scrollTarget={scrollTarget}
         theme={theme}
         onSelect={handleSelect}
         onAddParallelLeg={handleAddParallelLeg}
@@ -1550,7 +1690,8 @@ function SimaticWorkspace({
           theme={theme}
           section={menuSection}
           onChangeSection={setMenuSection}
-          onSelectNetwork={(netId) => setSelection({ networkId: netId, nodeId: null })}
+          focusRuleTarget={focusRuleTarget}
+          onSelectNetwork={(netId) => focusProblemNetwork(netId, null)}
           onChangeScanInterval={setScanIntervalMs}
           onChangeTheme={setTheme}
           onLoadPreset={handleLoadPreset}
@@ -1561,6 +1702,7 @@ function SimaticWorkspace({
           onImportJSON={handleImportJSON}
           onExportPDF={handleExportPDF}
           onExportPNG={handleExportPNG}
+          onExportAWL={handleExportAWL}
           simSpeed={effectiveSimSpeed}
           onChangeSimSpeed={(spd) => {
             if (!hasVipAccess) {

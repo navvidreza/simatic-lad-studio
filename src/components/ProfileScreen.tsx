@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   Crown,
+  ExternalLink,
   Eye,
   EyeOff,
   Globe,
@@ -15,11 +16,10 @@ import {
   Mail,
   Send,
   ShieldCheck,
-  User,
   XCircle,
 } from 'lucide-react';
 import { AuthSession, ProfileChangeRequest, VipAccessStatus } from '../types/plc';
-import { apiUrl } from '../config';
+import { ADMIN_PANEL_URL, apiUrl } from '../config';
 import { useI18n } from '../i18n/LanguageContext';
 import { translateServerMessage } from '../i18n/translations';
 
@@ -516,9 +516,29 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     vipStatus.remainingDays === 1 ? t('profile.dayOne') : t('profile.dayMany');
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
 
+  const handleOpenAdminPanel = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    let popup: Window | null = null;
+    try {
+      popup = window.open(ADMIN_PANEL_URL, '_blank');
+      if (popup) {
+        try {
+          popup.opener = null;
+        } catch {
+          // Ignore cross-origin opener restriction
+        }
+      }
+    } catch {
+      popup = null;
+    }
+    if (!popup) {
+      window.location.href = ADMIN_PANEL_URL;
+    }
+  };
+
   return (
     <div className="h-full w-full max-w-full overflow-hidden flex flex-col bg-[#1F2328] text-[#E8EAED]">
-      {/* Pinned Top Header */}
+      {/* 1. Pinned Top Header: Back + Profile title + Gold VIP ACTIVE / Neutral FREE badge */}
       <header className="pt-safe w-full shrink-0 bg-[#23272C] border-b border-[#3A3F45]">
         <div className="w-full max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -542,28 +562,29 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           </div>
 
           <span
-            className={`px-2.5 py-1 rounded-md text-[11px] font-mono font-bold whitespace-nowrap shrink-0 border ${
+            className={`px-2.5 py-1 rounded-md text-[11px] font-mono font-bold whitespace-nowrap shrink-0 border inline-flex items-center gap-1.5 ${
               vipStatus.effectiveVip
-                ? 'bg-[#22C55E] border-[#22C55E] text-white'
-                : 'bg-[#2A2E33] border-[#3A3F45] text-[#E8EAED]'
+                ? 'bg-amber-500/15 border-amber-400/70 text-amber-300 shadow-[0_0_12px_-3px_rgba(245,158,11,0.45)]'
+                : 'bg-[#2A2E33] border-[#3A3F45] text-[#9AA0A6]'
             }`}
           >
-            {vipBadgeLabel}
+            {vipStatus.effectiveVip && <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
+            <span>{vipBadgeLabel}</span>
           </span>
         </div>
       </header>
 
       {/* Scrollable Profile Content */}
       <main className="flex-1 min-h-0 w-full overflow-y-auto overscroll-y-contain tia-scroll pb-safe">
-        <div className="w-full max-w-2xl mx-auto px-4 pt-5 pb-12 space-y-5">
-          {/* 1. Account Info Card */}
+        <div className="w-full max-w-2xl mx-auto px-4 pt-5 pb-12 space-y-4">
+          {/* 2. Account Card: Blue circular avatar, @username, Admin/Active badge, 3 info tiles */}
           <section
             aria-labelledby="profile-account-heading"
             className="rounded-xl bg-[#2A2E33] border border-[#3A3F45] p-4 space-y-4"
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-12 h-12 rounded-full bg-[#3A3F45] border border-[#4A5058] flex items-center justify-center text-lg font-bold text-white shrink-0">
+                <div className="w-12 h-12 rounded-full bg-blue-500/20 border border-blue-400/70 shadow-[0_0_14px_-3px_rgba(59,130,246,0.5)] flex items-center justify-center text-lg font-bold text-blue-200 shrink-0">
                   {avatarInitial}
                 </div>
                 <div className="min-w-0">
@@ -581,15 +602,22 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 </div>
               </div>
 
-              <span className="px-2.5 py-1 rounded-md bg-[#1F2328] border border-[#3A3F45] text-[11px] font-semibold text-[#E8EAED] shrink-0">
-                {accountStatusLabel}
+              <span
+                className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold shrink-0 inline-flex items-center gap-1 ${
+                  isBuiltinAdmin
+                    ? 'bg-[#22C55E]/15 border-[#22C55E]/55 text-[#86EFAC]'
+                    : 'bg-[#1F2328] border-[#3A3F45] text-[#E8EAED]'
+                }`}
+              >
+                {isBuiltinAdmin && <ShieldCheck className="w-3.5 h-3.5 text-[#22C55E] shrink-0" />}
+                <span>{accountStatusLabel}</span>
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-[#3A3F45]">
-              <div className="rounded-lg bg-[#1F2328] border border-[#3A3F45] px-3 py-2.5 space-y-0.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3 border-t border-[#3A3F45]">
+              <div className="rounded-lg bg-[#1F2328] border border-[#3A3F45] px-3 py-2.5 space-y-1 min-w-0">
                 <div className="text-[11px] text-[#9AA0A6] flex items-center gap-1.5">
-                  <AtSign className="w-3.5 h-3.5 shrink-0" />
+                  <AtSign className="w-3.5 h-3.5 text-blue-400 shrink-0" />
                   <span>{t('profile.usernameLabel')}</span>
                 </div>
                 <div dir="ltr" className="text-xs font-mono font-semibold text-white break-all text-start">
@@ -597,9 +625,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-lg bg-[#1F2328] border border-[#3A3F45] px-3 py-2.5 space-y-0.5">
+              <div className="rounded-lg bg-[#1F2328] border border-[#3A3F45] px-3 py-2.5 space-y-1 min-w-0">
                 <div className="text-[11px] text-[#9AA0A6] flex items-center gap-1.5">
-                  <Mail className="w-3.5 h-3.5 shrink-0" />
+                  <Mail className="w-3.5 h-3.5 text-blue-400 shrink-0" />
                   <span>{t('profile.gmailLabel')}</span>
                 </div>
                 <div className="text-xs font-mono font-semibold text-white break-all text-start">
@@ -607,24 +635,20 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 </div>
               </div>
 
-              {displayFullName && (
-                <div className="rounded-lg bg-[#1F2328] border border-[#3A3F45] px-3 py-2.5 space-y-0.5">
-                  <div className="text-[11px] text-[#9AA0A6] flex items-center gap-1.5">
-                    <User className="w-3.5 h-3.5 shrink-0" />
-                    <span>{t('profile.fullNameLabel')}</span>
-                  </div>
-                  <div className="text-xs font-semibold text-white break-words">
-                    {displayFullName}
-                  </div>
-                </div>
-              )}
-
-              <div className="rounded-lg bg-[#1F2328] border border-[#3A3F45] px-3 py-2.5 space-y-0.5">
+              <div className="rounded-lg bg-[#1F2328] border border-[#3A3F45] px-3 py-2.5 space-y-1 min-w-0">
                 <div className="text-[11px] text-[#9AA0A6] flex items-center gap-1.5">
-                  <Crown className="w-3.5 h-3.5 shrink-0" />
+                  <Crown
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      vipStatus.effectiveVip ? 'text-amber-400' : 'text-[#9AA0A6]'
+                    }`}
+                  />
                   <span>{t('profile.vipStatusLabel')}</span>
                 </div>
-                <div className="text-xs font-semibold text-white">
+                <div
+                  className={`text-xs font-semibold break-words ${
+                    vipStatus.effectiveVip ? 'text-amber-300' : 'text-white'
+                  }`}
+                >
                   {isPermanentVip
                     ? t('profile.vipBadgeActive')
                     : vipStatus.trialActive
@@ -649,49 +673,117 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             )}
           </section>
 
-          {/* 2. Buy / Request VIP Section */}
-          <section
-            aria-labelledby="profile-vip-heading"
-            className="rounded-xl bg-[#2A2E33] border border-[#3A3F45] p-4 space-y-3"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-lg bg-[#3A3F45] border border-[#4A5058] flex items-center justify-center shrink-0">
-                  <Crown
-                    className={`w-4 h-4 ${
-                      vipStatus.effectiveVip ? 'text-[#22C55E]' : 'text-[#E8EAED]'
-                    }`}
-                  />
+          {/* 3. Admin Panel Card (Admins only — navid/matin via existing isBuiltinAdmin check) */}
+          {isBuiltinAdmin && (
+            <section
+              aria-labelledby="profile-admin-heading"
+              className="rounded-xl bg-[#2A2E33] border border-[#22C55E]/45 shadow-[0_0_16px_-5px_rgba(34,197,94,0.35)] p-4 space-y-3"
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-lg bg-[#22C55E]/15 border border-[#22C55E]/40 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-4 h-4 text-[#22C55E]" />
                 </div>
-                <div className="min-w-0">
-                  <h2 id="profile-vip-heading" className="text-sm font-bold text-white">
-                    {isPermanentVip
-                      ? t('profile.vipActiveHeading')
-                      : t('profile.vipRequestHeading')}
+                <div className="min-w-0 space-y-0.5">
+                  <h2 id="profile-admin-heading" className="text-sm font-bold text-white">
+                    {t('menu.adminTitle')}
                   </h2>
-                  <p className="text-xs text-[#9AA0A6]">
-                    {isPermanentVip
-                      ? t('profile.vipActiveDesc')
-                      : t('profile.vipRequestDesc')}
+                  <p className="text-xs text-[#9AA0A6] leading-snug">
+                    {t('menu.adminDesc')}
                   </p>
                 </div>
               </div>
-            </div>
 
-            {isPermanentVip ? (
-              <div className="rounded-lg bg-[#1F2328] border border-[#22C55E] px-3.5 py-2.5 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-white">
-                  <CheckCircle2 className="w-4 h-4 text-[#22C55E] shrink-0" />
-                  <span>{t('profile.vipActiveForUser', { username: session.username })}</span>
+              <a
+                href={ADMIN_PANEL_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={handleOpenAdminPanel}
+                className="w-full min-h-[48px] px-4 py-2.5 rounded-lg bg-[#22C55E] hover:bg-[#1eb356] text-white border border-[#22C55E] text-xs sm:text-sm font-bold flex items-center justify-between gap-2 transition-colors"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{t('menu.adminOpenBtn')}</span>
                 </div>
-                <span className="px-2 py-0.5 rounded bg-[#22C55E] text-white text-[10px] font-mono font-bold shrink-0">
+                <ExternalLink className="w-4 h-4 shrink-0" />
+              </a>
+            </section>
+          )}
+
+          {/* 4 / 5. VIP Membership Active (gold-accent card) OR Buy / Request VIP (free/trial users) */}
+          {isPermanentVip ? (
+            <section
+              aria-labelledby="profile-vip-heading"
+              className="rounded-xl bg-[#23272C] border border-amber-400/70 shadow-[0_0_20px_-5px_rgba(245,158,11,0.45)] p-4 space-y-3"
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-lg bg-amber-500/15 border border-amber-400/45 flex items-center justify-center shrink-0">
+                  <Crown className="w-5 h-5 text-amber-400" />
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                  <h2 id="profile-vip-heading" className="text-sm font-bold text-amber-200">
+                    {t('profile.vipActiveHeading')}
+                  </h2>
+                  <p className="text-xs text-[#9AA0A6] leading-snug">
+                    {t('profile.vipActiveDesc')}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-lg bg-[#1F2328] border border-amber-400/45 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-white min-w-0">
+                  <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span className="break-words">
+                    {t('profile.vipActiveForUser', { username: session.username })}
+                  </span>
+                </div>
+                <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/60 text-amber-300 text-[10px] font-mono font-bold shrink-0">
                   {t('profile.vipTag')}
                 </span>
               </div>
-            ) : (
+
+              {session.expiresAt && (
+                <div className="text-[11px] text-amber-200/80 flex items-center gap-1.5 px-0.5">
+                  <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span>
+                    {t('profile.expiresEnd', { date: formatDate(session.expiresAt) })}
+                  </span>
+                </div>
+              )}
+            </section>
+          ) : (
+            <section
+              aria-labelledby="profile-vip-heading"
+              className="rounded-xl bg-[#2A2E33] border border-amber-500/40 p-4 space-y-3"
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-lg bg-amber-500/15 border border-amber-400/40 flex items-center justify-center shrink-0">
+                  <Crown className="w-5 h-5 text-amber-400" />
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                  <h2 id="profile-vip-heading" className="text-sm font-bold text-white">
+                    {t('profile.vipRequestHeading')}
+                  </h2>
+                  <p className="text-xs text-[#9AA0A6] leading-snug">
+                    {t('profile.vipRequestDesc')}
+                  </p>
+                </div>
+              </div>
+
+              {vipStatus.trialActive && (
+                <div className="rounded-lg bg-[#1F2328] border border-amber-400/50 px-3 py-2 flex items-center gap-2 text-xs text-amber-200">
+                  <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>
+                    {t('profile.trialActiveDetail', {
+                      days: vipStatus.remainingDays,
+                      unit: dayUnit,
+                    })}
+                  </span>
+                </div>
+              )}
+
               <div className="space-y-3">
                 {session.vipRequested ? (
-                  <div className="rounded-lg bg-[#1F2328] border border-[#22C55E] p-3 space-y-2">
+                  <div className="rounded-lg bg-[#1F2328] border border-[#22C55E]/70 p-3 space-y-2">
                     <div className="flex items-center gap-2 text-xs font-semibold text-white">
                       <CheckCircle2 className="w-4 h-4 text-[#22C55E] shrink-0" />
                       <span>{t('profile.requestSentWaiting')}</span>
@@ -717,7 +809,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                     type="button"
                     disabled={requestingVip}
                     onClick={handleRequestVip}
-                    className="w-full min-h-[46px] px-4 rounded-lg bg-[#22C55E] hover:opacity-90 disabled:opacity-60 text-white border border-[#22C55E] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-opacity"
+                    className="w-full min-h-[46px] px-4 rounded-lg bg-[#22C55E] hover:bg-[#1eb356] disabled:opacity-60 text-white border border-[#22C55E] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <Crown className="w-4 h-4 shrink-0" />
                     <span>
@@ -749,26 +841,26 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                     <button
                       type="button"
                       onClick={onStartTrial}
-                      className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-white border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="min-h-[44px] px-3 rounded-lg bg-[#23272C] hover:bg-[#3A3F45] text-amber-200 border border-amber-400/50 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                     >
-                      <Clock className="w-4 h-4 shrink-0" />
+                      <Clock className="w-4 h-4 text-amber-400 shrink-0" />
                       <span>{t('profile.startTrial')}</span>
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => onOpenUpgrade()}
-                    className={`min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
+                    className={`min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
                       vipStatus.trialUsed ? 'sm:col-span-2' : ''
                     }`}
                   >
-                    <Crown className="w-4 h-4 shrink-0" />
+                    <Crown className="w-4 h-4 text-amber-400 shrink-0" />
                     <span>{t('profile.viewBenefits')}</span>
                   </button>
                 </div>
 
                 {/* Telegram direct contact for payment / activation */}
-                <div className="pt-2 border-t border-[#3A3F45] space-y-2">
+                <div className="pt-2.5 border-t border-[#3A3F45] space-y-2">
                   <div className="text-[11px] text-[#9AA0A6]">
                     {t('profile.telegramPrompt')}
                   </div>
@@ -778,28 +870,30 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                       target="_blank"
                       rel="noopener noreferrer"
                       dir="ltr"
-                      className="min-h-[44px] px-3 rounded-lg bg-[#1F2328] hover:bg-[#3A3F45] border border-[#3A3F45] text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+                      className="min-h-[44px] px-3 rounded-lg bg-[#1F2328] hover:bg-[#232C38] border border-blue-500/40 hover:border-blue-400/70 text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition-colors"
                     >
-                      <Send className="w-3.5 h-3.5 shrink-0" />
-                      <span>@Varaleader</span>
+                      <Send className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                      <span className="truncate">@Varaleader</span>
+                      <ExternalLink className="w-3 h-3 text-[#9AA0A6] shrink-0" />
                     </a>
                     <a
                       href="https://t.me/mat4815"
                       target="_blank"
                       rel="noopener noreferrer"
                       dir="ltr"
-                      className="min-h-[44px] px-3 rounded-lg bg-[#1F2328] hover:bg-[#3A3F45] border border-[#3A3F45] text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+                      className="min-h-[44px] px-3 rounded-lg bg-[#1F2328] hover:bg-[#232C38] border border-blue-500/40 hover:border-blue-400/70 text-xs font-semibold text-white flex items-center justify-center gap-1.5 transition-colors"
                     >
-                      <Send className="w-3.5 h-3.5 shrink-0" />
-                      <span>@mat4815</span>
+                      <Send className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                      <span className="truncate">@mat4815</span>
+                      <ExternalLink className="w-3 h-3 text-[#9AA0A6] shrink-0" />
                     </a>
                   </div>
                 </div>
               </div>
-            )}
-          </section>
+            </section>
+          )}
 
-          {/* 3. Edit Account Section (Admin-approved change request + Password change) */}
+          {/* 6. Edit Account Section (Admin-approved change request + Password change) */}
           <section
             aria-labelledby="profile-edit-heading"
             className="rounded-xl bg-[#2A2E33] border border-[#3A3F45] p-4 space-y-4"
@@ -812,7 +906,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 </h2>
               </div>
               {isBuiltinAdmin && (
-                <span className="px-2 py-0.5 rounded bg-[#1F2328] border border-[#3A3F45] text-[10px] font-mono font-bold text-[#E8EAED]">
+                <span className="px-2 py-0.5 rounded bg-[#22C55E]/15 border border-[#22C55E]/45 text-[10px] font-mono font-bold text-[#86EFAC]">
                   {t('profile.adminTag')}
                 </span>
               )}

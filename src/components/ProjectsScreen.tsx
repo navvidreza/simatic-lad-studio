@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
+  BadgeCheck,
   ChevronLeft,
   ChevronRight,
   Crown,
@@ -19,6 +20,7 @@ import { getTemplateCopy, localizeNetworkTitle } from '../i18n/translations';
 
 interface ProjectsScreenProps {
   username: string;
+  isBuiltinAdmin?: boolean;
   projects: SavedProjectRecord[];
   vipStatus: VipAccessStatus;
   onCreateProject: (name: string) => void;
@@ -31,6 +33,7 @@ interface ProjectsScreenProps {
 
 export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({
   username,
+  isBuiltinAdmin,
   projects,
   vipStatus,
   onCreateProject,
@@ -48,6 +51,10 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({
     useState<SavedProjectRecord | null>(null);
 
   const hasVipAccess = vipStatus.effectiveVip;
+  const isAdminUser =
+    Boolean(isBuiltinAdmin) ||
+    ['navid', 'matin'].includes(username.trim().toLowerCase());
+  const isVerifiedAccount = isAdminUser || vipStatus.source === 'permanent';
   const atFreeLimit = !hasVipAccess && projects.length >= FREE_PROJECT_LIMIT;
   const avatarInitial = (username.trim()[0] || 'U').toUpperCase();
 
@@ -105,64 +112,82 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({
 
   return (
     <div className="h-full w-full max-w-full overflow-hidden flex flex-col bg-[#1F2328] text-[#E8EAED]">
-      {/* Top Header */}
+      {/* 1. Top Bar: Single Profile entry (start side: avatar + @username + verified badge) + Gold VIP / Neutral FREE badge */}
       <header className="pt-safe w-full shrink-0 bg-[#23272C] border-b border-[#3A3F45]">
-        <div className="w-full max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              type="button"
-              onClick={onOpenProfile}
-              aria-label={t('projects.openProfileAria')}
-              title={t('projects.profileTitle')}
-              className="w-11 h-11 rounded-full bg-[#3A3F45] hover:bg-[#464C54] border border-[#4A5058] flex items-center justify-center text-sm font-bold text-white shrink-0 cursor-pointer transition-colors"
-            >
-              <span>{avatarInitial}</span>
-            </button>
-            <div className="min-w-0">
-              <h1 dir="ltr" className="text-sm sm:text-base font-bold tracking-tight text-white truncate">
-                SIMATIC LAD Studio Mobile
-              </h1>
-              <p className="text-[11px] text-[#9AA0A6] truncate">
-                {t('projects.workspaceSubtitle')}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => onOpenUpgrade()}
-              className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-white border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer transition-colors"
-            >
-              <Crown className="w-4 h-4 text-[#E8EAED] shrink-0" />
-              <span>
-                {vipStatus.source === 'permanent'
-                  ? t('projects.vipActiveBadge')
-                  : vipStatus.trialActive
-                    ? t('projects.trialBadge', { days: vipStatus.remainingDays })
-                    : t('projects.upgradeVipBtn')}
+        <div className="w-full max-w-4xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2.5">
+          <button
+            type="button"
+            onClick={onOpenProfile}
+            aria-label={t('projects.openProfileAria')}
+            title={t('projects.profileTitle')}
+            className="min-h-[44px] flex items-center gap-2.5 min-w-0 rounded-xl pe-2 py-0.5 hover:bg-[#2A2E33] transition-colors cursor-pointer text-start group"
+          >
+            <span className="w-10 h-10 rounded-full bg-blue-500/20 border border-blue-400/70 shadow-[0_0_12px_-3px_rgba(59,130,246,0.45)] flex items-center justify-center text-sm font-bold text-blue-200 shrink-0 group-hover:border-blue-300 transition-colors">
+              {avatarInitial}
+            </span>
+            <span className="min-w-0 flex flex-col">
+              <span className="flex items-center gap-1 min-w-0">
+                <span
+                  dir="ltr"
+                  className="text-sm font-bold tracking-tight text-white truncate"
+                >
+                  @{username}
+                </span>
+                {isVerifiedAccount && (
+                  <BadgeCheck
+                    aria-hidden="true"
+                    className="w-4 h-4 text-blue-400 shrink-0"
+                  />
+                )}
               </span>
-            </button>
-          </div>
+              <span className="text-[11px] text-[#9AA0A6] truncate">
+                {t('projects.profileTitle')}
+              </span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenUpgrade()}
+            title={hasVipAccess ? t('projects.vipActiveBadge') : t('projects.upgradeVipBtn')}
+            className={`min-h-[38px] px-3 rounded-lg border text-xs font-mono font-bold flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer transition-colors ${
+              hasVipAccess
+                ? 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-400/70 text-amber-200 shadow-[0_0_14px_-4px_rgba(245,158,11,0.45)]'
+                : 'bg-[#2A2E33] hover:bg-[#3A3F45] border-[#3A3F45] text-[#9AA0A6] hover:text-white'
+            }`}
+          >
+            <Crown
+              className={`w-3.5 h-3.5 shrink-0 ${
+                hasVipAccess ? 'text-amber-400' : 'text-[#9AA0A6]'
+              }`}
+            />
+            <span>
+              {vipStatus.source === 'permanent'
+                ? t('projects.vipActiveBadge')
+                : vipStatus.trialActive
+                  ? t('projects.trialBadge', { days: vipStatus.remainingDays })
+                  : t('profile.vipBadgeFree')}
+            </span>
+          </button>
         </div>
       </header>
 
       {/* Main Projects Workspace */}
       <main className="flex-1 min-h-0 w-full overflow-y-auto overscroll-y-contain tia-scroll pb-safe">
-        <div className="w-full max-w-4xl mx-auto px-4 pt-6 pb-12 space-y-6">
-          {/* Primary Action + Section Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 text-[#9AA0A6]">
-                <FolderKanban className="w-4 h-4 text-[#E8EAED] shrink-0" />
-                <span className="text-xs font-semibold tracking-wide uppercase">
+        <div className="w-full max-w-4xl mx-auto px-4 pt-6 pb-10 space-y-6">
+          {/* 2. Heading Block + Prominent New Project Button */}
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-center gap-1.5 text-blue-300">
+                <FolderKanban className="w-3.5 h-3.5 shrink-0" />
+                <span className="text-[11px] font-bold tracking-wider uppercase">
                   {t('projects.sectionEyebrow')}
                 </span>
               </div>
-              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
                 {t('projects.heading')}
-              </h2>
-              <p className="text-xs sm:text-sm text-[#9AA0A6]">
+              </h1>
+              <p className="text-xs sm:text-sm text-[#9AA0A6] leading-snug">
                 {t('projects.subheading')}
               </p>
             </div>
@@ -170,10 +195,14 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({
             <button
               type="button"
               onClick={openCreateDialog}
-              className="min-h-[46px] px-5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-white border border-[#4A5058] text-sm font-bold flex items-center justify-center gap-2 transition-colors active:scale-[0.98] shrink-0 whitespace-nowrap cursor-pointer shadow-sm"
+              className={`min-h-[46px] px-5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-colors active:scale-[0.98] shrink-0 whitespace-nowrap cursor-pointer border ${
+                atFreeLimit
+                  ? 'bg-[#2A2E33] hover:bg-[#3A3F45] text-amber-200 border-amber-400/55'
+                  : 'bg-[#22C55E] hover:bg-[#1eb356] text-white border-[#22C55E] shadow-[0_0_16px_-5px_rgba(34,197,94,0.45)]'
+              }`}
             >
               {atFreeLimit ? (
-                <Lock className="w-4 h-4 shrink-0" />
+                <Lock className="w-4 h-4 text-amber-400 shrink-0" />
               ) : (
                 <Plus className="w-4 h-4 shrink-0" />
               )}
@@ -181,13 +210,29 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({
             </button>
           </div>
 
-          {/* Saved Projects List */}
+          {/* 3 & 4. Saved Projects Section + Project Cards */}
           <section aria-labelledby="saved-projects-heading" className="space-y-3">
-            <div className="flex items-center justify-between border-b border-[#3A3F45] pb-2">
-              <h3 id="saved-projects-heading" className="text-xs font-semibold text-[#E8EAED]">
-                {t('projects.savedHeading')}
-              </h3>
-              <span className="text-xs font-mono tabular-nums text-[#9AA0A6]">
+            <div className="flex items-center justify-between gap-2 border-b border-[#3A3F45] pb-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <h2 id="saved-projects-heading" className="text-xs font-bold text-white truncate">
+                  {t('projects.savedHeading')}
+                </h2>
+                <span
+                  dir="ltr"
+                  className="px-1.5 py-0.5 rounded bg-[#2A2E33] border border-[#3A3F45] text-[10px] font-mono font-bold text-[#E8EAED] tabular-nums shrink-0"
+                >
+                  {projects.length}
+                </span>
+              </div>
+              <span
+                className={`text-xs font-mono tabular-nums shrink-0 ${
+                  hasVipAccess
+                    ? 'text-amber-300'
+                    : atFreeLimit
+                      ? 'text-amber-300'
+                      : 'text-[#9AA0A6]'
+                }`}
+              >
                 {hasVipAccess
                   ? t('projects.unlimitedCount', {
                       count: projects.length,
@@ -202,12 +247,25 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({
 
             {projects.length === 0 ? (
               <div className="rounded-xl bg-[#2A2E33] border border-dashed border-[#4A5058] p-6 text-center space-y-3">
-                <p className="text-sm text-white font-medium">
-                  {t('projects.emptyTitle')}
-                </p>
-                <p className="text-xs text-[#9AA0A6]">
-                  {t('projects.emptyHint')}
-                </p>
+                <div className="w-10 h-10 rounded-lg bg-[#23272C] border border-[#3A3F45] flex items-center justify-center mx-auto">
+                  <FolderKanban className="w-5 h-5 text-[#9AA0A6]" />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm text-white font-semibold">
+                    {t('projects.emptyTitle')}
+                  </p>
+                  <p className="text-xs text-[#9AA0A6]">
+                    {t('projects.emptyHint')}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={openCreateDialog}
+                  className="min-h-[42px] px-4 rounded-lg bg-[#22C55E] hover:bg-[#1eb356] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Plus className="w-4 h-4 shrink-0" />
+                  <span>{t('projects.newProject')}</span>
+                </button>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -226,7 +284,7 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({
                   return (
                     <div
                       key={proj.id}
-                      className="w-full min-h-[76px] p-3.5 rounded-xl bg-[#2A2E33] border border-[#3A3F45] hover:border-[#5A6068] flex items-center justify-between gap-2.5 transition-colors"
+                      className="w-full min-h-[78px] p-3.5 rounded-xl bg-[#2A2E33] border border-[#3A3F45] hover:border-[#5A6068] flex items-center justify-between gap-2.5 transition-colors"
                     >
                       <button
                         type="button"
@@ -234,13 +292,13 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({
                         className="flex-1 min-w-0 min-h-[48px] text-start flex items-center justify-between gap-2 cursor-pointer group focus:outline-none"
                       >
                         <div className="min-w-0 space-y-1">
-                          <div className="text-sm font-bold text-white group-hover:text-[#E8EAED] truncate">
+                          <div className="text-sm font-bold text-white group-hover:text-blue-200 truncate transition-colors">
                             {proj.name}
                           </div>
                           <div className="text-xs text-[#E8EAED] truncate">
                             {subtitleText}
                           </div>
-                          <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-[#9AA0A6]">
+                          <div className="flex items-center flex-wrap gap-1.5 text-[11px] font-mono tabular-nums text-[#9AA0A6]">
                             <span>
                               {nwCount} {nwUnit}
                             </span>
@@ -260,7 +318,7 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({
                         onClick={() => setPendingDeleteProject(proj)}
                         aria-label={t('projects.deleteAria', { name: proj.name })}
                         title={t('projects.deleteTitle', { name: proj.name })}
-                        className="delete-button min-h-[44px] px-3 rounded-lg bg-[#EF4444] hover:opacity-90 text-white border border-[#EF4444] text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer transition-colors"
+                        className="delete-button min-h-[44px] px-3 rounded-lg bg-[#EF4444] hover:opacity-90 text-white border border-[#EF4444] text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer transition-opacity"
                       >
                         <Trash2 className="w-3.5 h-3.5 shrink-0" />
                         <span>{t('projects.delete')}</span>
@@ -272,17 +330,33 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({
             )}
           </section>
 
-          {/* Industrial Templates Library (VIP) */}
+          {/* 5. Industrial Templates Library (VIP) */}
           <section aria-labelledby="templates-library-heading" className="space-y-3">
-            <div className="flex items-center justify-between border-b border-[#3A3F45] pb-2">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-2 border-b border-[#3A3F45] pb-2">
+              <div className="flex items-center gap-2 min-w-0">
                 <Layers className="w-4 h-4 text-[#E8EAED] shrink-0" />
-                <h3 id="templates-library-heading" className="text-xs font-semibold text-[#E8EAED]">
+                <h2 id="templates-library-heading" className="text-xs font-bold text-white truncate">
                   {t('projects.templatesHeading')}
-                </h3>
+                </h2>
+                <span
+                  dir="ltr"
+                  className="px-1.5 py-0.5 rounded bg-[#2A2E33] border border-[#3A3F45] text-[10px] font-mono font-bold text-[#E8EAED] tabular-nums shrink-0"
+                >
+                  {INDUSTRIAL_TEMPLATES.length}
+                </span>
               </div>
-              <span className="px-2 py-0.5 rounded bg-[#2A2E33] border border-[#3A3F45] text-[10px] font-mono font-bold text-[#E8EAED] flex items-center gap-1">
-                {!hasVipAccess && <Lock className="w-3 h-3" />}
+              <span
+                className={`px-2 py-0.5 rounded border text-[10px] font-mono font-bold flex items-center gap-1 shrink-0 ${
+                  hasVipAccess
+                    ? 'bg-amber-500/15 border-amber-400/65 text-amber-300 shadow-[0_0_12px_-4px_rgba(245,158,11,0.4)]'
+                    : 'bg-[#2A2E33] border-[#3A3F45] text-[#9AA0A6]'
+                }`}
+              >
+                {hasVipAccess ? (
+                  <Crown className="w-3 h-3 text-amber-400 shrink-0" />
+                ) : (
+                  <Lock className="w-3 h-3 shrink-0" />
+                )}
                 <span>
                   {hasVipAccess ? t('projects.vipUnlocked') : t('projects.vipLocked')}
                 </span>
@@ -301,7 +375,7 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({
                     key={tpl.id}
                     type="button"
                     onClick={() => handleTemplateTap(tpl)}
-                    className="w-full min-h-[76px] p-3.5 rounded-xl bg-[#2A2E33] hover:bg-[#3A3F45]/70 border border-[#3A3F45] text-start flex items-start justify-between gap-3 transition-colors cursor-pointer"
+                    className="w-full min-h-[78px] p-3.5 rounded-xl bg-[#2A2E33] hover:bg-[#32373E] border border-[#3A3F45] hover:border-[#5A6068] text-start flex items-start justify-between gap-3 transition-colors cursor-pointer"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="text-sm font-bold text-white flex items-center gap-1.5">
@@ -311,19 +385,25 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({
                       <p className="text-xs text-[#9AA0A6] leading-snug">
                         {localized.summary}
                       </p>
-                      <div className="text-[11px] font-mono text-[#E8EAED]">
+                      <div className="text-[11px] font-mono text-[#E8EAED] tabular-nums">
                         {tpl.networks.length} {tplNwUnit}
                       </div>
                     </div>
-                    <span className="px-2 py-1 rounded-md bg-[#3A3F45] border border-[#4A5058] text-[11px] font-semibold text-[#E8EAED] shrink-0 flex items-center gap-1">
+                    <span
+                      className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold shrink-0 flex items-center gap-1 ${
+                        hasVipAccess
+                          ? 'bg-[#3A3F45] border-[#4A5058] text-white'
+                          : 'bg-[#1F2328] border-[#3A3F45] text-[#9AA0A6]'
+                      }`}
+                    >
                       {hasVipAccess ? (
                         <>
-                          <Plus className="w-3.5 h-3.5" />
+                          <Plus className="w-3.5 h-3.5 shrink-0" />
                           <span>{t('projects.useTemplate')}</span>
                         </>
                       ) : (
                         <>
-                          <Lock className="w-3 h-3" />
+                          <Lock className="w-3 h-3 shrink-0" />
                           <span>{t('projects.vipTag')}</span>
                         </>
                       )}
@@ -333,6 +413,16 @@ export const ProjectsScreen: React.FC<ProjectsScreenProps> = ({
               })}
             </div>
           </section>
+
+          {/* 6. Footer */}
+          <footer className="pt-5 border-t border-[#3A3F45]/75 text-center space-y-1">
+            <div dir="ltr" className="text-xs font-bold tracking-tight text-[#E8EAED]">
+              SIMATIC LAD Studio Mobile
+            </div>
+            <p className="text-[11px] text-[#9AA0A6]">
+              {t('projects.workspaceSubtitle')}
+            </p>
+          </footer>
         </div>
       </main>
 

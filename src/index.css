@@ -32,9 +32,43 @@
     overflow: hidden;
     overscroll-behavior: none;
     -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
     font-family: var(--font-sans);
     background-color: #1F2328;
     color: #E8EAED;
+  }
+
+  body *,
+  #root * {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  input,
+  textarea,
+  select,
+  [contenteditable],
+  body input,
+  body textarea,
+  body select,
+  body [contenteditable],
+  body [contenteditable] *,
+  #root input,
+  #root textarea,
+  #root select,
+  #root [contenteditable],
+  #root [contenteditable] * {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+
+  img,
+  a {
+    -webkit-user-drag: none;
   }
 }
 

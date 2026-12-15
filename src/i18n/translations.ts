@@ -625,6 +625,17 @@ const en = {
   'app.toastExportedAwl': 'Downloaded {filename}',
   'app.toastExportedAwlStlWarn':
     'Warning: network(s) {list} may stay STL in SIMATIC Manager',
+  'app.toastExportWeb': 'Downloading {filename} — check your browser downloads',
+  'app.toastExportNativeShare':
+    'Saved {filename} to {dir} — use the share sheet to save or send it',
+  'app.toastExportNativeSavedOnly': 'Saved {filename} to {dir}',
+  'app.toastExportAwlStlSuffix':
+    ' · Note: network(s) {list} may stay STL in SIMATIC Manager',
+  'app.toastExportFailed': 'Could not save {filename}: {reason}',
+  'app.exportDirDocuments': 'Documents',
+  'app.exportDirCache': 'App Cache',
+  'app.exportDirData': 'App Storage',
+  'app.shareDialogTitle': 'Save or share {filename}',
   'app.toastF8Blocked': 'F8 branch blocked by Siemens LAD rules.',
   'app.toastInsertBlocked': 'Placement blocked by Siemens LAD rules.',
   'app.toastUpdateBlocked': 'Update blocked by Siemens LAD rules.',
@@ -1274,6 +1285,17 @@ const fa: Record<TranslationKey, string> = {
   'app.toastExportedAwl': 'فایل {filename} دانلود شد',
   'app.toastExportedAwlStlWarn':
     'هشدار: شبکه‌های {list} ممکن است در SIMATIC Manager به‌صورت STL باقی بمانند',
+  'app.toastExportWeb': 'در حال دانلود {filename} — پوشه دانلود مرورگر را بررسی کنید',
+  'app.toastExportNativeShare':
+    'فایل {filename} در {dir} ذخیره شد — از پنجره اشتراک‌گذاری برای ذخیره یا ارسال استفاده کنید',
+  'app.toastExportNativeSavedOnly': 'فایل {filename} در {dir} ذخیره شد',
+  'app.toastExportAwlStlSuffix':
+    ' · توجه: شبکه‌های {list} ممکن است در SIMATIC Manager به‌صورت STL باقی بمانند',
+  'app.toastExportFailed': 'ذخیره فایل {filename} انجام نشد: {reason}',
+  'app.exportDirDocuments': 'پوشه Documents',
+  'app.exportDirCache': 'حافظه موقت برنامه (Cache)',
+  'app.exportDirData': 'فضای ذخیره برنامه (Data)',
+  'app.shareDialogTitle': 'ذخیره یا اشتراک‌گذاری {filename}',
   'app.toastF8Blocked': 'درج شاخه F8 طبق قوانین LAD زیمنس مجاز نیست.',
   'app.toastInsertBlocked': 'درج در این محل طبق قوانین LAD زیمنس مجاز نیست.',
   'app.toastUpdateBlocked': 'تغییر طبق قوانین LAD زیمنس مجاز نیست.',

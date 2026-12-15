@@ -85,6 +85,11 @@ import {
 } from './i18n/translations';
 import { exportLadderToPng, exportProgramToPdf } from './engine/exportUtils';
 import { generateAwlExport } from './engine/awlExport';
+import {
+  NativeSaveDirectory,
+  isolateLtr,
+  saveTextFile,
+} from './utils/saveExportFile';
 import { apiUrl } from './config';
 import {
   FREE_PROJECT_LIMIT,
@@ -166,7 +171,7 @@ function SimaticWorkspace({
   const [isEditMinimized, setIsEditMinimized] = useState<boolean>(false);
   const [isMenuMinimized, setIsMenuMinimized] = useState<boolean>(false);
   const [theme, setTheme] = useState<SchematicTheme>('dark');
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ msg: string; durationMs: number; seq: number } | null>(null);
   const [runBlockedBannerVisible, setRunBlockedBannerVisible] = useState<boolean>(false);
   const [runBlockedReason, setRunBlockedReason] = useState<'tap' | 'auto_stop'>('tap');
   const [highlightedNetworkId, setHighlightedNetworkId] = useState<string | null>(null);
@@ -222,14 +227,17 @@ function SimaticWorkspace({
     evaluateProgram(networks, memoryRef.current, 0, false)
   );
 
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
+  const toastSeqRef = useRef<number>(0);
+
+  const showToast = useCallback((msg: string, durationMs = 2600) => {
+    toastSeqRef.current += 1;
+    setToast({ msg, durationMs, seq: toastSeqRef.current });
   }, []);
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 2600);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setToast(null), toast.durationMs);
+    return () => clearTimeout(timer);
   }, [toast]);
 
   useEffect(() => {
@@ -1213,6 +1221,15 @@ function SimaticWorkspace({
     [commitProject, showToast, lang, t]
   );
 
+  const formatNativeDirLabel = useCallback(
+    (dir?: NativeSaveDirectory): string => {
+      if (dir === 'Cache') return t('app.exportDirCache');
+      if (dir === 'Data') return t('app.exportDirData');
+      return t('app.exportDirDocuments');
+    },
+    [t]
+  );
+
   const handleExportJSON = useCallback(() => {
     if (!hasVipAccess) {
       onOpenUpgrade(t('app.vipJsonReason'));
@@ -1222,17 +1239,34 @@ function SimaticWorkspace({
       ...history.present,
       words: { ...memoryRef.current.words },
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'simatic-lad-project.json';
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(t('app.toastExportedJson'));
-  }, [hasVipAccess, onOpenUpgrade, history.present, showToast, t]);
+    const filename = 'simatic-lad-project.json';
+    const content = JSON.stringify(payload, null, 2);
+    const ltrName = isolateLtr(filename);
+
+    void saveTextFile({
+      filename,
+      content,
+      mimeType: 'application/json',
+      shareTitle: filename,
+      shareText: filename,
+      shareDialogTitle: t('app.shareDialogTitle', { filename: ltrName }),
+    })
+      .then((res) => {
+        if (res.method === 'native') {
+          const dir = formatNativeDirLabel(res.directory);
+          const msg = res.shareOpened
+            ? t('app.toastExportNativeShare', { filename: ltrName, dir })
+            : t('app.toastExportNativeSavedOnly', { filename: ltrName, dir });
+          showToast(msg, 4800);
+        } else {
+          showToast(t('app.toastExportWeb', { filename: ltrName }), 4200);
+        }
+      })
+      .catch((err: unknown) => {
+        const reason = err instanceof Error ? err.message : String(err);
+        showToast(t('app.toastExportFailed', { filename: ltrName, reason }), 5000);
+      });
+  }, [hasVipAccess, onOpenUpgrade, history.present, formatNativeDirLabel, showToast, t]);
 
   const handleImportJSON = useCallback(
     (jsonText: string) => {
@@ -1302,25 +1336,49 @@ function SimaticWorkspace({
       networks,
       symbols,
     });
-    const blob = new Blob([result.content], {
-      type: 'text/plain;charset=us-ascii',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = result.filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const ltrName = isolateLtr(result.filename);
+    const stlSuffix =
+      result.stlNetworks.length > 0
+        ? t('app.toastExportAwlStlSuffix', {
+            list: result.stlNetworks.join(lang === 'fa' ? '، ' : ', '),
+          })
+        : '';
 
-    if (result.stlNetworks.length > 0) {
-      const list = result.stlNetworks.join(lang === 'fa' ? '، ' : ', ');
-      showToast(t('app.toastExportedAwlStlWarn', { list }));
-    } else {
-      showToast(t('app.toastExportedAwl', { filename: result.filename }));
-    }
-  }, [hasVipAccess, onOpenUpgrade, project.name, networks, symbols, lang, showToast, t]);
+    void saveTextFile({
+      filename: result.filename,
+      content: result.content,
+      mimeType: 'text/plain;charset=us-ascii',
+      shareTitle: result.filename,
+      shareText: result.filename,
+      shareDialogTitle: t('app.shareDialogTitle', { filename: ltrName }),
+    })
+      .then((res) => {
+        if (res.method === 'native') {
+          const dir = formatNativeDirLabel(res.directory);
+          const base = res.shareOpened
+            ? t('app.toastExportNativeShare', { filename: ltrName, dir })
+            : t('app.toastExportNativeSavedOnly', { filename: ltrName, dir });
+          showToast(`${base}${stlSuffix}`, 5200);
+        } else {
+          const base = t('app.toastExportWeb', { filename: ltrName });
+          showToast(`${base}${stlSuffix}`, 4600);
+        }
+      })
+      .catch((err: unknown) => {
+        const reason = err instanceof Error ? err.message : String(err);
+        showToast(t('app.toastExportFailed', { filename: ltrName, reason }), 5200);
+      });
+  }, [
+    hasVipAccess,
+    onOpenUpgrade,
+    project.name,
+    networks,
+    symbols,
+    lang,
+    formatNativeDirLabel,
+    showToast,
+    t,
+  ]);
 
   // Keyboard shortcuts (F8 branch, F9 extend, Ctrl+Z/Y undo/redo, Delete)
   useEffect(() => {
@@ -1577,9 +1635,9 @@ function SimaticWorkspace({
         <div
           role="status"
           aria-live="polite"
-          className="pointer-events-none fixed top-[82px] left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-24px)] px-3.5 py-1.5 rounded-lg bg-[#2A2E33]/95 border border-[#4A5058] text-xs font-medium text-[#E8EAED] shadow-lg text-center leading-snug"
+          className="pointer-events-none fixed top-[82px] left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-24px)] px-3.5 py-2 rounded-lg bg-[#2A2E33]/95 border border-[#4A5058] text-xs font-medium text-[#E8EAED] shadow-lg text-center leading-snug break-words"
         >
-          {toast}
+          {toast.msg}
         </div>
       )}
 

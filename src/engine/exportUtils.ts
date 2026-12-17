@@ -274,7 +274,7 @@ function drawElement(
   const pOut = isRunning && Boolean(power?.powerOut);
   const w = isBlockType(el.type) ? BOX_W : NODE_W;
   const green = '#22C55E';
-  const wireOff = '#5A6068';
+  const wireOff = '#4A5A6D';
   const strokeColor = active ? green : '#E8EAED';
 
   // Address + symbol above/below
@@ -288,7 +288,7 @@ function drawElement(
   const sym = topAddr ? symbols[topAddr] : '';
   if (sym) {
     ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillStyle = '#9AA0A6';
+    ctx.fillStyle = '#A7B0BC';
     ctx.fillText(sym.slice(0, 14), x + w / 2, wireY + 28);
   }
 
@@ -311,9 +311,9 @@ function drawElement(
     ctx.lineTo(x + w, wireY);
     ctx.stroke();
 
-    ctx.fillStyle = '#1F2328';
+    ctx.fillStyle = '#131922';
     ctx.fillRect(boxX, boxY, boxW, boxH);
-    ctx.strokeStyle = active ? green : '#9AA0A6';
+    ctx.strokeStyle = active ? green : '#A7B0BC';
     ctx.lineWidth = 2;
     ctx.strokeRect(boxX, boxY, boxW, boxH);
 
@@ -323,7 +323,7 @@ function drawElement(
 
     if (el.tv || el.presetValue !== undefined || el.in2) {
       ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillStyle = '#9AA0A6';
+      ctx.fillStyle = '#A7B0BC';
       const sub = el.tv || (el.presetValue !== undefined ? `PV:${el.presetValue}` : el.in2 || '');
       ctx.fillText(sub, x + w / 2, wireY + 15);
     }
@@ -409,7 +409,7 @@ function drawSeries(
   evaluation: EvaluationResult,
   isRunning: boolean
 ): void {
-  const wireOff = '#5A6068';
+  const wireOff = '#4A5A6D';
   let curX = startX;
 
   nodes.forEach((node, idx) => {
@@ -531,13 +531,13 @@ export async function exportLadderToPng(
   ctx.scale(scale, scale);
 
   // Dark SIMATIC grey-black background
-  ctx.fillStyle = '#1F2328';
+  ctx.fillStyle = '#131922';
   ctx.fillRect(0, 0, canvasW, canvasH);
 
   // Header bar
-  ctx.fillStyle = '#23272C';
+  ctx.fillStyle = '#19212C';
   ctx.fillRect(0, 0, canvasW, headerH);
-  ctx.strokeStyle = '#3A3F45';
+  ctx.strokeStyle = '#2B3644';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(0, headerH);
@@ -549,7 +549,7 @@ export async function exportLadderToPng(
   ctx.textAlign = 'left';
   ctx.fillText(`SIMATIC LAD Studio — ${projectName}`, 20, 26);
 
-  ctx.fillStyle = '#9AA0A6';
+  ctx.fillStyle = '#A7B0BC';
   ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.fillText(
     `${networks.length} Network${networks.length === 1 ? '' : 's'} · ${isRunning ? 'RUN' : 'STOP'} · ${new Date().toLocaleString()}`,
@@ -559,9 +559,9 @@ export async function exportLadderToPng(
 
   let y = headerH + 16;
   if (netLayouts.length === 0) {
-    ctx.fillStyle = '#2A2E33';
+    ctx.fillStyle = '#1E2733';
     ctx.fillRect(20, y, canvasW - 40, 80);
-    ctx.strokeStyle = '#3A3F45';
+    ctx.strokeStyle = '#2B3644';
     ctx.strokeRect(20, y, canvasW - 40, 80);
     ctx.fillStyle = '#E8EAED';
     ctx.font = '13px sans-serif';
@@ -573,13 +573,13 @@ export async function exportLadderToPng(
       const cardX = 16;
       const cardW = canvasW - 32;
 
-      ctx.fillStyle = '#2A2E33';
+      ctx.fillStyle = '#1E2733';
       ctx.fillRect(cardX, y, cardW, cardH);
-      ctx.strokeStyle = '#3A3F45';
+      ctx.strokeStyle = '#2B3644';
       ctx.lineWidth = 1;
       ctx.strokeRect(cardX, y, cardW, cardH);
 
-      ctx.fillStyle = '#23272C';
+      ctx.fillStyle = '#19212C';
       ctx.fillRect(cardX, y, cardW, netHeaderH);
       ctx.fillStyle = '#FFFFFF';
       ctx.font = 'bold 12px ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -590,7 +590,7 @@ export async function exportLadderToPng(
       const wireY = y + netHeaderH + netPadY + 26;
 
       // Left power rail
-      ctx.fillStyle = isRunning ? '#22C55E' : '#5A6068';
+      ctx.fillStyle = isRunning ? '#22C55E' : '#4A5A6D';
       ctx.fillRect(railX, y + netHeaderH + 10, 4, layout.contentH + 6);
 
       drawSeries(

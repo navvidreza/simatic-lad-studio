@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, Plus, X } from 'lucide-react';
 import { InputSwitchMode, PlcMemory } from '../types/plc';
 import { compareBitAddresses, parseBitAddress } from '../engine/plcEngine';
 import { useI18n } from '../i18n/LanguageContext';
+import { BACK_PRIORITY, useBackLayer } from '../utils/backStack';
 
 interface IORackProps {
   memory: PlcMemory;
@@ -19,6 +20,7 @@ interface IORackProps {
   onToggleMarker: (addr: string) => void;
   onSetWord: (wordAddr: string, value: number) => void;
   onSetAI0: (value: number) => void;
+  onSetAnalogChannel?: (channel: string, raw: number) => void;
   onAddCustomIO: (addr: string) => void;
   onRemoveCustomIO: (addr: string) => void;
 }
@@ -42,12 +44,14 @@ export const IORack: React.FC<IORackProps> = ({
   onToggleMarker,
   onSetWord,
   onSetAI0,
+  onSetAnalogChannel,
   onAddCustomIO,
   onRemoveCustomIO,
 }) => {
   const { t } = useI18n();
   const [bank, setBank] = useState<RackBank>('byte0');
   const [showAddForm, setShowAddForm] = useState(false);
+  useBackLayer(showAddForm, () => setShowAddForm(false), BACK_PRIORITY.inlineForm);
   const [draftAddr, setDraftAddr] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
   const [addedFeedback, setAddedFeedback] = useState<string | null>(null);
@@ -180,20 +184,20 @@ export const IORack: React.FC<IORackProps> = ({
         className={`min-w-[58px] min-h-[60px] px-1.5 py-1.5 rounded-md border flex flex-col items-center justify-between transition-all active:scale-[0.96] cursor-pointer touch-manipulation ${
           isOn
             ? 'io-on bg-[#22C55E] border-[#22C55E] text-white shadow-inner'
-            : 'bg-[#1F2328] hover:bg-[#2A2E33] border-[#3A3F45] text-[#9AA0A6]'
+            : 'bg-[#131922] hover:bg-[#1E2733] border-[#2B3644] text-[#A7B0BC]'
         }`}
       >
         <span
           className={`w-7 h-1.5 rounded-sm transition-colors ${
             isOn
               ? 'bg-white'
-              : 'bg-[#23272C] border border-[#3A3F45]'
+              : 'bg-[#19212C] border border-[#2B3644]'
           }`}
         />
         <span className={`text-xs font-mono font-bold tabular-nums leading-none ${isOn ? 'text-white' : 'text-[#E8EAED]'}`}>
           {addr}
         </span>
-        <span className={`text-[9px] font-mono truncate max-w-[52px] leading-none ${isOn ? 'text-white' : 'text-[#9AA0A6]'}`}>
+        <span className={`text-[9px] font-mono truncate max-w-[52px] leading-none ${isOn ? 'text-white' : 'text-[#A7B0BC]'}`}>
           {sym || (isOn ? 'ON' : 'OFF')}
         </span>
       </button>
@@ -209,20 +213,20 @@ export const IORack: React.FC<IORackProps> = ({
         className={`min-w-[58px] min-h-[60px] px-1.5 py-1.5 rounded-md border flex flex-col items-center justify-between ${
           isOn
             ? 'io-on bg-[#22C55E] border-[#22C55E] text-white'
-            : 'bg-[#1F2328] border-[#3A3F45] text-[#9AA0A6]'
+            : 'bg-[#131922] border-[#2B3644] text-[#A7B0BC]'
         }`}
       >
         <span
           className={`w-7 h-1.5 rounded-sm transition-colors ${
             isOn
               ? 'bg-white'
-              : 'bg-[#23272C] border border-[#3A3F45]'
+              : 'bg-[#19212C] border border-[#2B3644]'
           }`}
         />
         <span className={`text-xs font-mono font-bold tabular-nums leading-none ${isOn ? 'text-white' : 'text-[#E8EAED]'}`}>
           {addr}
         </span>
-        <span className={`text-[9px] font-mono truncate max-w-[52px] leading-none ${isOn ? 'text-white' : 'text-[#9AA0A6]'}`}>
+        <span className={`text-[9px] font-mono truncate max-w-[52px] leading-none ${isOn ? 'text-white' : 'text-[#A7B0BC]'}`}>
           {sym || (isOn ? 'HIGH' : 'LOW')}
         </span>
       </div>
@@ -240,21 +244,21 @@ export const IORack: React.FC<IORackProps> = ({
         aria-pressed={isOn}
         className={`min-w-[58px] min-h-[60px] px-1.5 py-1.5 rounded-md border flex flex-col items-center justify-between transition-all active:scale-[0.96] cursor-pointer ${
           isOn
-            ? 'bg-[#3A3F45] border-[#E8EAED] text-white'
-            : 'bg-[#1F2328] hover:bg-[#2A2E33] border-[#3A3F45] text-[#9AA0A6]'
+            ? 'bg-[#2B3644] border-[#E8EAED] text-white'
+            : 'bg-[#131922] hover:bg-[#1E2733] border-[#2B3644] text-[#A7B0BC]'
         }`}
       >
         <span
           className={`w-7 h-1.5 rounded-sm ${
             isOn
               ? 'bg-white'
-              : 'bg-[#23272C] border border-[#3A3F45]'
+              : 'bg-[#19212C] border border-[#2B3644]'
           }`}
         />
         <span className={`text-xs font-mono font-bold tabular-nums leading-none ${isOn ? 'text-white' : 'text-[#E8EAED]'}`}>
           {addr}
         </span>
-        <span className={`text-[9px] font-mono truncate max-w-[52px] leading-none ${isOn ? 'text-[#E8EAED]' : 'text-[#9AA0A6]'}`}>
+        <span className={`text-[9px] font-mono truncate max-w-[52px] leading-none ${isOn ? 'text-[#E8EAED]' : 'text-[#A7B0BC]'}`}>
           {sym || (isOn ? '1' : '0')}
         </span>
       </button>
@@ -284,7 +288,7 @@ export const IORack: React.FC<IORackProps> = ({
           onClick={() => onRemoveCustomIO(parsed.canonical)}
           aria-label={t('io.removeAria', { addr: parsed.canonical })}
           title={t('io.removeAria', { addr: parsed.canonical })}
-          className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] hover:text-white border border-[#4A5058] flex items-center justify-center shadow-md cursor-pointer z-10"
+          className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] hover:text-white border border-[#3D4C5E] flex items-center justify-center shadow-md cursor-pointer z-10"
         >
           <X className="w-3.5 h-3.5" />
         </button>
@@ -294,13 +298,13 @@ export const IORack: React.FC<IORackProps> = ({
 
   if (isMinimized) {
     return (
-      <div className="w-full shrink-0 bg-[#2A2E33] border-t border-[#3A3F45] select-none">
+      <div className="w-full shrink-0 bg-[#1E2733] border-t border-[#2B3644] select-none">
         <button
           type="button"
           onClick={onToggleMinimize}
           aria-expanded={false}
           aria-label={t('io.expandAria')}
-          className="w-full max-w-6xl mx-auto min-h-[44px] px-3 flex items-center justify-between gap-2 text-xs hover:bg-[#3A3F45]/60 active:bg-[#3A3F45] transition-colors cursor-pointer"
+          className="w-full max-w-6xl mx-auto min-h-[44px] px-3 flex items-center justify-between gap-2 text-xs hover:bg-[#2B3644]/60 active:bg-[#2B3644] transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-2 min-w-0">
             <span className="font-semibold text-white whitespace-nowrap">
@@ -319,7 +323,7 @@ export const IORack: React.FC<IORackProps> = ({
               Q ON:{activeOutputCount}
             </span>
             {extraMainAddrs.length > 0 && (
-              <span className="text-[10px] font-mono text-[#9AA0A6] truncate">
+              <span className="text-[10px] font-mono text-[#A7B0BC] truncate">
                 {t('io.extraCount', { count: extraMainAddrs.length })}
               </span>
             )}
@@ -334,12 +338,12 @@ export const IORack: React.FC<IORackProps> = ({
   }
 
   return (
-    <div className="w-full shrink-0 bg-[#2A2E33] border-t border-[#3A3F45] select-none">
+    <div className="w-full shrink-0 bg-[#1E2733] border-t border-[#2B3644] select-none">
       <div className="w-full max-w-6xl mx-auto">
         {/* Rack controls row: scrollable tabs/+ Add/Latch-Push + pinned Minimize (>=44px) */}
         <div className="px-2.5 pt-1.5 pb-1.5 flex items-center gap-1.5">
           <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            <div className="flex items-center gap-1 bg-[#23272C] p-0.5 rounded-lg border border-[#3A3F45] shrink-0">
+            <div className="flex items-center gap-1 bg-[#19212C] p-0.5 rounded-lg border border-[#2B3644] shrink-0">
               {(
                 [
                   { id: 'byte0', label: t('io.tab.byte0') },
@@ -354,8 +358,8 @@ export const IORack: React.FC<IORackProps> = ({
                   onClick={() => setBank(opt.id)}
                   className={`min-h-[44px] px-2.5 rounded-md text-[11px] font-mono font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     bank === opt.id
-                      ? 'bg-[#3A3F45] text-white border border-[#E8EAED]'
-                      : 'text-[#9AA0A6] hover:text-[#E8EAED] border border-transparent'
+                      ? 'bg-[#2B3644] text-white border border-[#E8EAED]'
+                      : 'text-[#A7B0BC] hover:text-[#E8EAED] border border-transparent'
                   }`}
                 >
                   {opt.label}
@@ -373,8 +377,8 @@ export const IORack: React.FC<IORackProps> = ({
               aria-expanded={showAddForm}
               className={`min-h-[44px] px-2.5 rounded-lg text-[11px] font-semibold border flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 showAddForm
-                  ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
-                  : 'bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border-[#4A5058]'
+                  ? 'bg-[#2B3644] text-white border-[#E8EAED]'
+                  : 'bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border-[#3D4C5E]'
               }`}
             >
               <Plus className="w-3.5 h-3.5 shrink-0" />
@@ -382,14 +386,14 @@ export const IORack: React.FC<IORackProps> = ({
             </button>
 
             {(bank === 'byte0' || bank === 'byte1') && (
-              <div className="flex items-center gap-1 bg-[#23272C] p-0.5 rounded-lg border border-[#3A3F45] shrink-0">
+              <div className="flex items-center gap-1 bg-[#19212C] p-0.5 rounded-lg border border-[#2B3644] shrink-0">
                 <button
                   type="button"
                   onClick={() => onChangeSwitchMode('latch')}
                   className={`min-h-[44px] px-2.5 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap border ${
                     switchMode === 'latch'
-                      ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
-                      : 'bg-[#3A3F45]/40 text-[#9AA0A6] hover:text-[#E8EAED] border-transparent'
+                      ? 'bg-[#2B3644] text-white border-[#E8EAED]'
+                      : 'bg-[#2B3644]/40 text-[#A7B0BC] hover:text-[#E8EAED] border-transparent'
                   }`}
                 >
                   {t('io.latch')}
@@ -399,8 +403,8 @@ export const IORack: React.FC<IORackProps> = ({
                   onClick={() => onChangeSwitchMode('momentary')}
                   className={`min-h-[44px] px-2.5 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap border ${
                     switchMode === 'momentary'
-                      ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
-                      : 'bg-[#3A3F45]/40 text-[#9AA0A6] hover:text-[#E8EAED] border-transparent'
+                      ? 'bg-[#2B3644] text-white border-[#E8EAED]'
+                      : 'bg-[#2B3644]/40 text-[#A7B0BC] hover:text-[#E8EAED] border-transparent'
                   }`}
                 >
                   {t('io.push')}
@@ -423,7 +427,7 @@ export const IORack: React.FC<IORackProps> = ({
             onClick={onToggleMinimize}
             aria-expanded={true}
             aria-label={t('io.minimizeAria')}
-            className="shrink-0 min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+            className="shrink-0 min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
           >
             <ChevronDown className="w-4 h-4 text-[#E8EAED] shrink-0" />
             <span>{t('inst.minimize')}</span>
@@ -450,11 +454,11 @@ export const IORack: React.FC<IORackProps> = ({
                 autoCapitalize="characters"
                 autoCorrect="off"
                 spellCheck={false}
-                className="flex-1 min-w-0 min-h-[44px] px-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] focus:border-[#E8EAED] focus:outline-none font-mono text-xs font-semibold text-white placeholder:text-[#9AA0A6]"
+                className="flex-1 min-w-0 min-h-[44px] px-3 rounded-lg bg-[#131922] border border-[#2B3644] focus:border-[#E8EAED] focus:outline-none font-mono text-xs font-semibold text-white placeholder:text-[#A7B0BC]"
               />
               <button
                 type="submit"
-                className="min-h-[44px] px-3.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-white border border-[#4A5058] text-xs font-semibold shrink-0 cursor-pointer"
+                className="min-h-[44px] px-3.5 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-white border border-[#3D4C5E] text-xs font-semibold shrink-0 cursor-pointer"
               >
                 {t('io.add')}
               </button>
@@ -466,7 +470,7 @@ export const IORack: React.FC<IORackProps> = ({
                   setAddedFeedback(null);
                 }}
                 aria-label={t('io.closeAddAria')}
-                className="min-h-[44px] min-w-[44px] rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] flex items-center justify-center shrink-0 cursor-pointer"
+                className="min-h-[44px] min-w-[44px] rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] flex items-center justify-center shrink-0 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -491,10 +495,10 @@ export const IORack: React.FC<IORackProps> = ({
               {/* Automatically shown program addresses (outside Byte 0) + user-added custom addresses */}
               {extraMainAddrs.length > 0 && (
                 <div className="overflow-x-auto tia-scroll">
-                  <div className="bg-[#23272C] border border-[#3A3F45] rounded-lg p-1.5 inline-flex flex-col gap-1 min-w-full">
+                  <div className="bg-[#19212C] border border-[#2B3644] rounded-lg p-1.5 inline-flex flex-col gap-1 min-w-full">
                     <div className="px-1 flex items-center justify-between text-[10px] font-mono text-[#E8EAED] font-semibold gap-3">
                       <span>{t('io.programCustomTitle', { count: extraMainAddrs.length })}</span>
-                      <span className="text-[#9AA0A6]">
+                      <span className="text-[#A7B0BC]">
                         {switchMode === 'latch' ? t('io.latch') : t('io.push')} ·{' '}
                         {isRunning ? t('topbar.run') : t('topbar.stop')}
                       </span>
@@ -509,10 +513,10 @@ export const IORack: React.FC<IORackProps> = ({
               {/* Standard Byte 0 DI + DO Rack */}
               <div className="overflow-x-auto tia-scroll">
                 <div className="flex items-stretch gap-3 min-w-max">
-                  <div className="bg-[#23272C] border border-[#3A3F45] rounded-lg p-1.5 flex flex-col gap-1">
+                  <div className="bg-[#19212C] border border-[#2B3644] rounded-lg p-1.5 flex flex-col gap-1">
                     <div className="px-1 flex items-center justify-between text-[10px] font-mono text-[#E8EAED] font-semibold gap-3">
                       <span>{t('io.diByte', { n: 0 })}</span>
-                      <span className="text-[#9AA0A6]">
+                      <span className="text-[#A7B0BC]">
                         {switchMode === 'latch' ? t('io.tapToggle') : t('io.tapHold')}
                       </span>
                     </div>
@@ -521,10 +525,10 @@ export const IORack: React.FC<IORackProps> = ({
                     </div>
                   </div>
 
-                  <div className="bg-[#23272C] border border-[#3A3F45] rounded-lg p-1.5 flex flex-col gap-1">
+                  <div className="bg-[#19212C] border border-[#2B3644] rounded-lg p-1.5 flex flex-col gap-1">
                     <div className="px-1 flex items-center justify-between text-[10px] font-mono text-[#E8EAED] font-semibold gap-3">
                       <span>{t('io.doByte', { n: 0 })}</span>
-                      <span className="text-[#9AA0A6]">
+                      <span className="text-[#A7B0BC]">
                         {isRunning ? t('io.livePiq') : t('io.stopZero')}
                       </span>
                     </div>
@@ -540,10 +544,10 @@ export const IORack: React.FC<IORackProps> = ({
           {bank === 'byte1' && (
             <div className="overflow-x-auto tia-scroll">
               <div className="flex items-stretch gap-3 min-w-max">
-                <div className="bg-[#23272C] border border-[#3A3F45] rounded-lg p-1.5 flex flex-col gap-1">
+                <div className="bg-[#19212C] border border-[#2B3644] rounded-lg p-1.5 flex flex-col gap-1">
                   <div className="px-1 flex items-center justify-between text-[10px] font-mono text-[#E8EAED] font-semibold gap-3">
                     <span>{t('io.diByte', { n: 1 })}</span>
-                    <span className="text-[#9AA0A6]">
+                    <span className="text-[#A7B0BC]">
                       {switchMode === 'latch' ? t('io.tapToggle') : t('io.tapHold')}
                     </span>
                   </div>
@@ -552,10 +556,10 @@ export const IORack: React.FC<IORackProps> = ({
                   </div>
                 </div>
 
-                <div className="bg-[#23272C] border border-[#3A3F45] rounded-lg p-1.5 flex flex-col gap-1">
+                <div className="bg-[#19212C] border border-[#2B3644] rounded-lg p-1.5 flex flex-col gap-1">
                   <div className="px-1 flex items-center justify-between text-[10px] font-mono text-[#E8EAED] font-semibold gap-3">
                     <span>{t('io.doByte', { n: 1 })}</span>
-                    <span className="text-[#9AA0A6]">
+                    <span className="text-[#A7B0BC]">
                       {isRunning ? t('io.livePiq') : t('io.stopZero')}
                     </span>
                   </div>
@@ -565,7 +569,7 @@ export const IORack: React.FC<IORackProps> = ({
                 </div>
 
                 {extraByte1TabAddrs.length > 0 && (
-                  <div className="bg-[#23272C] border border-[#3A3F45] rounded-lg p-1.5 flex flex-col gap-1">
+                  <div className="bg-[#19212C] border border-[#2B3644] rounded-lg p-1.5 flex flex-col gap-1">
                     <div className="px-1 flex items-center justify-between text-[10px] font-mono text-[#E8EAED] font-semibold">
                       <span>{t('io.extraCustomTitle')}</span>
                     </div>
@@ -580,10 +584,10 @@ export const IORack: React.FC<IORackProps> = ({
 
           {bank === 'markers' && (
             <div className="overflow-x-auto tia-scroll">
-              <div className="bg-[#23272C] border border-[#3A3F45] rounded-lg p-1.5 inline-flex flex-col gap-1 min-w-max">
+              <div className="bg-[#19212C] border border-[#2B3644] rounded-lg p-1.5 inline-flex flex-col gap-1 min-w-max">
                 <div className="px-1 flex items-center justify-between text-[10px] font-mono text-[#E8EAED] font-semibold">
                   <span>{t('io.markersHeader', { br: memory.br ? 1 : 0 })}</span>
-                  <span className="text-[#9AA0A6] ms-3">{t('io.tapForce')}</span>
+                  <span className="text-[#A7B0BC] ms-3">{t('io.tapForce')}</span>
                 </div>
                 <div dir="ltr" className="flex items-center gap-1.5 pt-1 pr-1.5">
                   {baseMarkerAddrs.map((addr) => renderAnyBitTile(addr))}
@@ -597,7 +601,7 @@ export const IORack: React.FC<IORackProps> = ({
             <div className="overflow-x-auto tia-scroll">
               <div className="flex items-stretch gap-3 min-w-max">
                 {/* Word Memory Registers MW0..MW8 + IW0 */}
-                <div className="bg-[#23272C] border border-[#3A3F45] rounded-lg p-1.5 flex flex-col gap-1">
+                <div className="bg-[#19212C] border border-[#2B3644] rounded-lg p-1.5 flex flex-col gap-1">
                   <div className="px-1 text-[10px] font-mono text-[#E8EAED] font-semibold">
                     {t('io.wordRegisters')}
                   </div>
@@ -605,7 +609,7 @@ export const IORack: React.FC<IORackProps> = ({
                     {WORD_ADDRS.map((mw) => (
                       <div
                         key={mw}
-                        className="flex flex-col items-center bg-[#2A2E33] border border-[#3A3F45] rounded-md px-1.5 py-1 min-w-[74px]"
+                        className="flex flex-col items-center bg-[#1E2733] border border-[#2B3644] rounded-md px-1.5 py-1 min-w-[74px]"
                       >
                         <label className="text-[10px] font-mono font-bold text-[#E8EAED] mb-0.5">
                           {mw}
@@ -614,32 +618,76 @@ export const IORack: React.FC<IORackProps> = ({
                           type="number"
                           value={memory.words[mw] ?? 0}
                           onChange={(e) => onSetWord(mw, parseFloat(e.target.value) || 0)}
-                          className="w-16 min-h-[36px] px-1.5 rounded bg-[#1F2328] border border-[#3A3F45] text-white font-mono text-xs font-bold text-center tabular-nums focus:outline-none focus:border-[#E8EAED]"
+                          className="w-16 min-h-[36px] px-1.5 rounded bg-[#131922] border border-[#2B3644] text-white font-mono text-xs font-bold text-center tabular-nums focus:outline-none focus:border-[#E8EAED]"
                         />
                       </div>
                     ))}
-                    <div className="flex flex-col items-center bg-[#2A2E33] border border-[#3A3F45] rounded-md px-1.5 py-1 min-w-[74px]">
+                    <div className="flex flex-col items-center bg-[#1E2733] border border-[#2B3644] rounded-md px-1.5 py-1 min-w-[74px]">
                       <label className="text-[10px] font-mono font-bold text-[#E8EAED] mb-0.5">
-                        IW0
+                        PIW0
                       </label>
                       <input
                         type="number"
                         value={memory.ai0}
                         onChange={(e) => onSetAI0(parseFloat(e.target.value) || 0)}
-                        className="w-16 min-h-[36px] px-1.5 rounded bg-[#1F2328] border border-[#3A3F45] text-white font-mono text-xs font-bold text-center tabular-nums focus:outline-none focus:border-[#E8EAED]"
+                        className="w-16 min-h-[36px] px-1.5 rounded bg-[#131922] border border-[#2B3644] text-white font-mono text-xs font-bold text-center tabular-nums focus:outline-none focus:border-[#E8EAED]"
+                      />
+                      <input
+                        type="range"
+                        min={0}
+                        max={27648}
+                        step={1}
+                        value={Math.min(27648, Math.max(0, memory.ai0 || 0))}
+                        onChange={(e) => onSetAI0(parseFloat(e.target.value) || 0)}
+                        className="w-16 mt-1 accent-emerald-400"
+                        aria-label="PIW0 slider"
                       />
                     </div>
+                    <div className="flex flex-col items-center bg-[#1E2733] border border-[#2B3644] rounded-md px-1.5 py-1 min-w-[74px]">
+                      <label className="text-[10px] font-mono font-bold text-[#E8EAED] mb-0.5">
+                        PIW2
+                      </label>
+                      <input
+                        type="number"
+                        value={memory.ai?.['PIW2'] ?? 0}
+                        onChange={(e) => onSetAnalogChannel?.('PIW2', parseFloat(e.target.value) || 0)}
+                        className="w-16 min-h-[36px] px-1.5 rounded bg-[#131922] border border-[#2B3644] text-white font-mono text-xs font-bold text-center tabular-nums focus:outline-none focus:border-[#E8EAED]"
+                      />
+                      <input
+                        type="range"
+                        min={0}
+                        max={27648}
+                        step={1}
+                        value={Math.min(27648, Math.max(0, memory.ai?.['PIW2'] ?? 0))}
+                        onChange={(e) => onSetAnalogChannel?.('PIW2', parseFloat(e.target.value) || 0)}
+                        className="w-16 mt-1 accent-emerald-400"
+                        aria-label="PIW2 slider"
+                      />
+                    </div>
+                    {(['PQW0', 'PQW2'] as const).map((ch) => (
+                      <div
+                        key={ch}
+                        className="flex flex-col items-center bg-[#19212C] border border-dashed border-[#2B3644] rounded-md px-1.5 py-1 min-w-[74px]"
+                      >
+                        <label className="text-[10px] font-mono font-bold text-[#A7B0BC] mb-0.5">
+                          {ch}
+                        </label>
+                        <span className="min-h-[36px] flex items-center text-white font-mono text-xs font-bold tabular-nums">
+                          {Math.round(memory.aq?.[ch] ?? 0)}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 </div>
 
                 {/* Active Timers & Counters Live Monitor */}
-                <div className="bg-[#23272C] border border-[#3A3F45] rounded-lg p-1.5 flex flex-col gap-1 min-w-[160px]">
+                <div className="bg-[#19212C] border border-[#2B3644] rounded-lg p-1.5 flex flex-col gap-1 min-w-[160px]">
                   <div className="px-1 text-[10px] font-mono text-[#E8EAED] font-semibold">
                     {t('io.activeTimersCounters')}
                   </div>
                   <div dir="ltr" className="flex items-center gap-1.5 flex-1">
                     {activeTimers.length === 0 && activeCounters.length === 0 ? (
-                      <span className="px-2 text-[11px] font-mono text-[#9AA0A6]">
+                      <span className="px-2 text-[11px] font-mono text-[#A7B0BC]">
                         {t('io.idleNoTC')}
                       </span>
                     ) : (
@@ -649,12 +697,12 @@ export const IORack: React.FC<IORackProps> = ({
                             key={k}
                             className={`px-2 py-1 rounded border font-mono text-[11px] tabular-nums ${
                               tmr.q
-                                ? 'bg-[#3A3F45] border-[#E8EAED] text-white'
-                                : 'bg-[#2A2E33] border-[#3A3F45] text-[#E8EAED]'
+                                ? 'bg-[#2B3644] border-[#E8EAED] text-white'
+                                : 'bg-[#1E2733] border-[#2B3644] text-[#E8EAED]'
                             }`}
                           >
                             <div className="font-bold">{k} · Q={tmr.q ? 1 : 0}</div>
-                            <div className="text-[10px] text-[#9AA0A6]">
+                            <div className="text-[10px] text-[#A7B0BC]">
                               ET {(tmr.etMs / 1000).toFixed(1)}s
                             </div>
                           </div>
@@ -664,12 +712,12 @@ export const IORack: React.FC<IORackProps> = ({
                             key={k}
                             className={`px-2 py-1 rounded border font-mono text-[11px] tabular-nums ${
                               c.q
-                                ? 'bg-[#3A3F45] border-[#E8EAED] text-white'
-                                : 'bg-[#2A2E33] border-[#3A3F45] text-[#E8EAED]'
+                                ? 'bg-[#2B3644] border-[#E8EAED] text-white'
+                                : 'bg-[#1E2733] border-[#2B3644] text-[#E8EAED]'
                             }`}
                           >
                             <div className="font-bold">{k} · Q={c.q ? 1 : 0}</div>
-                            <div className="text-[10px] text-[#9AA0A6]">
+                            <div className="text-[10px] text-[#A7B0BC]">
                               CV={c.cv} / PV={c.pv}
                             </div>
                           </div>

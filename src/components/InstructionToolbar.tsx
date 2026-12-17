@@ -81,12 +81,19 @@ const contactSvg = (text: string, slash = false) => (
   </svg>
 );
 
-const CATEGORIES: { id: InstructionCategory; labelKey: TranslationKey }[] = [
+// 'analog' uses an inline bilingual label until the coordinator adds an
+// 'inst.cat.analog' translation key (then it can switch to labelKey).
+const CATEGORIES: {
+  id: InstructionCategory;
+  labelKey?: TranslationKey;
+  label?: { fa: string; en: string };
+}[] = [
   { id: 'bit', labelKey: 'inst.cat.bit' },
   { id: 'timers', labelKey: 'inst.cat.timers' },
   { id: 'counters', labelKey: 'inst.cat.counters' },
   { id: 'compare', labelKey: 'inst.cat.compare' },
   { id: 'math', labelKey: 'inst.cat.math' },
+  { id: 'analog', label: { fa: 'آنالوگ', en: 'Analog' } },
   { id: 'move_jump', labelKey: 'inst.cat.move_jump' },
 ];
 
@@ -112,7 +119,7 @@ const INSTRUCTIONS: InstructionItem[] = [
   },
   {
     id: 'F9_CLOSE',
-    label: 'F9 Merge',
+    label: 'F9 Extend',
     category: 'bit',
     action: { kind: 'F9_CLOSE' },
     accent: true,
@@ -187,6 +194,17 @@ const INSTRUCTIONS: InstructionItem[] = [
   { id: 'BCD_I', label: 'BCD_I', category: 'math', action: { kind: 'ELEMENT', type: 'BCD_I' }, svg: boxSvg('BCD_I') },
   { id: 'I_BCD', label: 'I_BCD', category: 'math', action: { kind: 'ELEMENT', type: 'I_BCD' }, svg: boxSvg('I_BCD') },
 
+  // ================= ANALOG FBs (9 items) =================
+  { id: 'SCALE', label: 'SCALE', category: 'analog', action: { kind: 'ELEMENT', type: 'SCALE' }, svg: boxSvg('SCALE') },
+  { id: 'UNSCALE', label: 'UNSCALE', category: 'analog', action: { kind: 'ELEMENT', type: 'UNSCALE' }, svg: boxSvg('UNSCAL') },
+  { id: 'LIMIT', label: 'LIMIT', category: 'analog', action: { kind: 'ELEMENT', type: 'LIMIT' }, svg: boxSvg('LIMIT') },
+  { id: 'FILTER', label: 'FILTER', category: 'analog', action: { kind: 'ELEMENT', type: 'FILTER' }, svg: boxSvg('FILTER') },
+  { id: 'RAMP', label: 'RAMP', category: 'analog', action: { kind: 'ELEMENT', type: 'RAMP' }, svg: boxSvg('RAMP') },
+  { id: 'HYSTERESIS', label: 'HYST', category: 'analog', action: { kind: 'ELEMENT', type: 'HYSTERESIS' }, svg: boxSvg('HYST') },
+  { id: 'PID', label: 'PID', category: 'analog', action: { kind: 'ELEMENT', type: 'PID' }, svg: boxSvg('PID') },
+  { id: 'AVG', label: 'AVG', category: 'analog', action: { kind: 'ELEMENT', type: 'AVG' }, svg: boxSvg('AVG') },
+  { id: 'TOTALIZER', label: 'TOTAL', category: 'analog', action: { kind: 'ELEMENT', type: 'TOTALIZER' }, svg: boxSvg('TOTAL') },
+
   // ================= MOVE, WORD LOGIC & JUMP (9 items) =================
   { id: 'MOVE', label: 'MOVE', category: 'move_jump', action: { kind: 'ELEMENT', type: 'MOVE' }, svg: boxSvg('MOVE') },
   { id: 'WAND_W', label: 'WAND_W', category: 'move_jump', action: { kind: 'ELEMENT', type: 'WAND_W' }, svg: boxSvg('WAND') },
@@ -202,6 +220,7 @@ const INSTRUCTIONS: InstructionItem[] = [
 interface InstructionToolbarProps {
   onTrigger: (action: ToolbarAction) => void;
   selectedLabel: string;
+  f9Applicable?: boolean;
   deleteLabel?: string;
   onDeleteSelected?: () => void;
   isMinimized?: boolean;
@@ -211,30 +230,31 @@ interface InstructionToolbarProps {
 export const InstructionToolbar: React.FC<InstructionToolbarProps> = ({
   onTrigger,
   selectedLabel,
+  f9Applicable = false,
   deleteLabel,
   onDeleteSelected,
   isMinimized = false,
   onToggleMinimize,
 }) => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [activeCategory, setActiveCategory] = useState<InstructionCategory>('bit');
   const visibleItems = INSTRUCTIONS.filter((i) => i.category === activeCategory);
 
   if (isMinimized) {
     return (
-      <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] select-none">
+      <div className="w-full shrink-0 bg-[#19212C] border-t border-[#2B3644] select-none">
         <button
           type="button"
           onClick={onToggleMinimize}
           aria-expanded={false}
           aria-label={t('inst.expandAria')}
-          className="w-full max-w-6xl mx-auto min-h-[44px] px-3 flex items-center justify-between gap-2 text-xs hover:bg-[#3A3F45]/60 active:bg-[#3A3F45] transition-colors cursor-pointer"
+          className="w-full max-w-6xl mx-auto min-h-[44px] px-3 flex items-center justify-between gap-2 text-xs hover:bg-[#2B3644]/60 active:bg-[#2B3644] transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-2 min-w-0">
             <span className="font-semibold text-white whitespace-nowrap">
               {t('inst.panelTitle')}
             </span>
-            <span className="text-[11px] font-mono text-[#9AA0A6] truncate">
+            <span className="text-[11px] font-mono text-[#A7B0BC] truncate">
               {selectedLabel}
             </span>
           </div>
@@ -248,7 +268,7 @@ export const InstructionToolbar: React.FC<InstructionToolbarProps> = ({
   }
 
   return (
-    <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] select-none">
+    <div className="w-full shrink-0 bg-[#19212C] border-t border-[#2B3644] select-none">
       <div className="w-full max-w-6xl mx-auto">
         {/* Category selector strip + Delete (if active) + pinned top-end Minimize (>=44px) */}
         <div className="px-2.5 pt-1.5 pb-1 flex items-center gap-1.5">
@@ -262,11 +282,11 @@ export const InstructionToolbar: React.FC<InstructionToolbarProps> = ({
                   onClick={() => setActiveCategory(cat.id)}
                   className={`min-h-[44px] px-3 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
-                      : 'bg-[#2A2E33] text-[#9AA0A6] border-[#3A3F45] hover:text-[#E8EAED]'
+                      ? 'bg-[#2B3644] text-white border-[#E8EAED]'
+                      : 'bg-[#1E2733] text-[#A7B0BC] border-[#2B3644] hover:text-[#E8EAED]'
                   }`}
                 >
-                  {t(cat.labelKey)}
+                  {cat.labelKey ? t(cat.labelKey) : cat.label?.[lang === 'fa' ? 'fa' : 'en']}
                 </button>
               );
             })}
@@ -289,7 +309,7 @@ export const InstructionToolbar: React.FC<InstructionToolbarProps> = ({
               onClick={onToggleMinimize}
               aria-expanded={true}
               aria-label={t('inst.minimizeAria')}
-              className="shrink-0 min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+              className="shrink-0 min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
             >
               <ChevronDown className="w-4 h-4 text-[#E8EAED] shrink-0" />
               <span>{t('inst.minimize')}</span>
@@ -297,12 +317,12 @@ export const InstructionToolbar: React.FC<InstructionToolbarProps> = ({
           )}
         </div>
 
-        <div className="px-3 pb-1 flex items-center justify-between text-[10px] text-[#9AA0A6]">
+        <div className="px-3 pb-1 flex items-center justify-between text-[10px] text-[#A7B0BC]">
           <span className="truncate">
             {t('inst.insertInto')}{' '}
             <span className="font-mono text-[#E8EAED]">{selectedLabel}</span>
           </span>
-          <span className="text-[#9AA0A6] whitespace-nowrap shrink-0 ms-2">
+          <span className="text-[#A7B0BC] whitespace-nowrap shrink-0 ms-2">
             {t('inst.itemsScroll', { count: visibleItems.length })}
           </span>
         </div>
@@ -312,15 +332,24 @@ export const InstructionToolbar: React.FC<InstructionToolbarProps> = ({
           dir="ltr"
           className="flex items-center gap-1.5 px-2.5 pb-2 overflow-x-auto tia-scroll flex-nowrap"
         >
-          {visibleItems.map((item) => (
+          {visibleItems.map((item) => {
+            const disabled = item.id === 'F9_CLOSE' && !f9Applicable;
+            return (
             <button
               key={item.id}
               type="button"
+              disabled={disabled}
+              title={item.id === 'F9_CLOSE' ? t('inst.f9Hint') : undefined}
+              aria-label={item.id === 'F9_CLOSE' ? t('inst.f9Hint') : undefined}
               onClick={() => onTrigger(item.action)}
-              className={`min-h-[54px] min-w-[68px] px-2 py-1.5 rounded-lg border flex flex-col items-center justify-center gap-1 shrink-0 transition-colors active:scale-[0.96] cursor-pointer whitespace-nowrap ${
-                item.accent
-                  ? 'bg-[#3A3F45] hover:bg-[#464C54] border-[#5A6068] text-white'
-                  : 'bg-[#3A3F45] hover:bg-[#464C54] border-[#4A5058] text-[#E8EAED]'
+              className={`min-h-[54px] min-w-[68px] px-2 py-1.5 rounded-lg border flex flex-col items-center justify-center gap-1 shrink-0 transition-colors whitespace-nowrap ${
+                disabled
+                  ? 'bg-[#1E2733] border-[#2B3644] text-[#7E8B9C] opacity-45 cursor-not-allowed'
+                  : `active:scale-[0.96] cursor-pointer ${
+                      item.accent
+                        ? 'bg-[#2B3644] hover:bg-[#364455] border-[#4A5A6D] text-white'
+                        : 'bg-[#2B3644] hover:bg-[#364455] border-[#3D4C5E] text-[#E8EAED]'
+                    }`
               }`}
             >
               <div className={item.accent ? 'text-white' : 'text-[#E8EAED]'}>
@@ -328,7 +357,8 @@ export const InstructionToolbar: React.FC<InstructionToolbarProps> = ({
               </div>
               <span className="text-[11px] font-semibold leading-none">{item.label}</span>
             </button>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

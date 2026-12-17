@@ -16,6 +16,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { AuthSession, PendingSignupRecord } from '../types/plc';
+import { BACK_PRIORITY, useBackLayer } from '../utils/backStack';
 import { API_CONFIGURED, apiUrl } from '../config';
 import {
   clearPendingSignup,
@@ -23,7 +24,6 @@ import {
   registerLocalAccount,
   verifyLocalAccountLogin,
 } from '../engine/projectStorage';
-import { verifyBuiltinAccountLogin } from '../engine/offlineAuth';
 import { AuthBackdrop } from './AuthBackdrop';
 import { useI18n } from '../i18n/LanguageContext';
 import { translateServerMessage } from '../i18n/translations';
@@ -47,6 +47,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
   const [showForgotHelp, setShowForgotHelp] = useState(false);
+  useBackLayer(showForgotHelp, () => setShowForgotHelp(false), BACK_PRIORITY.inlineForm);
   const [forgotIdentifier, setForgotIdentifier] = useState('');
   const [isSubmittingForgot, setIsSubmittingForgot] = useState(false);
   const [forgotError, setForgotError] = useState<string | null>(null);
@@ -217,33 +218,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         return;
       }
 
-      // Offline fallback (APK / no server): built-in operator accounts
-      // navid / matin, verified locally against the scrypt hashes in
-      // offlineAuth.ts. Only runs when the server did not accept the
-      // login; a wrong password still fails the offline check.
-      const builtinMatch = await verifyBuiltinAccountLogin(trimmedUser, password);
-      if (builtinMatch) {
-        const canonicalKey = builtinMatch.username.trim().toLowerCase();
-        clearPendingSignup();
-        setPendingSignup(null);
-        onLoginSuccess(
-          {
-            username: builtinMatch.username,
-            accountKey: canonicalKey,
-            token: `offline_${builtinMatch.username}`,
-            isVip: Boolean(builtinMatch.isVip),
-            fullName: builtinMatch.username,
-            gmail: null,
-            vipRequested: false,
-            vipRequestedAt: null,
-            status: 'admin',
-            expiresAt: null,
-            isBuiltinAdmin: true,
-          },
-          rememberMe
-        );
-        return;
-      }
 
       // Local accounts are only a fallback when no API is configured
       // (local dev / same-origin build without the free API). When the
@@ -278,30 +252,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       );
       setPassword('');
     } catch {
-      // Offline fallback (APK / no server): built-in operator accounts.
-      const builtinMatch = await verifyBuiltinAccountLogin(trimmedUser, password);
-      if (builtinMatch) {
-        const canonicalKey = builtinMatch.username.trim().toLowerCase();
-        clearPendingSignup();
-        setPendingSignup(null);
-        onLoginSuccess(
-          {
-            username: builtinMatch.username,
-            accountKey: canonicalKey,
-            token: `offline_${builtinMatch.username}`,
-            isVip: Boolean(builtinMatch.isVip),
-            fullName: builtinMatch.username,
-            gmail: null,
-            vipRequested: false,
-            vipRequestedAt: null,
-            status: 'admin',
-            expiresAt: null,
-            isBuiltinAdmin: true,
-          },
-          rememberMe
-        );
-        return;
-      }
       if (!API_CONFIGURED) {
         const localMatch = verifyLocalAccountLogin(trimmedUser, password);
         if (localMatch) {
@@ -450,11 +400,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
 
   return (
-    <div className="relative min-h-[100dvh] w-full max-w-full overflow-x-hidden overflow-y-auto bg-[#1F2328] text-[#E8EAED] flex flex-col items-center justify-center px-4 py-8">
+    <div className="relative min-h-[100dvh] w-full max-w-full overflow-x-hidden overflow-y-auto bg-[#131922] text-[#E8EAED] flex flex-col items-center justify-center px-4 py-8">
       <AuthBackdrop />
 
       {/* Centred Frosted Glassmorphism Auth Card */}
-      <div className="relative z-10 w-full max-w-[390px] rounded-3xl bg-[#2A2E33]/80 backdrop-blur-xl border border-[#4A5058] shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden">
+      <div className="relative z-10 w-full max-w-[390px] rounded-3xl bg-[#1E2733]/80 backdrop-blur-xl border border-[#3D4C5E] shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden">
         {/* Subtle Brand Strip + Sign In / Sign Up Switcher */}
         <div className="px-6 pt-5 pb-1 space-y-3.5">
           <div
@@ -468,7 +418,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           <div
             role="tablist"
             aria-label={t('auth.modeAria')}
-            className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[#1F2328]/80 border border-[#3A3F45]"
+            className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[#131922]/80 border border-[#2B3644]"
           >
             <button
               type="button"
@@ -477,8 +427,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               onClick={() => handleModeSwitch('signin')}
               className={`min-h-[44px] rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                 mode === 'signin'
-                  ? 'bg-[#3A3F45] text-white border border-[#4A5058] shadow-sm'
-                  : 'text-[#9AA0A6] hover:text-[#E8EAED] border border-transparent'
+                  ? 'bg-[#2B3644] text-white border border-[#3D4C5E] shadow-sm'
+                  : 'text-[#A7B0BC] hover:text-[#E8EAED] border border-transparent'
               }`}
             >
               <LogIn className="w-3.5 h-3.5 shrink-0" />
@@ -491,8 +441,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               onClick={() => handleModeSwitch('signup')}
               className={`min-h-[44px] rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                 mode === 'signup'
-                  ? 'bg-[#3A3F45] text-white border border-[#4A5058] shadow-sm'
-                  : 'text-[#9AA0A6] hover:text-[#E8EAED] border border-transparent'
+                  ? 'bg-[#2B3644] text-white border border-[#3D4C5E] shadow-sm'
+                  : 'text-[#A7B0BC] hover:text-[#E8EAED] border border-transparent'
               }`}
             >
               <UserPlus className="w-3.5 h-3.5 shrink-0" />
@@ -529,7 +479,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                     }}
                     placeholder={t('auth.usernameOrGmailPlaceholder')}
                     disabled={isSubmitting}
-                    className="w-full min-h-[48px] ps-11 pe-4 rounded-full bg-[#1F2328]/75 border border-[#4A5058] focus:border-[#E8EAED] focus:bg-[#1F2328]/90 focus:outline-none text-sm text-white placeholder:text-[#9AA0A6] transition-colors text-start"
+                    className="w-full min-h-[48px] ps-11 pe-4 rounded-full bg-[#131922]/75 border border-[#3D4C5E] focus:border-[#E8EAED] focus:bg-[#131922]/90 focus:outline-none text-sm text-white placeholder:text-[#A7B0BC] transition-colors text-start"
                   />
                   <User className="w-4 h-4 text-[#E8EAED] absolute start-4 pointer-events-none" />
                 </div>
@@ -552,14 +502,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                     }}
                     placeholder={t('auth.passwordPlaceholder')}
                     disabled={isSubmitting}
-                    className="w-full min-h-[48px] ps-11 pe-12 rounded-full bg-[#1F2328]/75 border border-[#4A5058] focus:border-[#E8EAED] focus:bg-[#1F2328]/90 focus:outline-none text-sm text-white placeholder:text-[#9AA0A6] transition-colors text-start"
+                    className="w-full min-h-[48px] ps-11 pe-12 rounded-full bg-[#131922]/75 border border-[#3D4C5E] focus:border-[#E8EAED] focus:bg-[#131922]/90 focus:outline-none text-sm text-white placeholder:text-[#A7B0BC] transition-colors text-start"
                   />
                   <Lock className="w-4 h-4 text-[#E8EAED] absolute start-4 pointer-events-none" />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
-                    className="absolute end-1.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-[#9AA0A6] hover:text-white cursor-pointer"
+                    className="absolute end-1.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-[#A7B0BC] hover:text-white cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -578,7 +528,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="h-4 w-4 rounded border-[#4A5058] bg-[#1F2328] accent-[#E8EAED] cursor-pointer"
+                  className="h-4 w-4 rounded border-[#3D4C5E] bg-[#131922] accent-[#E8EAED] cursor-pointer"
                 />
                 <span>{t('auth.rememberMe')}</span>
               </label>
@@ -597,7 +547,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             </div>
 
             {showForgotHelp && (
-              <div className="rounded-2xl bg-[#1F2328]/85 border border-[#3A3F45] p-3.5 space-y-2.5 text-xs text-[#E8EAED]">
+              <div className="rounded-2xl bg-[#131922]/85 border border-[#2B3644] p-3.5 space-y-2.5 text-xs text-[#E8EAED]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-white">{t('auth.requestResetTitle')}</span>
                   <button
@@ -607,12 +557,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                       setForgotError(null);
                       setForgotSuccess(null);
                     }}
-                    className="text-[11px] text-[#9AA0A6] hover:text-white underline underline-offset-2 cursor-pointer"
+                    className="text-[11px] text-[#A7B0BC] hover:text-white underline underline-offset-2 cursor-pointer"
                   >
                     {t('auth.backToLogin')}
                   </button>
                 </div>
-                <p className="text-[11px] text-[#9AA0A6] leading-snug">
+                <p className="text-[11px] text-[#A7B0BC] leading-snug">
                   {t('auth.forgotHint')}
                 </p>
                 <div className="relative flex items-center">
@@ -640,14 +590,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                     }}
                     placeholder={t('auth.usernameOrGmailPlaceholder')}
                     disabled={isSubmittingForgot}
-                    className="w-full min-h-[44px] ps-10 pe-3.5 rounded-full bg-[#1F2328] border border-[#4A5058] focus:border-[#E8EAED] focus:outline-none text-xs text-white placeholder:text-[#9AA0A6] transition-colors text-start"
+                    className="w-full min-h-[44px] ps-10 pe-3.5 rounded-full bg-[#131922] border border-[#3D4C5E] focus:border-[#E8EAED] focus:outline-none text-xs text-white placeholder:text-[#A7B0BC] transition-colors text-start"
                   />
                   <KeyRound className="w-3.5 h-3.5 text-[#E8EAED] absolute start-3.5 pointer-events-none" />
                 </div>
                 {forgotError && (
                   <div
                     role="alert"
-                    className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#2A2E33] border border-[#EF4444]/60 text-[11px] font-medium text-white"
+                    className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#1E2733] border border-[#EF4444]/60 text-[11px] font-medium text-white"
                   >
                     <AlertCircle className="w-3.5 h-3.5 text-[#EF4444] shrink-0" />
                     <span>{forgotError}</span>
@@ -656,7 +606,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 {forgotSuccess && (
                   <div
                     role="status"
-                    className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#2A2E33] border border-[#22C55E]/60 text-[11px] font-medium text-white"
+                    className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#1E2733] border border-[#22C55E]/60 text-[11px] font-medium text-white"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E] shrink-0" />
                     <span>{forgotSuccess}</span>
@@ -666,7 +616,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                   type="button"
                   onClick={() => void handleForgotPasswordSubmit()}
                   disabled={isSubmittingForgot}
-                  className="w-full min-h-[44px] px-4 rounded-full bg-[#3A3F45] hover:bg-[#464C54] disabled:opacity-60 text-white border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  className="w-full min-h-[44px] px-4 rounded-full bg-[#2B3644] hover:bg-[#364455] disabled:opacity-60 text-white border border-[#3D4C5E] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <span>
                     {isSubmittingForgot ? t('auth.sendingRequest') : t('auth.sendRequestToAdmin')}
@@ -678,7 +628,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             {error && (
               <div
                 role="alert"
-                className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-[#1F2328]/90 border border-[#4A5058] text-xs font-medium text-white"
+                className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-[#131922]/90 border border-[#3D4C5E] text-xs font-medium text-white"
               >
                 <AlertCircle className="w-4 h-4 text-[#E8EAED] shrink-0" />
                 <span>{error}</span>
@@ -688,12 +638,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full min-h-[48px] px-6 rounded-full bg-[#3A3F45] hover:bg-[#464C54] disabled:opacity-60 text-white border border-[#4A5058] text-sm font-bold shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+              className="w-full min-h-[48px] px-6 rounded-full bg-[#2B3644] hover:bg-[#364455] disabled:opacity-60 text-white border border-[#3D4C5E] text-sm font-bold shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
             >
               <span>{isSubmitting ? t('auth.signingIn') : t('auth.loginBtn')}</span>
             </button>
 
-            <p className="text-center text-xs text-[#9AA0A6] pt-1">
+            <p className="text-center text-xs text-[#A7B0BC] pt-1">
               {t('auth.noAccount')}{' '}
               <button
                 type="button"
@@ -711,7 +661,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               <h1 className="text-2xl font-bold tracking-tight text-white text-center">
                 {t('auth.waitingTitle')}
               </h1>
-              <div className="rounded-2xl bg-[#1F2328]/80 border border-[#3A3F45] p-3.5 space-y-1.5">
+              <div className="rounded-2xl bg-[#131922]/80 border border-[#2B3644] p-3.5 space-y-1.5">
                 <div className="flex items-center gap-2 text-xs font-bold text-white">
                   <CheckCircle2 className="w-4 h-4 text-[#E8EAED] shrink-0" />
                   <span>{t('auth.registrationReceived')}</span>
@@ -726,7 +676,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               <button
                 type="button"
                 onClick={() => handleModeSwitch('signin', pendingSignup.gmail)}
-                className="w-full min-h-[48px] px-6 rounded-full bg-[#3A3F45] hover:bg-[#464C54] text-white border border-[#4A5058] text-sm font-bold shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+                className="w-full min-h-[48px] px-6 rounded-full bg-[#2B3644] hover:bg-[#364455] text-white border border-[#3D4C5E] text-sm font-bold shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
               >
                 <LogIn className="w-4 h-4 shrink-0" />
                 <span>{t('auth.goToSignIn')}</span>
@@ -739,7 +689,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 {t('auth.verifyGmailTitle')}
               </h1>
 
-              <div className="rounded-2xl bg-[#1F2328]/80 border border-[#3A3F45] p-3.5 space-y-1.5">
+              <div className="rounded-2xl bg-[#131922]/80 border border-[#2B3644] p-3.5 space-y-1.5">
                 <div className="flex items-center gap-2 text-xs font-bold text-white">
                   <CheckCircle2 className="w-4 h-4 text-[#E8EAED] shrink-0" />
                   <span>{t('auth.verifyQueued')}</span>
@@ -750,7 +700,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                     fullName: pendingSignup.fullName,
                   })}
                 </p>
-                <p className="text-[11px] text-[#9AA0A6] leading-snug pt-1 border-t border-[#3A3F45]">
+                <p className="text-[11px] text-[#A7B0BC] leading-snug pt-1 border-t border-[#2B3644]">
                   {t('auth.verifyPlaceholderNote')}
                 </p>
               </div>
@@ -777,7 +727,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                       if (verifyNotice) setVerifyNotice(null);
                     }}
                     placeholder={t('auth.enterCodePlaceholder')}
-                    className="w-full min-h-[48px] ps-11 pe-4 rounded-full bg-[#1F2328]/75 border border-[#4A5058] focus:border-[#E8EAED] focus:bg-[#1F2328]/90 focus:outline-none text-sm text-white placeholder:text-[#9AA0A6] font-mono tracking-widest text-start"
+                    className="w-full min-h-[48px] ps-11 pe-4 rounded-full bg-[#131922]/75 border border-[#3D4C5E] focus:border-[#E8EAED] focus:bg-[#131922]/90 focus:outline-none text-sm text-white placeholder:text-[#A7B0BC] font-mono tracking-widest text-start"
                   />
                 </div>
               </div>
@@ -785,7 +735,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               {verifyNotice && (
                 <div
                   role="status"
-                  className="flex items-start gap-2 px-3.5 py-2.5 rounded-2xl bg-[#1F2328]/90 border border-[#4A5058] text-xs text-[#E8EAED] leading-snug"
+                  className="flex items-start gap-2 px-3.5 py-2.5 rounded-2xl bg-[#131922]/90 border border-[#3D4C5E] text-xs text-[#E8EAED] leading-snug"
                 >
                   <AlertCircle className="w-4 h-4 text-[#E8EAED] shrink-0 mt-0.5" />
                   <span>{verifyNotice}</span>
@@ -794,7 +744,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
 
               <button
                 type="submit"
-                className="w-full min-h-[48px] px-6 rounded-full bg-[#3A3F45] hover:bg-[#464C54] text-white border border-[#4A5058] text-sm font-bold shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+                className="w-full min-h-[48px] px-6 rounded-full bg-[#2B3644] hover:bg-[#364455] text-white border border-[#3D4C5E] text-sm font-bold shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
               >
                 <span>{t('auth.verifyCodeBtn')}</span>
               </button>
@@ -803,7 +753,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 <button
                   type="button"
                   onClick={handleEditSignUp}
-                  className="min-h-[44px] px-3 rounded-full bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="min-h-[44px] px-3 rounded-full bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <BackIcon className="w-3.5 h-3.5 shrink-0" />
                   <span>{t('auth.newSignUpBtn')}</span>
@@ -811,7 +761,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 <button
                   type="button"
                   onClick={() => handleModeSwitch('signin', pendingSignup.gmail)}
-                  className="min-h-[44px] px-3 rounded-full bg-[#3A3F45] hover:bg-[#464C54] text-white border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="min-h-[44px] px-3 rounded-full bg-[#2B3644] hover:bg-[#364455] text-white border border-[#3D4C5E] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <LogIn className="w-3.5 h-3.5 shrink-0" />
                   <span>{t('auth.signIn')}</span>
@@ -844,7 +794,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                       if (signupError) setSignupError(null);
                     }}
                     placeholder={t('auth.fullNamePlaceholder')}
-                    className="w-full min-h-[48px] ps-11 pe-4 rounded-full bg-[#1F2328]/75 border border-[#4A5058] focus:border-[#E8EAED] focus:bg-[#1F2328]/90 focus:outline-none text-sm text-white placeholder:text-[#9AA0A6] transition-colors text-start"
+                    className="w-full min-h-[48px] ps-11 pe-4 rounded-full bg-[#131922]/75 border border-[#3D4C5E] focus:border-[#E8EAED] focus:bg-[#131922]/90 focus:outline-none text-sm text-white placeholder:text-[#A7B0BC] transition-colors text-start"
                   />
                 </div>
               </div>
@@ -869,10 +819,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                       if (signupError) setSignupError(null);
                     }}
                     placeholder={t('auth.signupUsernamePlaceholder')}
-                    className="w-full min-h-[48px] ps-11 pe-4 rounded-full bg-[#1F2328]/75 border border-[#4A5058] focus:border-[#E8EAED] focus:bg-[#1F2328]/90 focus:outline-none text-sm text-white placeholder:text-[#9AA0A6] font-mono transition-colors text-start"
+                    className="w-full min-h-[48px] ps-11 pe-4 rounded-full bg-[#131922]/75 border border-[#3D4C5E] focus:border-[#E8EAED] focus:bg-[#131922]/90 focus:outline-none text-sm text-white placeholder:text-[#A7B0BC] font-mono transition-colors text-start"
                   />
                 </div>
-                <p className="text-[11px] text-[#9AA0A6] leading-snug mt-1.5 px-4">
+                <p className="text-[11px] text-[#A7B0BC] leading-snug mt-1.5 px-4">
                   {t('auth.signupUsernameHint')}
                 </p>
               </div>
@@ -897,7 +847,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                       if (signupError) setSignupError(null);
                     }}
                     placeholder={t('auth.gmailPlaceholder')}
-                    className="w-full min-h-[48px] ps-11 pe-4 rounded-full bg-[#1F2328]/75 border border-[#4A5058] focus:border-[#E8EAED] focus:bg-[#1F2328]/90 focus:outline-none text-sm text-white placeholder:text-[#9AA0A6] font-mono transition-colors text-start"
+                    className="w-full min-h-[48px] ps-11 pe-4 rounded-full bg-[#131922]/75 border border-[#3D4C5E] focus:border-[#E8EAED] focus:bg-[#131922]/90 focus:outline-none text-sm text-white placeholder:text-[#A7B0BC] font-mono transition-colors text-start"
                   />
                 </div>
               </div>
@@ -919,7 +869,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                       if (signupError) setSignupError(null);
                     }}
                     placeholder={t('auth.createPasswordPlaceholder')}
-                    className="w-full min-h-[48px] ps-11 pe-12 rounded-full bg-[#1F2328]/75 border border-[#4A5058] focus:border-[#E8EAED] focus:bg-[#1F2328]/90 focus:outline-none text-sm text-white placeholder:text-[#9AA0A6] transition-colors text-start"
+                    className="w-full min-h-[48px] ps-11 pe-12 rounded-full bg-[#131922]/75 border border-[#3D4C5E] focus:border-[#E8EAED] focus:bg-[#131922]/90 focus:outline-none text-sm text-white placeholder:text-[#A7B0BC] transition-colors text-start"
                   />
                   <button
                     type="button"
@@ -927,7 +877,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                     aria-label={
                       showSignupPassword ? t('auth.hidePassword') : t('auth.showPassword')
                     }
-                    className="absolute end-1.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-[#9AA0A6] hover:text-white cursor-pointer"
+                    className="absolute end-1.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-[#A7B0BC] hover:text-white cursor-pointer"
                   >
                     {showSignupPassword ? (
                       <EyeOff className="w-4 h-4" />
@@ -942,7 +892,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             {signupError && (
               <div
                 role="alert"
-                className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-[#1F2328]/90 border border-[#4A5058] text-xs font-medium text-white"
+                className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-[#131922]/90 border border-[#3D4C5E] text-xs font-medium text-white"
               >
                 <AlertCircle className="w-4 h-4 text-[#E8EAED] shrink-0" />
                 <span>{signupError}</span>
@@ -952,12 +902,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             <button
               type="submit"
               disabled={isSigningUp}
-              className="w-full min-h-[48px] px-6 rounded-full bg-[#3A3F45] hover:bg-[#464C54] disabled:opacity-60 text-white border border-[#4A5058] text-sm font-bold shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+              className="w-full min-h-[48px] px-6 rounded-full bg-[#2B3644] hover:bg-[#364455] disabled:opacity-60 text-white border border-[#3D4C5E] text-sm font-bold shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
             >
               <span>{isSigningUp ? t('auth.creatingAccount') : t('auth.createAccountBtn')}</span>
             </button>
 
-            <p className="text-center text-xs text-[#9AA0A6] pt-0.5">
+            <p className="text-center text-xs text-[#A7B0BC] pt-0.5">
               {t('auth.haveAccount')}{' '}
               <button
                 type="button"

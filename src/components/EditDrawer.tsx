@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  AnalogParams,
   BoxPinKey,
   ElementNode,
   ElementType,
@@ -8,6 +9,7 @@ import {
 } from '../types/plc';
 import {
   ALL_COUNTER_TYPES,
+  ANALOG_TYPES,
   ALL_TIMER_TYPES,
   BranchClosingInfo,
   COMPARE_TYPES,
@@ -18,6 +20,8 @@ import {
   MATH_REAL_TYPES,
   S5_TIMER_BOX_TYPES,
   WORD_LOGIC_TYPES,
+  createDefaultElement,
+  getAnalogParams,
   getBoxPinLabel,
   getBoxPinSpec,
   getBoxPinSpecs,
@@ -71,6 +75,7 @@ interface EditDrawerProps {
   onOpenBranchF8: () => void;
   onAddParallelLeg: (branchId: string) => void;
   onExtendBranchF9: () => void;
+  f9Applicable?: boolean;
   onCloseBranchAt: (branchId: string, splitCount: number) => void;
   onUncloseBranch: (branchId: string) => void;
   onSelectBoxPin: (ownerId: string, pin: BoxPinKey | null) => void;
@@ -119,6 +124,7 @@ function getTypeFamily(type: ElementType): ElementType[] {
   if (MATH_INT_TYPES.includes(type)) return MATH_INT_TYPES;
   if (MATH_REAL_TYPES.includes(type)) return MATH_REAL_TYPES;
   if (MOVE_WORD_FAMILY.includes(type)) return MOVE_WORD_FAMILY;
+  if (ANALOG_TYPES.includes(type)) return ANALOG_TYPES;
   if (JUMP_TYPES.includes(type)) return JUMP_TYPES;
   return [type];
 }
@@ -176,6 +182,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
   onOpenBranchF8,
   onAddParallelLeg,
   onExtendBranchF9,
+  f9Applicable = false,
   onCloseBranchAt,
   onUncloseBranch,
   onSelectBoxPin,
@@ -204,7 +211,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
       onClick={onToggleMinimize}
       aria-expanded={true}
       aria-label={t('edit.minimizeAria')}
-      className="shrink-0 min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+      className="shrink-0 min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
     >
       <ChevronDown className="w-4 h-4 text-[#E8EAED] shrink-0" />
       <span>{t('inst.minimize')}</span>
@@ -227,19 +234,19 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               })
             : t('edit.inspector');
     return (
-      <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] select-none">
+      <div className="w-full shrink-0 bg-[#19212C] border-t border-[#2B3644] select-none">
         <button
           type="button"
           onClick={onToggleMinimize}
           aria-expanded={false}
           aria-label={t('edit.expandAria')}
-          className="w-full max-w-6xl mx-auto min-h-[44px] px-3 flex items-center justify-between gap-2 text-xs hover:bg-[#3A3F45]/60 active:bg-[#3A3F45] transition-colors cursor-pointer"
+          className="w-full max-w-6xl mx-auto min-h-[44px] px-3 flex items-center justify-between gap-2 text-xs hover:bg-[#2B3644]/60 active:bg-[#2B3644] transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-2 min-w-0">
             <span className="font-semibold text-white whitespace-nowrap">
               {t('edit.panelTitle')}
             </span>
-            <span className="text-[11px] font-mono text-[#9AA0A6] truncate">
+            <span className="text-[11px] font-mono text-[#A7B0BC] truncate">
               {summaryLabel}
             </span>
           </div>
@@ -254,9 +261,9 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
 
   if (!selectedNetwork) {
     return (
-      <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] px-3 py-2">
+      <div className="w-full shrink-0 bg-[#19212C] border-t border-[#2B3644] px-3 py-2">
         <div className="w-full max-w-6xl mx-auto flex items-center justify-between gap-2">
-          <span className="text-xs text-[#9AA0A6]">{t('edit.tapElementHint')}</span>
+          <span className="text-xs text-[#A7B0BC]">{t('edit.tapElementHint')}</span>
           {minimizeBtn}
         </div>
       </div>
@@ -267,14 +274,14 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
   if (!selectedElement && !selectedEmptyBranch && isBranchEndSelected && activeBranchClosingInfo) {
     const pinCtx = activeBranchClosingInfo.pinContext;
     return (
-      <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] max-h-[50dvh] overflow-y-auto tia-scroll">
+      <div className="w-full shrink-0 bg-[#19212C] border-t border-[#2B3644] max-h-[50dvh] overflow-y-auto tia-scroll">
         <div className="w-full max-w-6xl mx-auto px-3 py-2.5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="text-xs font-bold text-white font-mono">
                 {t('edit.branchClosingPoint')}
               </div>
-              <p className="text-[11px] text-[#9AA0A6] truncate">
+              <p className="text-[11px] text-[#A7B0BC] truncate">
                 {t('edit.networkSubtitle', {
                   index: selectedNetworkIndex + 1,
                   title: localizeNetworkTitle(selectedNetwork.title, selectedNetworkIndex + 1, lang),
@@ -288,7 +295,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
             <button
               type="button"
               onClick={() => onSelectBoxPin(pinCtx.owner.id, pinCtx.pin)}
-              className="w-full min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] border border-[#4A5058] text-xs font-semibold text-[#E8EAED] flex items-center justify-between gap-2 cursor-pointer"
+              className="w-full min-h-[44px] px-3 rounded-lg bg-[#2B3644] hover:bg-[#364455] border border-[#3D4C5E] text-xs font-semibold text-[#E8EAED] flex items-center justify-between gap-2 cursor-pointer"
             >
               <span className="flex items-center gap-1.5 truncate">
                 <BackChevron className="w-4 h-4 shrink-0 text-[#E8EAED]" />
@@ -300,7 +307,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                   })}
                 </span>
               </span>
-              <span className="text-[10px] font-mono text-[#9AA0A6] shrink-0">
+              <span className="text-[10px] font-mono text-[#A7B0BC] shrink-0">
                 {t('edit.pinRowBadge')}
               </span>
             </button>
@@ -318,7 +325,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
             <button
               type="button"
               onClick={() => onAddParallelLeg(activeBranchClosingInfo.branch.id)}
-              className="flex-1 min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex-1 min-h-[44px] px-3 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>{t('edit.addParallelLeg')}</span>
@@ -340,7 +347,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
   // Empty F8 Parallel Branch Slot Inspector
   if (!selectedElement && selectedEmptyBranch) {
     return (
-      <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] max-h-[50dvh] overflow-y-auto tia-scroll">
+      <div className="w-full shrink-0 bg-[#19212C] border-t border-[#2B3644] max-h-[50dvh] overflow-y-auto tia-scroll">
         <div className="w-full max-w-6xl mx-auto px-3 py-2.5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="text-xs font-bold text-white flex items-center gap-1.5 min-w-0">
@@ -358,7 +365,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               onClick={() =>
                 onSelectBoxPin(selectedEmptyBranch.pinOwner!.id, selectedEmptyBranch.pinName!)
               }
-              className="w-full min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] border border-[#4A5058] text-xs font-semibold text-[#E8EAED] flex items-center justify-between gap-2 cursor-pointer"
+              className="w-full min-h-[44px] px-3 rounded-lg bg-[#2B3644] hover:bg-[#364455] border border-[#3D4C5E] text-xs font-semibold text-[#E8EAED] flex items-center justify-between gap-2 cursor-pointer"
             >
               <span className="flex items-center gap-1.5 truncate">
                 <BackChevron className="w-4 h-4 shrink-0 text-[#E8EAED]" />
@@ -373,21 +380,21 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                   })}
                 </span>
               </span>
-              <span className="text-[10px] font-mono text-[#9AA0A6] shrink-0">
+              <span className="text-[10px] font-mono text-[#A7B0BC] shrink-0">
                 {t('edit.pinRowBadge')}
               </span>
             </button>
           )}
 
-          <div className="rounded-lg bg-[#2A2E33] border border-[#3A3F45] px-3 py-2.5 space-y-1">
-            <p className="text-[11px] text-[#9AA0A6]">{t('edit.emptyBranchHelp')}</p>
+          <div className="rounded-lg bg-[#1E2733] border border-[#2B3644] px-3 py-2.5 space-y-1">
+            <p className="text-[11px] text-[#A7B0BC]">{t('edit.emptyBranchHelp')}</p>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
               onClick={onOpenInstructionsForPin}
-              className="flex-1 min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex-1 min-h-[44px] px-3 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Layers className="w-4 h-4" />
               <span>{t('edit.chooseInstruction')}</span>
@@ -428,6 +435,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
       MATH_INT_TYPES.includes(el.type) ||
       MATH_REAL_TYPES.includes(el.type) ||
       WORD_LOGIC_TYPES.includes(el.type);
+    const isAnalog = ANALOG_TYPES.includes(el.type);
     const isWordBox = isCompare || isConvert || isMove || isBinaryMath;
     const isJumpOrLabel = JUMP_TYPES.includes(el.type);
     const hasEdgeBit =
@@ -445,7 +453,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
 
     // Determine valid operand tabs for single-operand + edge-bit elements
     const pinTabs: { id: PinTarget; label: string }[] = [];
-    if (!hasNoOperand && !isWordBox && !isJumpOrLabel && !isMultiPinBox) {
+    if (!hasNoOperand && !isWordBox && !isAnalog && !isJumpOrLabel && !isMultiPinBox) {
       if (!onlyEdgeBit) {
         pinTabs.push({ id: 'main', label: t('edit.mainTab', { value: el.address || '-' }) });
       }
@@ -526,6 +534,19 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
         patch.edgeBit = 'M1.0';
       }
       if (nextType === 'SAVE') patch.address = 'BR';
+      if (ANALOG_TYPES.includes(nextType)) {
+        const dflt = createDefaultElement(nextType);
+        patch.analog = { ...dflt.analog, ...(el.analog ?? {}) };
+        if (el.in1 === undefined) patch.in1 = dflt.in1;
+        if (nextType === 'PID' && el.in2 === undefined) patch.in2 = dflt.in2;
+        if (dflt.out !== undefined && el.out === undefined) patch.out = dflt.out;
+        if (nextType === 'HYSTERESIS') patch.out = undefined;
+        patch.address = dflt.address
+          ? /^[IQM]\d+\.[0-7]$/.test(el.address)
+            ? el.address
+            : dflt.address
+          : '';
+      }
       if (
         (MATH_INT_TYPES.includes(nextType) ||
           MATH_REAL_TYPES.includes(nextType) ||
@@ -545,11 +566,65 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
           ? Array.from({ length: 8 }, (_, i) => `C${addrByte * 8 + i}`)
           : Array.from({ length: 8 }, (_, bit) => `${addrBank}${addrByte}.${bit}`);
 
-    const summaryOperand = isWordBox
+    const summaryOperand = isAnalog
+      ? `${el.in1 || ''}${el.type === 'PID' && el.in2 ? `, PV ${el.in2}` : ''}${el.out ? ` → ${el.out}` : el.address ? ` → ${el.address}` : ''}`
+      : isWordBox
       ? `${el.in1 || 'MW0'}${el.in2 !== undefined ? `, ${el.in2}` : ''}${el.out ? ` → ${el.out}` : ''}`
       : onlyEdgeBit
         ? el.edgeBit || 'M1.0'
         : el.address || el.type;
+
+    // ---- Analog FB editor helpers (inline fa/en labels; no i18n keys needed) ----
+    const L = (fa: string, en: string) => (lang === 'fa' ? fa : en);
+    const analogPar: AnalogParams = getAnalogParams(el);
+    const patchAnalog = (patch: Partial<AnalogParams>) =>
+      onUpdateElement({ analog: { ...(el.analog ?? {}), ...patch } });
+    type AnalogNumKey =
+      | 'lo' | 'hi' | 'mn' | 'mx' | 'tauMs' | 'rateUp' | 'rateDown'
+      | 'kp' | 'tiMs' | 'tdMs' | 'manualValue' | 'samples';
+    const analogNumFields: { key: AnalogNumKey; label: string; step?: string }[] =
+      !isAnalog
+        ? []
+        : el.type === 'SCALE' || el.type === 'UNSCALE'
+          ? [
+              { key: 'lo', label: L('حد پایین LO_LIM', 'LO_LIM (low)') },
+              { key: 'hi', label: L('حد بالا HI_LIM', 'HI_LIM (high)') },
+            ]
+          : el.type === 'LIMIT'
+            ? [
+                { key: 'mn', label: L('حداقل MN', 'MN (min)') },
+                { key: 'mx', label: L('حداکثر MX', 'MX (max)') },
+              ]
+            : el.type === 'FILTER'
+              ? [{ key: 'tauMs', label: L('ثابت زمانی τ (ms)', 'Time constant τ (ms)') }]
+              : el.type === 'RAMP'
+                ? [
+                    { key: 'rateUp', label: L('نرخ افزایش (/s)', 'Ramp up rate (/s)') },
+                    { key: 'rateDown', label: L('نرخ کاهش (/s)', 'Ramp down rate (/s)') },
+                  ]
+                : el.type === 'HYSTERESIS'
+                  ? [
+                      { key: 'hi', label: L('آستانه روشن‌شدن ≥', 'Switch-on ≥') },
+                      { key: 'lo', label: L('آستانه خاموش‌شدن ≤', 'Switch-off ≤') },
+                    ]
+                  : el.type === 'PID'
+                    ? [
+                        { key: 'kp', label: L('بهره Kp', 'Gain Kp'), step: '0.1' },
+                        { key: 'tiMs', label: L('زمان انتگرال Ti (ms، ۰=خاموش)', 'Integral Ti (ms, 0=off)') },
+                        { key: 'tdMs', label: L('زمان مشتق Td (ms، ۰=خاموش)', 'Derivative Td (ms, 0=off)') },
+                        { key: 'lo', label: L('حد پایین خروجی %', 'Output low %') },
+                        { key: 'hi', label: L('حد بالای خروجی %', 'Output high %') },
+                        { key: 'manualValue', label: L('خروجی دستی %', 'Manual output %') },
+                      ]
+                    : el.type === 'AVG'
+                      ? [{ key: 'samples', label: L('تعداد نمونه N', 'Samples N') }]
+                      : [];
+    const analogInLabel =
+      el.type === 'SCALE'
+        ? L('ورودی خام IN (PIW)', 'Raw input IN (PIW)')
+        : el.type === 'PID'
+          ? L('نقطه تنظیم SP', 'Setpoint SP')
+          : L('ورودی IN', 'Input IN');
 
     const activePinSpec =
       isMultiPinBox && activeBoxPin ? getBoxPinSpec(el.type, activeBoxPin) : undefined;
@@ -558,19 +633,19 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
     const activePinFlatElements = showingBoxPinTab ? collectFlatElements(activePinRow) : [];
 
     return (
-      <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] max-h-[50dvh] overflow-y-auto tia-scroll">
+      <div className="w-full shrink-0 bg-[#19212C] border-t border-[#2B3644] max-h-[50dvh] overflow-y-auto tia-scroll">
         <div className="w-full max-w-6xl mx-auto px-3 py-2.5 space-y-3">
           {/* Header, Delete & pinned Minimize */}
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="text-xs font-bold text-white flex items-center gap-2">
                 <span className="font-mono text-white">{el.type}</span>
-                <span className="text-[#9AA0A6]">·</span>
+                <span className="text-[#A7B0BC]">·</span>
                 <span dir="ltr" className="font-mono text-[#E8EAED] truncate">
                   {summaryOperand}
                 </span>
               </div>
-              <p className="text-[11px] text-[#9AA0A6] truncate">
+              <p className="text-[11px] text-[#A7B0BC] truncate">
                 {t('edit.networkSubtitle', {
                   index: selectedNetworkIndex + 1,
                   title: localizeNetworkTitle(selectedNetwork.title, selectedNetworkIndex + 1, lang),
@@ -597,7 +672,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               onClick={() =>
                 onSelectBoxPin(pinParentContext.owner.id, pinParentContext.pin)
               }
-              className="w-full min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] border border-[#4A5058] text-xs font-semibold text-[#E8EAED] flex items-center justify-between gap-2 cursor-pointer"
+              className="w-full min-h-[44px] px-3 rounded-lg bg-[#2B3644] hover:bg-[#364455] border border-[#3D4C5E] text-xs font-semibold text-[#E8EAED] flex items-center justify-between gap-2 cursor-pointer"
             >
               <span className="flex items-center gap-1.5 truncate">
                 <BackChevron className="w-4 h-4 shrink-0 text-[#E8EAED]" />
@@ -609,7 +684,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                   })}
                 </span>
               </span>
-              <span className="text-[10px] font-mono text-[#9AA0A6] shrink-0">
+              <span className="text-[10px] font-mono text-[#A7B0BC] shrink-0">
                 {t('edit.pinRowBadge')}
               </span>
             </button>
@@ -617,14 +692,14 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
 
           {/* Generalized Main + Pin Tabs for ALL multi-pin boxes (SR/RS, Timers, Counters) */}
           {isMultiPinBox && (
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar bg-[#1F2328] p-1 rounded-lg border border-[#3A3F45]">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar bg-[#131922] p-1 rounded-lg border border-[#2B3644]">
               <button
                 type="button"
                 onClick={() => onSelectBoxPin(el.id, null)}
                 className={`flex-1 min-h-[44px] px-2.5 rounded-md font-mono text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
                   !showingBoxPinTab
-                    ? 'bg-[#3A3F45] text-white border-[#E8EAED]/60'
-                    : 'bg-transparent text-[#9AA0A6] hover:text-[#E8EAED] border-transparent'
+                    ? 'bg-[#2B3644] text-white border-[#E8EAED]/60'
+                    : 'bg-transparent text-[#A7B0BC] hover:text-[#E8EAED] border-transparent'
                 }`}
               >
                 {t('edit.mainTab', { value: el.address })}
@@ -639,8 +714,8 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                     onClick={() => onSelectBoxPin(el.id, spec.key)}
                     className={`flex-1 min-h-[44px] px-2.5 rounded-md font-mono text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
                       isActive
-                        ? 'bg-[#3A3F45] text-white border-[#E8EAED]/60'
-                        : 'bg-transparent text-[#9AA0A6] hover:text-[#E8EAED] border-transparent'
+                        ? 'bg-[#2B3644] text-white border-[#E8EAED]/60'
+                        : 'bg-transparent text-[#A7B0BC] hover:text-[#E8EAED] border-transparent'
                     }`}
                   >
                     {t('edit.pinTab', { label: spec.label, count })}
@@ -653,7 +728,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
           {/* Generalized Multi-Pin Box Active Pin Row Builder Panel */}
           {showingBoxPinTab && activePinSpec && (
             <div className="space-y-2.5">
-              <div className="rounded-lg bg-[#2A2E33] border border-[#3A3F45] px-3 py-2 space-y-1">
+              <div className="rounded-lg bg-[#1E2733] border border-[#2B3644] px-3 py-2 space-y-1">
                 <div className="text-xs font-semibold text-white">
                   {t('edit.pinRowHeader', {
                     label: activePinSpec.label,
@@ -666,14 +741,14 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                 >
                   {summarizePinExpression(activePinRow, t('edit.emptyPinExpr'))}
                 </p>
-                <p className="text-[11px] text-[#9AA0A6]">{t('edit.pinInsertHelp')}</p>
+                <p className="text-[11px] text-[#A7B0BC]">{t('edit.pinInsertHelp')}</p>
               </div>
 
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                 <button
                   type="button"
                   onClick={() => onInsertIntoPin('NO')}
-                  className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] font-mono text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[44px] px-3 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] font-mono text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>NO</span>
@@ -681,7 +756,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => onInsertIntoPin('NC')}
-                  className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] font-mono text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[44px] px-3 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] font-mono text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>NC</span>
@@ -689,7 +764,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                 <button
                   type="button"
                   onClick={onOpenBranchF8}
-                  className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[44px] px-3 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <GitBranch className="w-4 h-4" />
                   <span>{t('edit.f8OrBranch')}</span>
@@ -697,7 +772,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                 <button
                   type="button"
                   onClick={onOpenInstructionsForPin}
-                  className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[44px] px-3 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Layers className="w-4 h-4" />
                   <span>{t('edit.allInstructions')}</span>
@@ -706,7 +781,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => onClearBoxPin(el.id, activePinSpec.key)}
-                    className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="min-h-[44px] px-3 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>{t('edit.clearPin')}</span>
@@ -716,7 +791,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
 
               {activePinFlatElements.length > 0 && (
                 <div className="space-y-1">
-                  <span className="text-[11px] font-medium text-[#9AA0A6]">
+                  <span className="text-[11px] font-medium text-[#A7B0BC]">
                     {t('edit.pinElementsHint', { label: activePinSpec.label })}
                   </span>
                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -725,13 +800,13 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                       return (
                         <div
                           key={child.id}
-                          className="inline-flex items-stretch rounded-lg overflow-hidden border border-[#4A5058] bg-[#3A3F45]"
+                          className="inline-flex items-stretch rounded-lg overflow-hidden border border-[#3D4C5E] bg-[#2B3644]"
                         >
                           <button
                             type="button"
                             onClick={() => onSelectChildInPin(child.id, el.id, activePinSpec.key)}
                             dir="ltr"
-                            className="min-h-[44px] px-3 hover:bg-[#464C54] font-mono text-xs font-semibold text-[#E8EAED] cursor-pointer"
+                            className="min-h-[44px] px-3 hover:bg-[#364455] font-mono text-xs font-semibold text-[#E8EAED] cursor-pointer"
                           >
                             {child.type} {child.address || child.in1 || child.edgeBit || ''}
                           </button>
@@ -759,7 +834,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               <button
                 type="button"
                 onClick={onOpenBranchF8}
-                className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[44px] px-3 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <GitBranch className="w-4 h-4" />
                 <span>{t('edit.f8Branch')}</span>
@@ -769,7 +844,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => onAddParallelLeg(parentBranchId)}
-                  className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[44px] px-3 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>{t('edit.addLeg')}</span>
@@ -779,8 +854,14 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               {parentBranchId && (
                 <button
                   type="button"
+                  disabled={!f9Applicable}
+                  title={t('inst.f9Hint')}
                   onClick={onExtendBranchF9}
-                  className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  className={`min-h-[44px] px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                    f9Applicable
+                      ? 'bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border-[#3D4C5E] cursor-pointer'
+                      : 'bg-[#1E2733] text-[#7E8B9C] border-[#2B3644] opacity-45 cursor-not-allowed'
+                  }`}
                 >
                   <GitMerge className="w-4 h-4" />
                   <span>{t('edit.f9Extend')}</span>
@@ -792,7 +873,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                   type="button"
                   onClick={() => onMoveElement('left')}
                   aria-label={t('edit.moveLeftAria')}
-                  className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] flex items-center justify-center shrink-0 cursor-pointer"
+                  className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] flex items-center justify-center shrink-0 cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" />
                 </button>
@@ -800,7 +881,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                   type="button"
                   onClick={() => onMoveElement('right')}
                   aria-label={t('edit.moveRightAria')}
-                  className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] flex items-center justify-center shrink-0 cursor-pointer"
+                  className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] flex items-center justify-center shrink-0 cursor-pointer"
                 >
                   <ArrowRight className="w-4 h-4" />
                 </button>
@@ -822,7 +903,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
           {/* Instruction Type Switcher (hidden when a box pin tab is active) */}
           {!showingBoxPinTab && (
             <div className="space-y-1">
-              <label className="text-[11px] font-medium text-[#9AA0A6]">
+              <label className="text-[11px] font-medium text-[#A7B0BC]">
                 {t('edit.instructionType')}
               </label>
               <div dir="ltr" className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -833,8 +914,8 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                     onClick={() => handleTypeSwitch(choice)}
                     className={`min-h-[44px] min-w-[54px] px-2.5 rounded-lg font-mono text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       el.type === choice
-                        ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
-                        : 'bg-[#2A2E33] text-[#9AA0A6] border-[#3A3F45] hover:bg-[#3A3F45] hover:text-[#E8EAED]'
+                        ? 'bg-[#2B3644] text-white border-[#E8EAED]'
+                        : 'bg-[#1E2733] text-[#A7B0BC] border-[#2B3644] hover:bg-[#2B3644] hover:text-[#E8EAED]'
                     }`}
                   >
                     {choice}
@@ -848,7 +929,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
           {isJumpOrLabel && (
             <div className="space-y-2">
               <div>
-                <label className="block text-[11px] text-[#9AA0A6] mb-1">
+                <label className="block text-[11px] text-[#A7B0BC] mb-1">
                   {el.type === 'LBL' ? t('edit.targetLabelName') : t('edit.jumpDestLabel')}
                 </label>
                 <input
@@ -857,7 +938,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                   value={el.address}
                   onChange={(e) => onUpdateElement({ address: normalizeAddress(e.target.value) })}
                   placeholder="LBL1"
-                  className="w-full min-h-[44px] px-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] text-white placeholder:text-[#9AA0A6] font-mono text-sm font-semibold focus:outline-none focus:border-[#E8EAED]"
+                  className="w-full min-h-[44px] px-3 rounded-lg bg-[#131922] border border-[#2B3644] text-white placeholder:text-[#A7B0BC] font-mono text-sm font-semibold focus:outline-none focus:border-[#E8EAED]"
                 />
               </div>
               <div dir="ltr" className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -868,8 +949,8 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                     onClick={() => onUpdateElement({ address: lbl })}
                     className={`min-h-[44px] px-3 rounded-lg font-mono text-xs font-semibold border shrink-0 cursor-pointer ${
                       el.address === lbl
-                        ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
-                        : 'bg-[#2A2E33] hover:bg-[#3A3F45] text-[#E8EAED] border-[#3A3F45]'
+                        ? 'bg-[#2B3644] text-white border-[#E8EAED]'
+                        : 'bg-[#1E2733] hover:bg-[#2B3644] text-[#E8EAED] border-[#2B3644]'
                     }`}
                   >
                     {lbl}
@@ -884,7 +965,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
             <div className="space-y-2">
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[11px] text-[#9AA0A6] mb-1">
+                  <label className="block text-[11px] text-[#A7B0BC] mb-1">
                     {isConvert || isMove ? 'IN' : 'IN1'}
                   </label>
                   <input
@@ -893,27 +974,27 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                     value={el.in1 ?? 'MW0'}
                     onFocus={() => setWordField('in1')}
                     onChange={(e) => onUpdateElement({ in1: normalizeAddress(e.target.value) })}
-                    className={`w-full min-h-[44px] px-3 rounded-lg bg-[#1F2328] border font-mono text-sm font-semibold focus:outline-none ${
+                    className={`w-full min-h-[44px] px-3 rounded-lg bg-[#131922] border font-mono text-sm font-semibold focus:outline-none ${
                       wordField === 'in1'
                         ? 'border-[#E8EAED] text-white'
-                        : 'border-[#3A3F45] text-[#E8EAED]'
+                        : 'border-[#2B3644] text-[#E8EAED]'
                     }`}
                   />
                 </div>
 
                 {(isCompare || isBinaryMath) && (
                   <div>
-                    <label className="block text-[11px] text-[#9AA0A6] mb-1">IN2</label>
+                    <label className="block text-[11px] text-[#A7B0BC] mb-1">IN2</label>
                     <input
                       type="text"
                       dir="ltr"
                       value={el.in2 ?? '1'}
                       onFocus={() => setWordField('in2')}
                       onChange={(e) => onUpdateElement({ in2: normalizeAddress(e.target.value) })}
-                      className={`w-full min-h-[44px] px-3 rounded-lg bg-[#1F2328] border font-mono text-sm font-semibold focus:outline-none ${
+                      className={`w-full min-h-[44px] px-3 rounded-lg bg-[#131922] border font-mono text-sm font-semibold focus:outline-none ${
                         wordField === 'in2'
                           ? 'border-[#E8EAED] text-white'
-                          : 'border-[#3A3F45] text-[#E8EAED]'
+                          : 'border-[#2B3644] text-[#E8EAED]'
                       }`}
                     />
                   </div>
@@ -921,17 +1002,17 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
 
                 {!isCompare && (
                   <div>
-                    <label className="block text-[11px] text-[#9AA0A6] mb-1">OUT (MW)</label>
+                    <label className="block text-[11px] text-[#A7B0BC] mb-1">OUT (MW)</label>
                     <input
                       type="text"
                       dir="ltr"
                       value={el.out ?? 'MW2'}
                       onFocus={() => setWordField('out')}
                       onChange={(e) => onUpdateElement({ out: normalizeAddress(e.target.value) })}
-                      className={`w-full min-h-[44px] px-3 rounded-lg bg-[#1F2328] border font-mono text-sm font-semibold focus:outline-none ${
+                      className={`w-full min-h-[44px] px-3 rounded-lg bg-[#131922] border font-mono text-sm font-semibold focus:outline-none ${
                         wordField === 'out'
                           ? 'border-[#E8EAED] text-white'
-                          : 'border-[#3A3F45] text-[#E8EAED]'
+                          : 'border-[#2B3644] text-[#E8EAED]'
                       }`}
                     />
                   </div>
@@ -939,7 +1020,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               </div>
 
               <div className="space-y-1">
-                <span className="text-[11px] text-[#9AA0A6]">
+                <span className="text-[11px] text-[#A7B0BC]">
                   {t('edit.quickPickFor', { field: wordField.toUpperCase() })}
                 </span>
                 <div dir="ltr" className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -948,7 +1029,200 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                       key={tok}
                       type="button"
                       onClick={() => onUpdateElement({ [wordField]: tok })}
-                      className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] font-mono text-xs font-semibold shrink-0 cursor-pointer"
+                      className="min-h-[44px] px-3 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] font-mono text-xs font-semibold shrink-0 cursor-pointer"
+                    >
+                      {tok}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ANALOG FB Editor (SCALE/UNSCALE/LIMIT/FILTER/RAMP/HYSTERESIS/PID/AVG/TOTALIZER) */}
+          {isAnalog && !showingBoxPinTab && (
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[11px] text-[#A7B0BC] mb-1">{analogInLabel}</label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={el.in1 ?? ''}
+                    onFocus={() => setWordField('in1')}
+                    onChange={(e) => onUpdateElement({ in1: normalizeAddress(e.target.value) })}
+                    placeholder={el.type === 'SCALE' ? 'PIW0' : 'MW20'}
+                    className={`w-full min-h-[44px] px-3 rounded-lg bg-[#131922] border font-mono text-sm font-semibold focus:outline-none ${
+                      wordField === 'in1'
+                        ? 'border-[#E8EAED] text-white'
+                        : 'border-[#2B3644] text-[#E8EAED]'
+                    }`}
+                  />
+                </div>
+                {el.type === 'PID' && (
+                  <div>
+                    <label className="block text-[11px] text-[#A7B0BC] mb-1">
+                      {L('مقدار فرایند PV', 'Process value PV')}
+                    </label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={el.in2 ?? ''}
+                      onFocus={() => setWordField('in2')}
+                      onChange={(e) => onUpdateElement({ in2: normalizeAddress(e.target.value) })}
+                      placeholder="MW20"
+                      className={`w-full min-h-[44px] px-3 rounded-lg bg-[#131922] border font-mono text-sm font-semibold focus:outline-none ${
+                        wordField === 'in2'
+                          ? 'border-[#E8EAED] text-white'
+                          : 'border-[#2B3644] text-[#E8EAED]'
+                      }`}
+                    />
+                  </div>
+                )}
+                {el.type !== 'HYSTERESIS' && (
+                  <div>
+                    <label className="block text-[11px] text-[#A7B0BC] mb-1">
+                      {el.type === 'UNSCALE'
+                        ? L('خروجی خام OUT (PQW)', 'Raw output OUT (PQW)')
+                        : L('خروجی OUT', 'Output OUT')}
+                    </label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={el.out ?? ''}
+                      onFocus={() => setWordField('out')}
+                      onChange={(e) => onUpdateElement({ out: normalizeAddress(e.target.value) })}
+                      placeholder={el.type === 'UNSCALE' ? 'PQW0' : 'MW22'}
+                      className={`w-full min-h-[44px] px-3 rounded-lg bg-[#131922] border font-mono text-sm font-semibold focus:outline-none ${
+                        wordField === 'out'
+                          ? 'border-[#E8EAED] text-white'
+                          : 'border-[#2B3644] text-[#E8EAED]'
+                      }`}
+                    />
+                  </div>
+                )}
+                {(el.type === 'SCALE' || el.type === 'UNSCALE' || el.type === 'HYSTERESIS') && (
+                  <div>
+                    <label className="block text-[11px] text-[#A7B0BC] mb-1">
+                      {el.type === 'HYSTERESIS'
+                        ? L('خروجی بیتی Q', 'Bit output Q')
+                        : L('بیت خطا RET_VAL', 'Error bit (RET_VAL)')}
+                    </label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={el.address}
+                      onChange={(e) =>
+                        onUpdateElement({ address: normalizeAddress(e.target.value) })
+                      }
+                      placeholder="M10.0"
+                      className="w-full min-h-[44px] px-3 rounded-lg bg-[#131922] border border-[#2B3644] font-mono text-sm font-semibold text-[#E8EAED] focus:outline-none focus:border-[#E8EAED]"
+                    />
+                  </div>
+                )}
+                {analogNumFields.map((f) => (
+                  <div key={f.key}>
+                    <label className="block text-[11px] text-[#A7B0BC] mb-1">{f.label}</label>
+                    <input
+                      type="number"
+                      dir="ltr"
+                      step={f.step ?? 'any'}
+                      value={analogPar[f.key] ?? 0}
+                      onChange={(e) => {
+                        const n = parseFloat(e.target.value);
+                        patchAnalog({ [f.key]: Number.isFinite(n) ? n : 0 });
+                      }}
+                      className="w-full min-h-[44px] px-3 rounded-lg bg-[#131922] border border-[#2B3644] font-mono text-sm font-semibold text-[#E8EAED] tabular-nums focus:outline-none focus:border-[#E8EAED]"
+                    />
+                  </div>
+                ))}
+                {el.type === 'TOTALIZER' && (
+                  <div>
+                    <label className="block text-[11px] text-[#A7B0BC] mb-1">
+                      {L('بیت ریست (اختیاری)', 'Reset bit (optional)')}
+                    </label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={analogPar.resetAddr ?? ''}
+                      onChange={(e) =>
+                        patchAnalog({ resetAddr: normalizeAddress(e.target.value) })
+                      }
+                      placeholder="I0.2"
+                      className="w-full min-h-[44px] px-3 rounded-lg bg-[#131922] border border-[#2B3644] font-mono text-sm font-semibold text-[#E8EAED] focus:outline-none focus:border-[#E8EAED]"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Toggles / unit selector */}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {(el.type === 'SCALE' || el.type === 'UNSCALE') && (
+                  <button
+                    type="button"
+                    onClick={() => patchAnalog({ bipolar: !analogPar.bipolar })}
+                    className={`min-h-[44px] px-3 rounded-lg font-mono text-xs font-semibold border cursor-pointer ${
+                      analogPar.bipolar
+                        ? 'bg-[#2B3644] text-white border-[#E8EAED]'
+                        : 'bg-[#1E2733] hover:bg-[#2B3644] text-[#A7B0BC] border-[#2B3644]'
+                    }`}
+                  >
+                    BIPOLAR {analogPar.bipolar ? '±27648' : '0..27648'}
+                  </button>
+                )}
+                {el.type === 'PID' && (
+                  <button
+                    type="button"
+                    onClick={() => patchAnalog({ manual: !analogPar.manual })}
+                    className={`min-h-[44px] px-3 rounded-lg text-xs font-semibold border cursor-pointer ${
+                      analogPar.manual
+                        ? 'bg-[#2B3644] text-white border-[#E8EAED]'
+                        : 'bg-[#1E2733] hover:bg-[#2B3644] text-[#A7B0BC] border-[#2B3644]'
+                    }`}
+                  >
+                    {analogPar.manual
+                      ? L('حالت دستی MAN', 'Manual MAN')
+                      : L('حالت خودکار AUTO', 'Automatic AUTO')}
+                  </button>
+                )}
+                {el.type === 'TOTALIZER' &&
+                  (
+                    [
+                      { unit: 'h', label: L('دبی بر ساعت /h', 'Flow per hour /h') },
+                      { unit: 'min', label: L('دبی بر دقیقه /min', 'Flow per min /min') },
+                      { unit: 's', label: L('دبی بر ثانیه /s', 'Flow per sec /s') },
+                    ] as const
+                  ).map((u) => (
+                    <button
+                      key={u.unit}
+                      type="button"
+                      onClick={() => patchAnalog({ unit: u.unit })}
+                      className={`min-h-[44px] px-3 rounded-lg text-xs font-semibold border cursor-pointer ${
+                        (analogPar.unit ?? 'h') === u.unit
+                          ? 'bg-[#2B3644] text-white border-[#E8EAED]'
+                          : 'bg-[#1E2733] hover:bg-[#2B3644] text-[#A7B0BC] border-[#2B3644]'
+                      }`}
+                    >
+                      {u.label}
+                    </button>
+                  ))}
+              </div>
+
+              {/* Quick operand picks for the focused IN/PV/OUT field */}
+              <div className="space-y-1">
+                <span className="text-[11px] text-[#A7B0BC]">
+                  {t('edit.quickPickFor', { field: wordField.toUpperCase() })}
+                </span>
+                <div dir="ltr" className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                  {(wordField === 'out'
+                    ? ['MW20', 'MW22', 'MW24', 'MW26', 'MW28', 'MW30', 'MW32', 'PQW0', 'PQW2']
+                    : ['PIW0', 'PIW2', 'MW20', 'MW24', '50', '0']
+                  ).map((tok) => (
+                    <button
+                      key={tok}
+                      type="button"
+                      onClick={() => onUpdateElement({ [wordField]: tok })}
+                      className="min-h-[44px] px-3 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] font-mono text-xs font-semibold shrink-0 cursor-pointer"
                     >
                       {tok}
                     </button>
@@ -968,8 +1242,8 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                   onClick={() => setPinTarget(pt.id)}
                   className={`min-h-[44px] px-3 rounded-lg font-mono text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer ${
                     effectivePinTarget === pt.id
-                      ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
-                      : 'bg-[#2A2E33] hover:bg-[#3A3F45] text-[#9AA0A6] border-[#3A3F45]'
+                      ? 'bg-[#2B3644] text-white border-[#E8EAED]'
+                      : 'bg-[#1E2733] hover:bg-[#2B3644] text-[#A7B0BC] border-[#2B3644]'
                   }`}
                 >
                   {pt.label}
@@ -979,11 +1253,11 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
           )}
 
           {/* Bit / Timer / Counter Operand Address & Quick Keypad */}
-          {!showingBoxPinTab && !hasNoOperand && !isWordBox && !isJumpOrLabel && (
+          {!showingBoxPinTab && !hasNoOperand && !isWordBox && !isAnalog && !isJumpOrLabel && (
             <div className="space-y-2">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] text-[#9AA0A6] mb-1">
+                  <label className="block text-[11px] text-[#A7B0BC] mb-1">
                     {effectivePinTarget === 'edge'
                       ? t('edit.edgeMemoryBit')
                       : t('edit.operandAddress')}
@@ -994,12 +1268,12 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                     value={activeAddressTarget}
                     onChange={(e) => applyPickedAddress(e.target.value)}
                     placeholder={isTimer ? 'T0' : isCounter ? 'C0' : 'I0.0'}
-                    className="w-full min-h-[44px] px-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] text-white placeholder:text-[#9AA0A6] font-mono text-sm font-semibold focus:outline-none focus:border-[#E8EAED]"
+                    className="w-full min-h-[44px] px-3 rounded-lg bg-[#131922] border border-[#2B3644] text-white placeholder:text-[#A7B0BC] font-mono text-sm font-semibold focus:outline-none focus:border-[#E8EAED]"
                   />
                 </div>
                 {effectivePinTarget !== 'edge' && (
                   <div>
-                    <label className="block text-[11px] text-[#9AA0A6] mb-1">
+                    <label className="block text-[11px] text-[#A7B0BC] mb-1">
                       {t('edit.symbolLabel', { addr: activeAddressTarget || '-' })}
                     </label>
                     <input
@@ -1011,7 +1285,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                         onUpdateSymbol(activeAddressTarget, e.target.value.toUpperCase())
                       }
                       placeholder={t('edit.symbolPlaceholder')}
-                      className="w-full min-h-[44px] px-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] text-white placeholder:text-[#9AA0A6] font-mono text-xs focus:outline-none focus:border-[#E8EAED]"
+                      className="w-full min-h-[44px] px-3 rounded-lg bg-[#131922] border border-[#2B3644] text-white placeholder:text-[#A7B0BC] font-mono text-xs focus:outline-none focus:border-[#E8EAED]"
                     />
                   </div>
                 )}
@@ -1030,8 +1304,8 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                         onClick={() => setAddrBank(b)}
                         className={`min-h-[40px] min-w-[40px] rounded-md font-mono text-xs font-bold border cursor-pointer ${
                           addrBank === b
-                            ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
-                            : 'bg-[#2A2E33] hover:bg-[#3A3F45] text-[#9AA0A6] border-[#3A3F45]'
+                            ? 'bg-[#2B3644] text-white border-[#E8EAED]'
+                            : 'bg-[#1E2733] hover:bg-[#2B3644] text-[#A7B0BC] border-[#2B3644]'
                         }`}
                       >
                         {b}
@@ -1042,8 +1316,8 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                       onClick={() => applyPickedAddress('BR')}
                       className={`min-h-[40px] px-2.5 rounded-md font-mono text-xs font-bold border cursor-pointer ${
                         activeAddressTarget === 'BR'
-                          ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
-                          : 'bg-[#2A2E33] hover:bg-[#3A3F45] text-[#9AA0A6] border-[#3A3F45]'
+                          ? 'bg-[#2B3644] text-white border-[#E8EAED]'
+                          : 'bg-[#1E2733] hover:bg-[#2B3644] text-[#A7B0BC] border-[#2B3644]'
                       }`}
                     >
                       BR
@@ -1058,8 +1332,8 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                         onClick={() => setAddrByte(byte)}
                         className={`min-h-[40px] px-2.5 rounded-md font-mono text-xs font-semibold border cursor-pointer ${
                           addrByte === byte
-                            ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
-                            : 'bg-[#2A2E33] hover:bg-[#3A3F45] text-[#9AA0A6] border-[#3A3F45]'
+                            ? 'bg-[#2B3644] text-white border-[#E8EAED]'
+                            : 'bg-[#1E2733] hover:bg-[#2B3644] text-[#A7B0BC] border-[#2B3644]'
                         }`}
                       >
                         {addrBank === 'T' || addrBank === 'C'
@@ -1080,8 +1354,8 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                       onClick={() => applyPickedAddress(addr)}
                       className={`min-h-[44px] rounded-lg font-mono text-xs font-semibold border transition-colors cursor-pointer tabular-nums ${
                         activeAddressTarget === addr
-                          ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
-                          : 'bg-[#2A2E33] hover:bg-[#3A3F45] text-[#E8EAED] border-[#3A3F45]'
+                          ? 'bg-[#2B3644] text-white border-[#E8EAED]'
+                          : 'bg-[#1E2733] hover:bg-[#2B3644] text-[#E8EAED] border-[#2B3644]'
                       }`}
                     >
                       {addr}
@@ -1096,7 +1370,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
           {!showingBoxPinTab && isTimer && (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <label className="text-[11px] text-[#9AA0A6]">
+                <label className="text-[11px] text-[#A7B0BC]">
                   {t('edit.timerValueLabel')}
                 </label>
                 <input
@@ -1108,7 +1382,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                     onUpdateElement({ tv, presetMs: parseS5T(tv, el.presetMs ?? 3000) });
                   }}
                   placeholder="S5T#3S"
-                  className="w-32 min-h-[38px] px-2.5 rounded-lg bg-[#1F2328] border border-[#3A3F45] text-white placeholder:text-[#9AA0A6] font-mono text-xs font-bold focus:outline-none focus:border-[#E8EAED]"
+                  className="w-32 min-h-[38px] px-2.5 rounded-lg bg-[#131922] border border-[#2B3644] text-white placeholder:text-[#A7B0BC] font-mono text-xs font-bold focus:outline-none focus:border-[#E8EAED]"
                 />
               </div>
               <div dir="ltr" className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -1121,8 +1395,8 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                     }
                     className={`min-h-[44px] px-3 rounded-lg font-mono text-xs font-semibold border shrink-0 cursor-pointer ${
                       getTimerTV(el) === tvStr
-                        ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
-                        : 'bg-[#2A2E33] hover:bg-[#3A3F45] text-[#E8EAED] border-[#3A3F45]'
+                        ? 'bg-[#2B3644] text-white border-[#E8EAED]'
+                        : 'bg-[#1E2733] hover:bg-[#2B3644] text-[#E8EAED] border-[#2B3644]'
                     }`}
                   >
                     {tvStr.replace('S5T#', '')}
@@ -1134,7 +1408,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
 
           {/* Counter Preset PV Editor (Main tab only, 0..999) */}
           {!showingBoxPinTab && isCounter && (
-            <div className="flex items-center justify-between gap-3 bg-[#2A2E33] px-3 py-2 rounded-lg border border-[#3A3F45]">
+            <div className="flex items-center justify-between gap-3 bg-[#1E2733] px-3 py-2 rounded-lg border border-[#2B3644]">
               <span className="text-xs font-medium text-[#E8EAED]">
                 {t('edit.counterPresetLabel')}
               </span>
@@ -1144,7 +1418,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                   onClick={() =>
                     onUpdateElement({ presetValue: Math.max(0, (el.presetValue ?? 5) - 1) })
                   }
-                  className="min-h-[44px] min-w-[44px] rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] font-bold text-base cursor-pointer"
+                  className="min-h-[44px] min-w-[44px] rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] font-bold text-base cursor-pointer"
                 >
                   −
                 </button>
@@ -1157,14 +1431,14 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
                     const n = Math.max(0, Math.min(999, parseInt(e.target.value, 10) || 0));
                     onUpdateElement({ presetValue: n });
                   }}
-                  className="w-16 min-h-[44px] rounded-lg bg-[#1F2328] border border-[#3A3F45] font-mono text-sm font-bold text-white text-center tabular-nums focus:outline-none focus:border-[#E8EAED]"
+                  className="w-16 min-h-[44px] rounded-lg bg-[#131922] border border-[#2B3644] font-mono text-sm font-bold text-white text-center tabular-nums focus:outline-none focus:border-[#E8EAED]"
                 />
                 <button
                   type="button"
                   onClick={() =>
                     onUpdateElement({ presetValue: Math.min(999, (el.presetValue ?? 5) + 1) })
                   }
-                  className="min-h-[44px] min-w-[44px] rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] font-bold text-base cursor-pointer"
+                  className="min-h-[44px] min-w-[44px] rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] font-bold text-base cursor-pointer"
                 >
                   +
                 </button>
@@ -1178,14 +1452,14 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
 
   // Network Inspector view
   return (
-    <div className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] max-h-[44dvh] overflow-y-auto tia-scroll">
+    <div className="w-full shrink-0 bg-[#19212C] border-t border-[#2B3644] max-h-[44dvh] overflow-y-auto tia-scroll">
       <div className="w-full max-w-6xl mx-auto px-3 py-2.5 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div>
             <div className="text-xs font-bold text-white font-mono">
               {t('edit.networkPropertiesTitle', { index: selectedNetworkIndex + 1 })}
             </div>
-            <p className="text-[11px] text-[#9AA0A6]">{t('edit.networkPropertiesHint')}</p>
+            <p className="text-[11px] text-[#A7B0BC]">{t('edit.networkPropertiesHint')}</p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <button
@@ -1193,7 +1467,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               onClick={() => onMoveNetwork('up')}
               disabled={selectedNetworkIndex === 0}
               aria-label={t('edit.moveNetworkUpAria')}
-              className="min-h-[44px] min-w-[44px] rounded-lg bg-[#3A3F45] hover:bg-[#464C54] disabled:opacity-40 text-[#E8EAED] border border-[#4A5058] flex items-center justify-center cursor-pointer"
+              className="min-h-[44px] min-w-[44px] rounded-lg bg-[#2B3644] hover:bg-[#364455] disabled:opacity-40 text-[#E8EAED] border border-[#3D4C5E] flex items-center justify-center cursor-pointer"
             >
               <ArrowUp className="w-4 h-4" />
             </button>
@@ -1202,7 +1476,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               onClick={() => onMoveNetwork('down')}
               disabled={selectedNetworkIndex >= totalNetworks - 1}
               aria-label={t('edit.moveNetworkDownAria')}
-              className="min-h-[44px] min-w-[44px] rounded-lg bg-[#3A3F45] hover:bg-[#464C54] disabled:opacity-40 text-[#E8EAED] border border-[#4A5058] flex items-center justify-center cursor-pointer"
+              className="min-h-[44px] min-w-[44px] rounded-lg bg-[#2B3644] hover:bg-[#364455] disabled:opacity-40 text-[#E8EAED] border border-[#3D4C5E] flex items-center justify-center cursor-pointer"
             >
               <ArrowDown className="w-4 h-4" />
             </button>
@@ -1212,7 +1486,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div>
-            <label className="block text-[11px] text-[#9AA0A6] mb-1">
+            <label className="block text-[11px] text-[#A7B0BC] mb-1">
               {t('edit.networkTitleLabel')}
             </label>
             <input
@@ -1224,11 +1498,11 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               }
               onChange={(e) => onUpdateNetwork({ title: e.target.value })}
               placeholder={t('ladder.defaultNetTitle', { index: selectedNetworkIndex + 1 })}
-              className="w-full min-h-[44px] px-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] text-white text-xs font-medium focus:outline-none focus:border-[#E8EAED]"
+              className="w-full min-h-[44px] px-3 rounded-lg bg-[#131922] border border-[#2B3644] text-white text-xs font-medium focus:outline-none focus:border-[#E8EAED]"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-[#9AA0A6] mb-1">
+            <label className="block text-[11px] text-[#A7B0BC] mb-1">
               {t('edit.commentLabel')}
             </label>
             <input
@@ -1236,7 +1510,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
               value={selectedNetwork.comment}
               onChange={(e) => onUpdateNetwork({ comment: e.target.value })}
               placeholder={t('edit.commentPlaceholder')}
-              className="w-full min-h-[44px] px-3 rounded-lg bg-[#1F2328] border border-[#3A3F45] text-[#E8EAED] placeholder:text-[#9AA0A6] text-xs focus:outline-none focus:border-[#E8EAED]"
+              className="w-full min-h-[44px] px-3 rounded-lg bg-[#131922] border border-[#2B3644] text-[#E8EAED] placeholder:text-[#A7B0BC] text-xs focus:outline-none focus:border-[#E8EAED]"
             />
           </div>
         </div>
@@ -1245,7 +1519,7 @@ export const EditDrawer: React.FC<EditDrawerProps> = ({
           <button
             type="button"
             onClick={onClearNetwork}
-            className="flex-1 min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold cursor-pointer"
+            className="flex-1 min-h-[44px] px-3 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] text-xs font-semibold cursor-pointer"
           >
             {t('edit.clearRung')}
           </button>

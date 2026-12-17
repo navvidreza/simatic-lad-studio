@@ -3,8 +3,59 @@ import {
   CMP_OPS,
   IEC_TIMER_TYPES,
   S5_TIMER_BOX_TYPES,
+  getAnalogParams,
   getTimerTV,
 } from './plcEngine';
+
+/** Compact "key=value" comment of the analog params that matter for STL. */
+function analogParamComment(el: ElementNode): string {
+  const par = getAnalogParams(el);
+  const parts: string[] = [];
+  const num = (label: string, v?: number) => {
+    if (v !== undefined) parts.push(`${label}=${v}`);
+  };
+  switch (el.type) {
+    case 'SCALE':
+    case 'UNSCALE':
+      num('LO_LIM', par.lo);
+      num('HI_LIM', par.hi);
+      parts.push(`BIPOLAR=${par.bipolar ? 'TRUE' : 'FALSE'}`);
+      break;
+    case 'LIMIT':
+      num('MN', par.mn ?? par.lo);
+      num('MX', par.mx ?? par.hi);
+      break;
+    case 'FILTER':
+      num('TAU_MS', par.tauMs);
+      break;
+    case 'RAMP':
+      num('RATE_UP/S', par.rateUp);
+      num('RATE_DOWN/S', par.rateDown);
+      break;
+    case 'HYSTERESIS':
+      num('ON>=', par.hi);
+      num('OFF<=', par.lo);
+      break;
+    case 'PID':
+      num('GAIN', par.kp);
+      num('TI_MS', par.tiMs);
+      num('TD_MS', par.tdMs);
+      num('OUT_LO', par.lo);
+      num('OUT_HI', par.hi);
+      if (par.manual) num('MAN', par.manualValue);
+      break;
+    case 'AVG':
+      num('N', par.samples);
+      break;
+    case 'TOTALIZER':
+      parts.push(`UNIT=per ${par.unit ?? 'h'}`);
+      if (par.resetAddr) parts.push(`RESET=${par.resetAddr}`);
+      break;
+    default:
+      break;
+  }
+  return parts.join(' ');
+}
 
 const TIMER_STL_OPCODE: Record<string, string> = {
   S_PULSE: 'SP',
@@ -304,6 +355,74 @@ function formatElementOp(el: ElementNode, isOrFirst: boolean): string[] {
       return [`L     ${el.in1 || 'MW0'}`, `L     ${el.in2 || '1'}`, 'SLW', `T     ${el.out || 'MW2'}`];
     case 'SHR_W':
       return [`L     ${el.in1 || 'MW0'}`, `L     ${el.in2 || '1'}`, 'SRW', `T     ${el.out || 'MW2'}`];
+    case 'SCALE': {
+      const par = getAnalogParams(el);
+      return [
+        `// SCALE (FC105) ${analogParamComment(el)} RET_VAL error bit: ${addr}`,
+        'CALL  FC 105',
+        `      IN     := ${el.in1 || 'PIW0'}`,
+        `      LO_LIM := ${(par.lo ?? 0).toFixed(1)}`,
+        `      HI_LIM := ${(par.hi ?? 100).toFixed(1)}`,
+        `      BIPOLAR:= ${par.bipolar ? 'TRUE' : 'FALSE'}`,
+        `      OUT    := ${el.out || 'MW20'}`,
+      ];
+    }
+    case 'UNSCALE': {
+      const par = getAnalogParams(el);
+      return [
+        `// UNSCALE (FC106) ${analogParamComment(el)} RET_VAL error bit: ${addr}`,
+        'CALL  FC 106',
+        `      IN     := ${el.in1 || 'MW20'}`,
+        `      LO_LIM := ${(par.lo ?? 0).toFixed(1)}`,
+        `      HI_LIM := ${(par.hi ?? 100).toFixed(1)}`,
+        `      BIPOLAR:= ${par.bipolar ? 'TRUE' : 'FALSE'}`,
+        `      OUT    := ${el.out || 'PQW0'}`,
+      ];
+    }
+    case 'LIMIT':
+      return [
+        `// LIMIT ${analogParamComment(el)}`,
+        `L     ${el.in1 || 'MW20'}`,
+        `T     ${el.out || 'MW22'} // clamped to MN..MX in the simulator FB`,
+      ];
+    case 'FILTER':
+      return [
+        `// FILTER (PT1 lag) ${analogParamComment(el)}`,
+        `L     ${el.in1 || 'MW20'}`,
+        `T     ${el.out || 'MW24'} // first-order lag state kept in instance data`,
+      ];
+    case 'RAMP':
+      return [
+        `// RAMP ${analogParamComment(el)}`,
+        `L     ${el.in1 || 'MW24'}`,
+        `T     ${el.out || 'MW26'} // rate-limited toward IN`,
+      ];
+    case 'HYSTERESIS':
+      return [
+        `// HYSTERESIS ${analogParamComment(el)} Q=${addr}`,
+        `L     ${el.in1 || 'MW20'}`,
+        `A     ${addr}`,
+      ];
+    case 'PID':
+      return [
+        `// PID (CONT_C style) ${analogParamComment(el)}`,
+        'CALL  FB 41, DB 41 // CONT_C (instance DB to be created in the project)',
+        `      SP_INT := ${el.in1 || '50'}`,
+        `      PV_IN  := ${el.in2 || 'MW20'}`,
+        `      LMN    := ${el.out || 'MW28'}`,
+      ];
+    case 'AVG':
+      return [
+        `// AVG (moving average) ${analogParamComment(el)}`,
+        `L     ${el.in1 || 'MW20'}`,
+        `T     ${el.out || 'MW30'} // ring-buffer average in instance data`,
+      ];
+    case 'TOTALIZER':
+      return [
+        `// TOTALIZER ${analogParamComment(el)}`,
+        `L     ${el.in1 || 'MW20'}`,
+        `T     ${el.out || 'MW32'} // accumulated total in instance data`,
+      ];
     case 'JMP':
       return [`JC    ${addr}`];
     case 'JMPN':

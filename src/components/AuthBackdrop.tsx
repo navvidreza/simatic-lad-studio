@@ -54,14 +54,14 @@ const STAR_FIELD: Array<{
 export const AuthBackdrop: React.FC = () => (
   <div
     aria-hidden="true"
-    className="pointer-events-none fixed inset-0 overflow-hidden select-none"
+    className="auth-backdrop pointer-events-none fixed inset-0 overflow-hidden select-none"
   >
     {/* Strict grey-black nocturnal sky gradient */}
     <div
       className="absolute inset-0"
       style={{
         background:
-          'linear-gradient(180deg, #16191D 0%, #1F2328 32%, #23272C 60%, #2A2E33 82%, #1F2328 100%)',
+          'linear-gradient(180deg, #121922 0%, #131922 32%, #19212C 60%, #1E2733 82%, #131922 100%)',
       }}
     />
 
@@ -85,24 +85,24 @@ export const AuthBackdrop: React.FC = () => (
         <radialGradient id="moonGlow" cx="50%" cy="50%" r="50%">
           <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.34" />
           <stop offset="45%" stopColor="#E8EAED" stopOpacity="0.11" />
-          <stop offset="100%" stopColor="#2A2E33" stopOpacity="0" />
+          <stop offset="100%" stopColor="#1E2733" stopOpacity="0" />
         </radialGradient>
         <linearGradient id="farMountainGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#3A3F45" stopOpacity="0.88" />
-          <stop offset="100%" stopColor="#2A2E33" stopOpacity="0.96" />
+          <stop offset="0%" stopColor="#2B3644" stopOpacity="0.88" />
+          <stop offset="100%" stopColor="#1E2733" stopOpacity="0.96" />
         </linearGradient>
         <linearGradient id="midMountainGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#2F343A" />
-          <stop offset="100%" stopColor="#23272C" />
+          <stop offset="0%" stopColor="#242F3D" />
+          <stop offset="100%" stopColor="#19212C" />
         </linearGradient>
         <linearGradient id="nearMountainGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#23272C" />
-          <stop offset="100%" stopColor="#1A1D21" />
+          <stop offset="0%" stopColor="#19212C" />
+          <stop offset="100%" stopColor="#161E29" />
         </linearGradient>
         <linearGradient id="mistBand" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#9AA0A6" stopOpacity="0" />
-          <stop offset="55%" stopColor="#9AA0A6" stopOpacity="0.12" />
-          <stop offset="100%" stopColor="#1F2328" stopOpacity="0" />
+          <stop offset="0%" stopColor="#A7B0BC" stopOpacity="0" />
+          <stop offset="55%" stopColor="#A7B0BC" stopOpacity="0.12" />
+          <stop offset="100%" stopColor="#131922" stopOpacity="0" />
         </linearGradient>
       </defs>
 
@@ -148,7 +148,7 @@ export const AuthBackdrop: React.FC = () => (
       {/* Crisp moonlit ridge highlights */}
       <path
         d="M240 538 L315 588 M525 544 L608 598 M820 526 L908 582 M1135 548 L1212 588"
-        stroke="#9AA0A6"
+        stroke="#A7B0BC"
         strokeOpacity="0.28"
         strokeWidth="2"
         strokeLinecap="round"
@@ -163,11 +163,11 @@ export const AuthBackdrop: React.FC = () => (
       {/* Foreground evergreen pine forest silhouette framing the bottom horizon */}
       <path
         d="M0 900 L0 790 L16 742 L30 784 L44 734 L60 782 L76 754 L92 788 L108 722 L124 778 L142 746 L158 790 L176 738 L194 786 L212 752 L228 792 L248 726 L266 782 L284 748 L302 794 L322 762 L340 796 L360 742 L378 790 L398 754 L416 798 L438 768 L458 804 L480 756 L498 800 L520 770 L542 806 L564 762 L584 804 L606 776 L628 810 L652 768 L674 808 L698 782 L720 814 L744 772 L766 808 L790 778 L814 812 L838 766 L860 804 L884 774 L908 808 L932 760 L954 800 L978 768 L1002 804 L1026 752 L1048 796 L1072 762 L1094 800 L1118 746 L1140 792 L1164 756 L1186 796 L1210 738 L1232 786 L1256 748 L1278 790 L1302 732 L1324 782 L1348 746 L1370 788 L1394 728 L1416 780 L1440 744 L1440 900 Z"
-        fill="#16191D"
+        fill="#121922"
       />
       <path
         d="M0 900 L0 826 L28 794 L54 824 L82 788 L112 824 L140 796 L172 828 L206 792 L238 828 L272 798 L308 832 L344 804 L380 834 L418 808 L456 838 L496 814 L538 842 L580 818 L624 844 L670 822 L718 846 L766 820 L814 844 L862 818 L910 842 L958 814 L1006 838 L1054 810 L1102 836 L1150 806 L1198 834 L1246 800 L1294 830 L1342 796 L1390 826 L1440 792 L1440 900 Z"
-        fill="#121417"
+        fill="#0F141C"
       />
     </svg>
   </div>

@@ -6,14 +6,14 @@
 }
 
 :root {
-  --theme-bg: #1F2328;
-  --theme-bar: #23272C;
-  --theme-card: #2A2E33;
-  --theme-button: #3A3F45;
-  --theme-button-hover: #464C54;
-  --theme-border: #3A3F45;
+  --theme-bg: #131922;
+  --theme-bar: #19212C;
+  --theme-card: #1E2733;
+  --theme-button: #2B3644;
+  --theme-button-hover: #364455;
+  --theme-border: #2B3644;
   --theme-text: #E8EAED;
-  --theme-text-muted: #9AA0A6;
+  --theme-text-muted: #A7B0BC;
 
   /* فقط همین چهار رنگ استثنا هستند — بقیه اپ خاکستری-مشکی می‌ماند */
   --theme-run: #22C55E;        /* دکمه RUN / استارت */
@@ -36,7 +36,7 @@
     -webkit-user-select: none;
     user-select: none;
     font-family: var(--font-sans);
-    background-color: #1F2328;
+    background-color: #131922;
     color: #E8EAED;
   }
 
@@ -88,7 +88,7 @@ html[lang="fa"],
 /* Custom sleek industrial scrollbars for horizontal toolbars & ladder */
 .tia-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #3A3F45 transparent;
+  scrollbar-color: #2B3644 transparent;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -102,7 +102,7 @@ html[lang="fa"],
 }
 
 .tia-scroll::-webkit-scrollbar-thumb {
-  background-color: #3A3F45;
+  background-color: #2B3644;
   border-radius: 3px;
 }
 
@@ -215,5 +215,426 @@ html[lang="fa"],
     animation: none;
     opacity: 1;
     transform: none;
+  }
+}
+
+/* نشان VIP فعال — مشکی ـ طلایی لوکس */
+.vip-badge-gold {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #26221a, #14120d) !important;
+  color: #f5c542 !important;
+  border-color: #c9a227 !important;
+  box-shadow:
+    0 0 0 1px rgba(201, 162, 39, 0.25),
+    0 6px 20px rgba(0, 0, 0, 0.55);
+}
+
+.vip-badge-gold::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.35),
+    transparent
+  );
+  transform: translateX(160%) skewX(-18deg);
+  animation: vipBadgeShine 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes vipBadgeShine {
+  0% {
+    transform: translateX(160%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(-260%) skewX(-18deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vip-badge-gold::after {
+    animation: none;
+  }
+}
+
+/* صفحه پروفایل کاربر VIP — گزینه ۱: مشکی ـ طلایی لوکس */
+.profile-theme-vip {
+  background:
+    radial-gradient(700px 340px at 85% -60px, rgba(245, 197, 66, 0.16), transparent 60%),
+    #141A23 !important;
+}
+.profile-theme-vip header {
+  background: linear-gradient(180deg, #1a1710, #12100b) !important;
+  border-bottom-color: rgba(201, 162, 39, 0.45) !important;
+}
+.profile-theme-vip header [class*="bg-[#22C55E]"] {
+  background: linear-gradient(135deg, #26221a, #14120d) !important;
+  color: #f5c542 !important;
+  border-color: #c9a227 !important;
+}
+.profile-theme-vip section {
+  background: linear-gradient(160deg, #221e15, #14120d) !important;
+  border-color: rgba(201, 162, 39, 0.42) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+}
+.profile-theme-vip section [class*="bg-[#131922]"] {
+  background-color: rgba(0, 0, 0, 0.38) !important;
+  border-color: rgba(201, 162, 39, 0.28) !important;
+  border-radius: 14px !important;
+}
+.profile-theme-vip main section:first-of-type [class~="rounded-full"] {
+  background: #14120d !important;
+  color: #f5c542 !important;
+  border-color: #c9a227 !important;
+  box-shadow: 0 0 0 3px rgba(201, 162, 39, 0.28), 0 8px 22px rgba(0, 0, 0, 0.55);
+}
+.profile-theme-vip h2 {
+  color: #f7dc8f !important;
+}
+.profile-theme-vip input {
+  background-color: #0f0e0a !important;
+  border-color: rgba(201, 162, 39, 0.38) !important;
+  border-radius: 12px !important;
+}
+.profile-theme-vip input:focus {
+  border-color: #f5c542 !important;
+}
+.profile-theme-vip button[class*="bg-[#2B3644]"] {
+  background: rgba(201, 162, 39, 0.16) !important;
+  color: #f0d488 !important;
+  border-color: rgba(201, 162, 39, 0.55) !important;
+  border-radius: 12px !important;
+}
+.profile-theme-vip main section:last-of-type button {
+  background: rgba(239, 68, 68, 0.14) !important;
+  color: #ff8a80 !important;
+  border-color: rgba(239, 68, 68, 0.4) !important;
+}
+
+/* صفحه پروفایل کاربر عادی — گزینه ۶: لیست تنظیمات مدرن */
+.profile-theme-normal {
+  background: #131922 !important;
+}
+.profile-theme-normal header {
+  background: #19212C !important;
+  border-bottom-color: #2B3644 !important;
+}
+.profile-theme-normal section {
+  background: #1E2733 !important;
+  border-color: #2B3644 !important;
+  border-radius: 24px !important;
+}
+.profile-theme-normal section [class*="bg-[#131922]"] {
+  background-color: #242F3D !important;
+  border-color: transparent !important;
+  border-radius: 16px !important;
+}
+.profile-theme-normal main section:first-of-type [class~="rounded-full"] {
+  background: linear-gradient(135deg, #0a84ff, #5e5ce6) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+.profile-theme-normal input {
+  background-color: #242F3D !important;
+  border-color: transparent !important;
+  border-radius: 14px !important;
+}
+.profile-theme-normal input:focus {
+  border-color: #0a84ff !important;
+}
+.profile-theme-normal button[class*="bg-[#2B3644]"] {
+  background: #2E3A49 !important;
+  border-color: transparent !important;
+  border-radius: 14px !important;
+}
+.profile-theme-normal form button[type="submit"] {
+  background: #0a84ff !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+.profile-theme-normal main section[aria-labelledby="profile-vip-heading"] [class~="w-9"] {
+  background: linear-gradient(135deg, #f9e08a, #d99a16) !important;
+  border-color: transparent !important;
+  border-radius: 10px !important;
+}
+.profile-theme-normal main section[aria-labelledby="profile-vip-heading"] [class~="w-9"] svg {
+  color: #2a1e00 !important;
+}
+.profile-theme-normal main section[aria-labelledby="profile-language-heading"] [class~="w-8"] {
+  background: linear-gradient(135deg, #bf5af2, #5e5ce6) !important;
+  border-color: transparent !important;
+  border-radius: 10px !important;
+}
+.profile-theme-normal button[aria-pressed="true"] {
+  background: #0a84ff !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+.profile-theme-normal main section:last-of-type button {
+  background: rgba(255, 69, 58, 0.14) !important;
+  color: #ff6961 !important;
+  border-color: transparent !important;
+}
+
+/* حلقه آبی دور دایره پروفایل کاربر VIP، مثل حساب Google Pro */
+.vip-avatar-ring {
+  border-color: #1d9bf0 !important;
+  box-shadow:
+    0 0 0 2.5px #1d9bf0,
+    0 0 14px rgba(29, 155, 240, 0.55) !important;
+}
+
+/* بخش پنل مدیریت پروفایل — گزینه ۴: سبز زمردی ملایم */
+.admin-accent {
+  background: linear-gradient(135deg, #14532d, #0c3a20) !important;
+  color: #f3ead2 !important;
+  border-color: rgba(201, 162, 39, 0.45) !important;
+}
+.admin-accent svg {
+  color: #f3ead2 !important;
+}
+
+/* --- Desktop web layout (Cloudflare web version) ---
+   Mobile-first app; on wide screens widen the centered containers,
+   multi-column the project/template grids and scale navigation up.
+   CSS only: no component behavior changes, mobile untouched. */
+@media (min-width: 1024px) {
+  body {
+    background-color: #10151D;
+  }
+  /* Wider workspace: ladder, drawers, menu, bottom nav */
+  [class~="max-w-6xl"] {
+    max-width: 1500px !important;
+  }
+  /* Projects page */
+  [class~="max-w-4xl"] {
+    max-width: 1240px !important;
+  }
+  /* Hardware (ESP32) panel */
+  [class~="max-w-3xl"] {
+    max-width: 1120px !important;
+  }
+  /* Bottom navigation: roomier, desktop-sized targets and labels */
+  nav[aria-label] button {
+    min-height: 60px !important;
+  }
+  nav[aria-label] button span {
+    font-size: 12.5px !important;
+  }
+  nav[aria-label] button svg {
+    width: 22px !important;
+    height: 22px !important;
+  }
+  /* Visible, usable scrollbars on desktop */
+  .tia-scroll::-webkit-scrollbar {
+    height: 10px;
+    width: 10px;
+  }
+  /* Mouse affordance */
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+@media (min-width: 1280px) {
+  /* Projects + templates: three columns on desktop */
+  [class~="sm:grid-cols-2"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+/* ---- App-wide light theme (Profile switch, html[data-app-theme="light"]) ----
+   Components use hardcoded dark hex utilities; remap the palette here.
+   Accents (RUN green, delete red, VIP gold, admin emerald) stay unchanged. */
+html[data-app-theme="light"] {
+  --theme-bg: #EDF1F6;
+  --theme-bar: #FFFFFF;
+  --theme-card: #FFFFFF;
+  --theme-button: #DCE5EF;
+  --theme-button-hover: #CBD8E6;
+  --theme-border: #C3D0DE;
+  --theme-text: #16202B;
+  --theme-text-muted: #526275;
+}
+html[data-app-theme="light"] body,
+html[data-app-theme="light"] #root {
+  background-color: #EDF1F6;
+  color: #16202B;
+}
+/* Exact class-token matching only: substring matching also caught
+   hover:/focus: variants and the ladder's own light-schematic classes
+   (bg-[#E8EAED]/70, text-[#19212C]...), painting element tiles and the
+   selected network header dark with invisible labels (Navid 2026-12-17). */
+html[data-app-theme="light"] [class~="bg-[#131922]"] { background-color: #E9EFF6 !important; }
+html[data-app-theme="light"] [class~="bg-[#10151D]"] { background-color: #F4F7FA !important; }
+html[data-app-theme="light"] [class~="bg-[#19212C]"] { background-color: #FFFFFF !important; }
+html[data-app-theme="light"] [class~="bg-[#1E2733]"] { background-color: #FFFFFF !important; }
+html[data-app-theme="light"] [class~="bg-[#26303D]"],
+html[data-app-theme="light"] [class~="bg-[#202934]"],
+html[data-app-theme="light"] [class~="bg-[#212B38]"] { background-color: #E9EFF6 !important; }
+html[data-app-theme="light"] [class~="bg-[#28333F]"] { background-color: #DFE8F1 !important; }
+html[data-app-theme="light"] [class~="bg-[#2B3644]"] { background-color: #DCE5EF !important; }
+html[data-app-theme="light"] [class~="bg-[#2B3644]/35"] { background-color: rgba(174,194,214,0.35) !important; }
+html[data-app-theme="light"] [class~="bg-[#2B3644]/40"] { background-color: rgba(174,194,214,0.40) !important; }
+html[data-app-theme="light"] [class~="bg-[#2B3644]/45"] { background-color: rgba(174,194,214,0.45) !important; }
+html[data-app-theme="light"] [class~="bg-[#2B3644]/50"] { background-color: rgba(174,194,214,0.50) !important; }
+html[data-app-theme="light"] [class~="bg-[#2B3644]/60"] { background-color: rgba(174,194,214,0.60) !important; }
+html[data-app-theme="light"] [class~="bg-[#2B3644]/90"] { background-color: rgba(220,229,239,0.92) !important; }
+html[data-app-theme="light"] [class~="bg-[#364455]"] { background-color: #CBD8E6 !important; }
+html[data-app-theme="light"] [class~="bg-[#3D4C5E]"] { background-color: #A9BCD0 !important; }
+html[data-app-theme="light"] [class~="bg-[#4A5A6D]"] { background-color: #64798F !important; }
+html[data-app-theme="light"] [class~="bg-[#A7B0BC]"] { background-color: #7E97AF !important; }
+html[data-app-theme="light"] [class~="bg-[#E8EAED]"] { background-color: #D7E3F0 !important; }
+html[data-app-theme="light"] [class~="bg-[#E8EAED]/60"] { background-color: rgba(183,203,224,0.60) !important; }
+html[data-app-theme="light"] [class~="bg-[#E8EAED]/70"] { background-color: rgba(183,203,224,0.72) !important; }
+html[data-app-theme="light"] [class~="bg-[#F3F4F6]"] { background-color: #EEF3F8 !important; }
+html[data-app-theme="light"] [class~="bg-[#131922]/75"],
+html[data-app-theme="light"] [class~="bg-[#131922]/80"],
+html[data-app-theme="light"] [class~="bg-[#131922]/85"],
+html[data-app-theme="light"] [class~="bg-[#131922]/90"] { background-color: rgba(233,239,246,0.92) !important; }
+html[data-app-theme="light"] [class~="bg-[#1E2733]/80"] { background-color: rgba(255,255,255,0.88) !important; }
+html[data-app-theme="light"] [class~="bg-[#1E2733]/95"] { background-color: rgba(255,255,255,0.96) !important; }
+html[data-app-theme="light"] [class~="hover:bg-[#364455]"]:hover { background-color: #B9CBDE !important; }
+html[data-app-theme="light"] [class~="hover:bg-[#2B3644]"]:hover { background-color: #CBD8E6 !important; }
+html[data-app-theme="light"] [class~="hover:bg-[#2B3644]/30"]:hover { background-color: rgba(174,194,214,0.30) !important; }
+html[data-app-theme="light"] [class~="hover:bg-[#2B3644]/60"]:hover { background-color: rgba(174,194,214,0.60) !important; }
+html[data-app-theme="light"] [class~="hover:bg-[#1E2733]"]:hover,
+html[data-app-theme="light"] [class~="hover:bg-[#26303D]"]:hover,
+html[data-app-theme="light"] [class~="hover:bg-[#202934]"]:hover,
+html[data-app-theme="light"] [class~="hover:bg-[#212B38]"]:hover,
+html[data-app-theme="light"] [class~="hover:bg-[#28333F]"]:hover { background-color: #E4EBF3 !important; }
+html[data-app-theme="light"] [class~="hover:bg-[#1E2733]/60"]:hover { background-color: rgba(228,235,243,0.75) !important; }
+html[data-app-theme="light"] [class~="hover:bg-[#E8EAED]/60"]:hover { background-color: rgba(183,203,224,0.55) !important; }
+html[data-app-theme="light"] [class~="hover:bg-[#D1D5DB]"]:hover { background-color: #CBD8E6 !important; }
+html[data-app-theme="light"] [class~="active:bg-[#2B3644]"]:active { background-color: #B9CBDE !important; }
+html[data-app-theme="light"] [class~="focus:bg-[#131922]/90"]:focus { background-color: #FFFFFF !important; }
+html[data-app-theme="light"] [class~="border-[#2B3644]"] { border-color: #C3D0DE !important; }
+html[data-app-theme="light"] [class~="border-[#2B3644]/80"] { border-color: rgba(163,182,201,0.8) !important; }
+html[data-app-theme="light"] [class~="border-[#3D4C5E]"] { border-color: #A9BCD0 !important; }
+html[data-app-theme="light"] [class~="border-[#46566A]"] { border-color: #93A9BE !important; }
+html[data-app-theme="light"] [class~="border-[#4A5A6D]"] { border-color: #7E97AF !important; }
+html[data-app-theme="light"] [class~="border-[#A7B0BC]"] { border-color: #93A9BE !important; }
+html[data-app-theme="light"] [class~="border-[#D1D5DB]"] { border-color: #C3D0DE !important; }
+html[data-app-theme="light"] [class~="border-[#E8EAED]"] { border-color: #7E97AF !important; }
+html[data-app-theme="light"] [class~="border-[#E8EAED]/60"] { border-color: rgba(90,115,140,0.60) !important; }
+html[data-app-theme="light"] [class~="border-[#E8EAED]/65"] { border-color: rgba(90,115,140,0.65) !important; }
+html[data-app-theme="light"] [class~="border-[#131922]"],
+html[data-app-theme="light"] [class~="border-[#19212C]"] { border-color: #33465C !important; }
+html[data-app-theme="light"] [class~="hover:border-[#E8EAED]"]:hover,
+html[data-app-theme="light"] [class~="focus:border-[#E8EAED]"]:focus { border-color: #5B7A96 !important; }
+html[data-app-theme="light"] [class~="hover:border-[#3D4C5E]"]:hover,
+html[data-app-theme="light"] [class~="hover:border-[#A7B0BC]"]:hover { border-color: #7E97AF !important; }
+html[data-app-theme="light"] [class~="hover:border-[#4A5A6D]"]:hover,
+html[data-app-theme="light"] [class~="hover:border-[#19212C]"]:hover { border-color: #33465C !important; }
+html[data-app-theme="light"] [class~="ring-[#E8EAED]"] { --tw-ring-color: #5B7A96 !important; }
+html[data-app-theme="light"] [class~="ring-[#E8EAED]/60"] { --tw-ring-color: rgba(90,115,140,0.60) !important; }
+html[data-app-theme="light"] [class~="ring-[#E8EAED]/75"] { --tw-ring-color: rgba(90,115,140,0.75) !important; }
+html[data-app-theme="light"] [class~="ring-[#19212C]"] { --tw-ring-color: #33465C !important; }
+html[data-app-theme="light"] [class~="ring-[#19212C]/75"] { --tw-ring-color: rgba(51,70,92,0.75) !important; }
+html[data-app-theme="light"] [class~="accent-[#E8EAED]"] { accent-color: #2563EB !important; }
+html[data-app-theme="light"] [class~="text-[#E8EAED]"] { color: #16202B !important; }
+html[data-app-theme="light"] [class~="hover:text-[#E8EAED]"]:hover { color: #16202B !important; }
+html[data-app-theme="light"] [class~="text-[#A7B0BC]"] { color: #526275 !important; }
+html[data-app-theme="light"] [class~="placeholder:text-[#A7B0BC]"]::placeholder { color: #71839A !important; }
+html[data-app-theme="light"] [class~="text-[#7E8B9C]"] { color: #64798F !important; }
+/* Dark text tokens used by the light schematic stay dark. */
+html[data-app-theme="light"] [class~="text-[#131922]"],
+html[data-app-theme="light"] [class~="text-[#19212C]"],
+html[data-app-theme="light"] [class~="text-[#1E2733]"] { color: #16202B !important; }
+html[data-app-theme="light"] [class~="text-[#2B3644]"] { color: #2B3D52 !important; }
+html[data-app-theme="light"] [class~="text-[#4A5A6D]"] { color: #526275 !important; }
+/* Plain white text sits on dark cards in dark theme; darken it in light,
+   except on saturated accent buttons/badges which keep white text. */
+html[data-app-theme="light"] [class~="text-white"]:not([class~="bg-[#22C55E]"]):not([class~="bg-[#EF4444]"]):not([class*="bg-emerald"]):not([class*="bg-amber"]):not([class*="bg-blue"]):not([class*="bg-indigo"]):not([class*="bg-violet"]):not([class*="bg-sky"]):not(.vip-badge-gold):not(.admin-accent) {
+  color: #16202B !important;
+}
+html[data-app-theme="light"] .tia-scroll { scrollbar-color: #C3D0DE transparent; }
+html[data-app-theme="light"] .tia-scroll::-webkit-scrollbar-thumb { background-color: #C3D0DE; }
+/* Nocturnal auth backdrop and splash emblem are dark-scene artwork. */
+html[data-app-theme="light"] .auth-backdrop { display: none; }
+html[data-app-theme="light"] .splash-screen > div:first-of-type {
+  background: radial-gradient(circle at center, rgba(183,203,224,0.45) 0%, rgba(237,241,246,0.96) 72%) !important;
+}
+html[data-app-theme="light"] .splash-screen svg [stroke="#A7B0BC"] { stroke: #64798F; }
+html[data-app-theme="light"] .splash-screen svg [stroke="#E8EAED"],
+html[data-app-theme="light"] .splash-screen svg [stroke="#FFFFFF"] { stroke: #16202B; }
+html[data-app-theme="light"] .splash-screen svg [fill="#131922"] { fill: #FFFFFF; }
+html[data-app-theme="light"] .splash-screen svg circle[fill="#E8EAED"] { fill: #16202B; }
+html[data-app-theme="light"] .profile-theme-normal { background: #EDF1F6 !important; }
+html[data-app-theme="light"] .profile-theme-normal header { background: #FFFFFF !important; border-bottom-color: #C3D0DE !important; }
+html[data-app-theme="light"] .profile-theme-normal section { background: #FFFFFF !important; border-color: #C3D0DE !important; }
+html[data-app-theme="light"] .profile-theme-normal section [class~="bg-[#131922]"] { background-color: #E9EFF6 !important; }
+html[data-app-theme="light"] .profile-theme-normal input { background-color: #E9EFF6 !important; color: #16202B !important; }
+html[data-app-theme="light"] .profile-theme-normal button[class~="bg-[#2B3644]"] { background: #DCE5EF !important; }
+html[data-app-theme="light"] .profile-theme-normal button[aria-pressed="true"] { background: #0a84ff !important; color: #ffffff !important; }
+
+/* Light theme greens softened (Matin 2026-12-16): VIP badge/chip and
+   admin panel were too saturated / near-black green on white.
+   Dark theme untouched. */
+html[data-app-theme="light"] [class~="bg-[#22C55E]"] { background-color: #3FA96A !important; }
+html[data-app-theme="light"] [class~="hover:bg-[#1eb356]"]:hover { background-color: #35955C !important; }
+html[data-app-theme="light"] [class~="border-[#22C55E]"] { border-color: #8FD0AC !important; }
+html[data-app-theme="light"] [class~="border-[#22C55E]/60"] { border-color: rgba(63,169,106,0.60) !important; }
+html[data-app-theme="light"] [class~="text-[#22C55E]"] { color: #1F7A4D !important; }
+html[data-app-theme="light"] .admin-accent {
+  background: linear-gradient(135deg, #35A06F, #238457) !important;
+  color: #FFFFFF !important;
+  border-color: rgba(35, 132, 87, 0.45) !important;
+}
+html[data-app-theme="light"] .admin-accent svg { color: #FFFFFF !important; }
+html[data-app-theme="light"] [class~="bg-emerald-600"] { background-color: #35A06F !important; }
+html[data-app-theme="light"] [class~="bg-emerald-500/15"] { background-color: #4CAF7D !important; }
+html[data-app-theme="light"] [class~="bg-emerald-400"] { background-color: #6FC493 !important; }
+html[data-app-theme="light"] [class~="text-emerald-300"] { color: #1F7A4D !important; }
+html[data-app-theme="light"] [class~="border-emerald-300"], html[data-app-theme="light"] [class~="border-emerald-500"], html[data-app-theme="light"] [class~="border-emerald-500/40"] { border-color: #8FD0AC !important; }
+/* Pale accent text (warnings/info) is unreadable on light cards. */
+html[data-app-theme="light"] [class~="text-amber-200"],
+html[data-app-theme="light"] [class~="text-amber-300"],
+html[data-app-theme="light"] [class~="text-amber-300/85"],
+html[data-app-theme="light"] [class~="text-amber-400"] { color: #92400E !important; }
+html[data-app-theme="light"] [class~="text-red-200"],
+html[data-app-theme="light"] [class~="text-red-300"] { color: #B91C1C !important; }
+html[data-app-theme="light"] [class~="text-blue-200"],
+html[data-app-theme="light"] [class~="text-blue-300"],
+html[data-app-theme="light"] [class~="text-blue-300/85"],
+html[data-app-theme="light"] [class~="text-blue-400"],
+html[data-app-theme="light"] [class~="text-sky-300"] { color: #1D4ED8 !important; }
+html[data-app-theme="light"] [class~="text-violet-300"] { color: #6D28D9 !important; }
+html[data-app-theme="light"] [class~="text-orange-300"] { color: #C2410C !important; }
+
+/* Menu UX (Navid 2026-12-17): menu button top-left, drawer always opens
+   from the left in both languages, then the chosen section as a bottom
+   sheet. ~200ms, circuit dimmed underneath without shifting. */
+@keyframes menuBackdropFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes menuDrawerInLtr {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+@keyframes menuSheetIn {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.menu-backdrop-animate {
+  animation: menuBackdropFade 200ms ease-out;
+}
+.menu-drawer-animate {
+  animation: menuDrawerInLtr 200ms ease-out;
+}
+.menu-sheet-animate {
+  animation: menuSheetIn 200ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-backdrop-animate,
+  .menu-drawer-animate,
+  .menu-sheet-animate {
+    animation: none;
   }
 }

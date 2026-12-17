@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SIMATIC LAD Studio</string>
+    <string name="title_activity_main">SIMATIC LAD Studio</string>
+    <string name="package_name">com.navvidreza.simaticlad</string>
+    <string name="custom_url_scheme">com.navvidreza.simaticlad</string>
+</resources>

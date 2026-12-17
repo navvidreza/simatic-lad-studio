@@ -68,9 +68,11 @@ function sanitizeProjectsList(parsed: unknown): SavedProjectRecord[] | null {
     .map((item) => ({
       ...item,
       snapshot: {
-        ...item.snapshot,
+        // Explicit fields only: unknown legacy fields in stored data are dropped.
         networks: migrateNetworks(item.snapshot.networks),
         symbols: item.snapshot.symbols || {},
+        words: item.snapshot.words,
+        customIO: item.snapshot.customIO,
       },
     }));
 }
@@ -278,7 +280,9 @@ export function loadPendingSignup(): PendingSignupRecord | null {
     if (parsed && typeof parsed.gmail === 'string' && typeof parsed.fullName === 'string') {
       return {
         ...parsed,
-        isVip: Boolean(parsed.isVip),
+        // Security: privileges in localStorage are user-editable and never trusted.
+        // VIP/admin are restored only from the server /api/auth/me response.
+        isVip: false,
       };
     }
   } catch {
@@ -540,7 +544,9 @@ export function loadAuthSession(): AuthSession | null {
         username: parsed.username,
         accountKey: normalizeAccountKey(parsed.accountKey),
         token: parsed.token,
-        isVip: Boolean(parsed.isVip),
+        // Security: privileges in localStorage are user-editable and never trusted.
+        // VIP/admin are restored only from the server /api/auth/me response.
+        isVip: false,
         ...(typeof parsed.fullName === 'string' ? { fullName: parsed.fullName } : {}),
         ...(parsed.gmail === null || typeof parsed.gmail === 'string'
           ? { gmail: parsed.gmail }
@@ -551,12 +557,8 @@ export function loadAuthSession(): AuthSession | null {
         ...(parsed.vipRequestedAt === null || typeof parsed.vipRequestedAt === 'number'
           ? { vipRequestedAt: parsed.vipRequestedAt }
           : {}),
-        ...(typeof parsed.status === 'string' ? { status: parsed.status } : {}),
         ...(parsed.expiresAt === null || typeof parsed.expiresAt === 'number'
           ? { expiresAt: parsed.expiresAt }
-          : {}),
-        ...(typeof parsed.isBuiltinAdmin === 'boolean'
-          ? { isBuiltinAdmin: parsed.isBuiltinAdmin }
           : {}),
         ...(sanitizedReq !== undefined ? { profileChangeRequest: sanitizedReq } : {}),
       };

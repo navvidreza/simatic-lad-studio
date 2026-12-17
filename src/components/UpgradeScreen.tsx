@@ -70,10 +70,10 @@ export const UpgradeScreen: React.FC<UpgradeScreenProps> = ({
   return (
     <div className="space-y-3 text-[#E8EAED]">
       {/* Status Banner */}
-      <div className="rounded-xl bg-[#2A2E33] border border-[#3A3F45] p-3.5 space-y-2.5">
+      <div className="rounded-xl bg-[#1E2733] border border-[#2B3644] p-3.5 space-y-2.5">
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-[#3A3F45] border border-[#4A5058] flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-[#2B3644] border border-[#3D4C5E] flex items-center justify-center shrink-0">
               <Crown
                 className={`w-4.5 h-4.5 ${isUnlocked ? 'text-[#22C55E]' : 'text-[#E8EAED]'}`}
               />
@@ -88,7 +88,7 @@ export const UpgradeScreen: React.FC<UpgradeScreenProps> = ({
                       ? t('upgrade.titleExpired')
                       : t('upgrade.titleDefault')}
               </h3>
-              <p className="text-[11px] text-[#9AA0A6] truncate">
+              <p className="text-[11px] text-[#A7B0BC] truncate">
                 {t('upgrade.accountPrefix')}{' '}
                 <span dir="ltr" className="font-mono font-semibold text-[#E8EAED]">
                   {username}
@@ -118,7 +118,7 @@ export const UpgradeScreen: React.FC<UpgradeScreenProps> = ({
             </span>
           )}
           {!isUnlocked && (
-            <span className="px-2 py-1 rounded-md bg-[#3A3F45] border border-[#4A5058] text-[#E8EAED] text-[11px] font-mono font-bold whitespace-nowrap shrink-0 flex items-center gap-1">
+            <span className="px-2 py-1 rounded-md bg-[#2B3644] border border-[#3D4C5E] text-[#E8EAED] text-[11px] font-mono font-bold whitespace-nowrap shrink-0 flex items-center gap-1">
               <Lock className="w-3 h-3" />
               <span>{t('upgrade.freeBadge')}</span>
             </span>
@@ -126,7 +126,7 @@ export const UpgradeScreen: React.FC<UpgradeScreenProps> = ({
         </div>
 
         {reason && !isUnlocked && (
-          <div className="rounded-lg bg-[#1F2328] border border-[#4A5058] px-3 py-2 text-xs text-white flex items-center gap-2">
+          <div className="rounded-lg bg-[#131922] border border-[#3D4C5E] px-3 py-2 text-xs text-white flex items-center gap-2">
             <Lock className="w-3.5 h-3.5 text-[#E8EAED] shrink-0" />
             <span>{reason}</span>
           </div>
@@ -134,12 +134,12 @@ export const UpgradeScreen: React.FC<UpgradeScreenProps> = ({
 
         {/* 7-day trial status / CTA */}
         {!vipStatus.trialUsed && !isUnlocked && (
-          <div className="rounded-lg bg-[#1F2328] border border-[#3A3F45] p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div className="rounded-lg bg-[#131922] border border-[#2B3644] p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
             <div className="space-y-0.5">
               <div className="text-xs font-bold text-white">
                 {t('upgrade.trialCtaTitle')}
               </div>
-              <p className="text-[11px] text-[#9AA0A6] leading-snug">
+              <p className="text-[11px] text-[#A7B0BC] leading-snug">
                 {t('upgrade.trialCtaDesc')}
               </p>
             </div>
@@ -155,21 +155,21 @@ export const UpgradeScreen: React.FC<UpgradeScreenProps> = ({
         )}
 
         {vipStatus.trialActive && vipStatus.trialExpiresAt && (
-          <div className="rounded-lg bg-[#1F2328] border border-[#3A3F45] px-3 py-2 flex items-center justify-between gap-2 text-xs">
+          <div className="rounded-lg bg-[#131922] border border-[#2B3644] px-3 py-2 flex items-center justify-between gap-2 text-xs">
             <span className="text-[#E8EAED]">
               {t('upgrade.trialActiveLabel')}{' '}
               <strong className="text-white">
                 {vipStatus.remainingDays} {dayUnit}
               </strong>
             </span>
-            <span className="font-mono text-[11px] text-[#9AA0A6]">
+            <span className="font-mono text-[11px] text-[#A7B0BC]">
               {t('upgrade.trialEnds', { date: formatDate(vipStatus.trialExpiresAt) })}
             </span>
           </div>
         )}
 
         {vipStatus.trialExpired && !isUnlocked && (
-          <div className="rounded-lg bg-[#1F2328] border border-[#EF4444] px-3 py-2 text-xs text-[#E8EAED] flex items-center justify-between gap-2">
+          <div className="rounded-lg bg-[#131922] border border-[#EF4444] px-3 py-2 text-xs text-[#E8EAED] flex items-center justify-between gap-2">
             <span>
               {t('upgrade.trialExpiredMsg', {
                 onDate: vipStatus.trialExpiresAt
@@ -188,7 +188,7 @@ export const UpgradeScreen: React.FC<UpgradeScreenProps> = ({
 
       {/* Benefits list (with lock icons for non-VIP) */}
       <div className="space-y-2">
-        <div className="text-xs font-semibold text-[#9AA0A6] px-0.5">
+        <div className="text-xs font-semibold text-[#A7B0BC] px-0.5">
           {t('upgrade.benefitsHeader', {
             state: isUnlocked ? t('upgrade.stateUnlocked') : t('upgrade.stateLocked'),
           })}
@@ -199,15 +199,15 @@ export const UpgradeScreen: React.FC<UpgradeScreenProps> = ({
             return (
               <div
                 key={benefit.id}
-                className="rounded-xl bg-[#2A2E33] border border-[#3A3F45] p-3 flex items-start justify-between gap-3"
+                className="rounded-xl bg-[#1E2733] border border-[#2B3644] p-3 flex items-start justify-between gap-3"
               >
                 <div className="flex items-start gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-[#23272C] border border-[#3A3F45] flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="w-8 h-8 rounded-lg bg-[#19212C] border border-[#2B3644] flex items-center justify-center shrink-0 mt-0.5">
                     <Icon className="w-4 h-4 text-[#E8EAED]" />
                   </div>
                   <div className="min-w-0 space-y-0.5">
                     <div className="text-xs font-bold text-white">{t(benefit.titleKey)}</div>
-                    <p className="text-[11px] text-[#9AA0A6] leading-snug">
+                    <p className="text-[11px] text-[#A7B0BC] leading-snug">
                       {t(benefit.descKey)}
                     </p>
                   </div>
@@ -216,7 +216,7 @@ export const UpgradeScreen: React.FC<UpgradeScreenProps> = ({
                   className={`px-2 py-1 rounded-md border text-[10px] font-mono font-bold shrink-0 flex items-center gap-1 ${
                     isUnlocked
                       ? 'bg-[#22C55E] border-[#22C55E] text-white'
-                      : 'bg-[#1F2328] border-[#4A5058] text-[#9AA0A6]'
+                      : 'bg-[#131922] border-[#3D4C5E] text-[#A7B0BC]'
                   }`}
                 >
                   {isUnlocked ? (
@@ -239,11 +239,11 @@ export const UpgradeScreen: React.FC<UpgradeScreenProps> = ({
 
       {/* Permanent VIP upgrade contact */}
       {vipStatus.source !== 'permanent' && (
-        <div className="rounded-xl bg-[#2A2E33] border border-[#3A3F45] p-3 space-y-2">
+        <div className="rounded-xl bg-[#1E2733] border border-[#2B3644] p-3 space-y-2">
           <div className="text-xs font-semibold text-white">
             {t('upgrade.permContactTitle')}
           </div>
-          <p className="text-[11px] text-[#9AA0A6] leading-snug">
+          <p className="text-[11px] text-[#A7B0BC] leading-snug">
             {t('upgrade.permContactDesc')}
           </p>
           <div className="grid grid-cols-2 gap-2" dir="ltr">
@@ -251,7 +251,7 @@ export const UpgradeScreen: React.FC<UpgradeScreenProps> = ({
               href="https://t.me/Varaleader"
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] border border-[#4A5058] text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+              className="min-h-[44px] px-3 rounded-lg bg-[#2B3644] hover:bg-[#364455] border border-[#3D4C5E] text-xs font-semibold text-white flex items-center justify-center gap-1.5"
             >
               <Send className="w-3.5 h-3.5 shrink-0" />
               <span>@Varaleader</span>
@@ -260,7 +260,7 @@ export const UpgradeScreen: React.FC<UpgradeScreenProps> = ({
               href="https://t.me/mat4815"
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] border border-[#4A5058] text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+              className="min-h-[44px] px-3 rounded-lg bg-[#2B3644] hover:bg-[#364455] border border-[#3D4C5E] text-xs font-semibold text-white flex items-center justify-center gap-1.5"
             >
               <Send className="w-3.5 h-3.5 shrink-0" />
               <span>@mat4815</span>
@@ -273,7 +273,7 @@ export const UpgradeScreen: React.FC<UpgradeScreenProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="w-full min-h-[44px] px-4 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold cursor-pointer"
+          className="w-full min-h-[44px] px-4 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] text-xs font-semibold cursor-pointer"
         >
           {t('upgrade.close')}
         </button>
@@ -305,9 +305,9 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg max-h-[90dvh] rounded-2xl bg-[#23272C] border border-[#3A3F45] shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-lg max-h-[90dvh] rounded-2xl bg-[#19212C] border border-[#2B3644] shadow-2xl flex flex-col overflow-hidden"
       >
-        <div className="px-4 py-3 border-b border-[#3A3F45] flex items-center justify-between gap-2 shrink-0">
+        <div className="px-4 py-3 border-b border-[#2B3644] flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <Crown className="w-4 h-4 text-[#E8EAED] shrink-0" />
             <span className="text-sm font-bold text-white truncate">
@@ -318,7 +318,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t('upgrade.closeAria')}
-            className="min-h-[40px] min-w-[40px] rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] flex items-center justify-center cursor-pointer"
+            className="min-h-[40px] min-w-[40px] rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] flex items-center justify-center cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

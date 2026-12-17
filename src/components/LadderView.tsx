@@ -52,9 +52,9 @@ interface LadderViewProps {
 }
 
 const WIRE_ON_DARK = '#22C55E';
-const WIRE_ON_LIGHT = '#22C55E';
-const WIRE_OFF_DARK = '#5A6068';
-const WIRE_OFF_LIGHT = '#9AA0A6';
+const WIRE_ON_LIGHT = '#16A34A';
+const WIRE_OFF_DARK = '#4A5A6D';
+const WIRE_OFF_LIGHT = '#64798F';
 
 function fmtSec(ms: number): string {
   return `${(Math.max(0, ms) / 1000).toFixed(1)}s`;
@@ -149,7 +149,7 @@ const ElementTile: React.FC<ElementTileProps> = ({
   const wireOff = theme === 'dark' ? WIRE_OFF_DARK : WIRE_OFF_LIGHT;
   const strokeIn = pIn ? wireOn : wireOff;
   const strokeOut = pOut ? wireOn : wireOff;
-  const strokeSymbol = active ? wireOn : theme === 'dark' ? '#E8EAED' : '#23272C';
+  const strokeSymbol = active ? wireOn : theme === 'dark' ? '#E8EAED' : '#19212C';
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -193,8 +193,8 @@ const ElementTile: React.FC<ElementTileProps> = ({
         on
           ? 'border-[#22C55E] bg-[#22C55E] text-white'
           : theme === 'dark'
-            ? 'border-[#3A3F45] bg-[#1F2328] text-[#9AA0A6]'
-            : 'border-[#9AA0A6] bg-[#F3F4F6] text-[#3A3F45]'
+            ? 'border-[#2B3644] bg-[#131922] text-[#A7B0BC]'
+            : 'border-[#A7B0BC] bg-[#F3F4F6] text-[#2B3644]'
       }`;
 
     return (
@@ -204,10 +204,10 @@ const ElementTile: React.FC<ElementTileProps> = ({
         className={`relative group flex flex-col items-center justify-center min-h-[82px] px-0.5 py-1 rounded-md transition-all cursor-pointer shrink-0 select-none ${
           isSelected
             ? theme === 'dark'
-              ? 'ring-2 ring-[#E8EAED] bg-[#3A3F45]/45'
-              : 'ring-2 ring-[#23272C] bg-[#E8EAED]/70'
+              ? 'ring-2 ring-[#E8EAED] bg-[#2B3644]/45'
+              : 'ring-2 ring-[#19212C] bg-[#E8EAED]/70'
             : theme === 'dark'
-              ? 'hover:bg-[#3A3F45]/30'
+              ? 'hover:bg-[#2B3644]/30'
               : 'hover:bg-[#E8EAED]/60'
         }`}
       >
@@ -221,7 +221,7 @@ const ElementTile: React.FC<ElementTileProps> = ({
                   : 'text-[#22C55E]'
                 : theme === 'dark'
                   ? 'text-[#E8EAED]'
-                  : 'text-[#2A2E33]'
+                  : 'text-[#1E2733]'
             }`}
           >
             {el.address}
@@ -294,17 +294,17 @@ const ElementTile: React.FC<ElementTileProps> = ({
                   ? 'border-[#22C55E]'
                   : 'border-[#22C55E]'
                 : theme === 'dark'
-                  ? 'border-[#4A5058]'
-                  : 'border-[#9AA0A6]'
-            } ${theme === 'dark' ? 'bg-[#1F2328]' : 'bg-white'}`}
+                  ? 'border-[#3D4C5E]'
+                  : 'border-[#A7B0BC]'
+            } ${theme === 'dark' ? 'bg-[#131922]' : 'bg-white'}`}
           >
             <div
               className={`px-1.5 py-0.5 text-center text-[10px] font-mono font-bold tracking-wide border-b whitespace-nowrap ${
                 active
                   ? 'bg-[#22C55E] text-white border-[#22C55E]'
                   : theme === 'dark'
-                    ? 'bg-[#23272C] text-[#E8EAED] border-[#3A3F45]'
-                    : 'bg-[#3A3F45] text-white border-[#9AA0A6]'
+                    ? 'bg-[#19212C] text-[#E8EAED] border-[#2B3644]'
+                    : 'bg-[#2B3644] text-white border-[#A7B0BC]'
               }`}
             >
               {headerTitle}
@@ -314,18 +314,18 @@ const ElementTile: React.FC<ElementTileProps> = ({
               {isFlipFlop && (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={pIn ? (theme === 'dark' ? 'text-[#22C55E] font-bold' : 'text-[#22C55E] font-bold') : theme === 'dark' ? 'text-[#9AA0A6]' : 'text-[#3A3F45]'}>
+                    <span className={pIn ? (theme === 'dark' ? 'text-[#22C55E] font-bold' : 'text-[#22C55E] font-bold') : theme === 'dark' ? 'text-[#A7B0BC]' : 'text-[#2B3644]'}>
                       {el.type === 'SR' ? 'S' : 'R'}
                     </span>
-                    <span className={pOut ? (theme === 'dark' ? 'text-[#22C55E] font-bold' : 'text-[#22C55E] font-bold') : theme === 'dark' ? 'text-[#9AA0A6]' : 'text-[#3A3F45]'}>
+                    <span className={pOut ? (theme === 'dark' ? 'text-[#22C55E] font-bold' : 'text-[#22C55E] font-bold') : theme === 'dark' ? 'text-[#A7B0BC]' : 'text-[#2B3644]'}>
                       Q {active ? '1' : '0'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={pin2On ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : theme === 'dark' ? 'text-[#9AA0A6]' : 'text-[#5A6068]'}>
+                    <span className={pin2On ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#131922] font-bold') : theme === 'dark' ? 'text-[#A7B0BC]' : 'text-[#4A5A6D]'}>
                       {el.type === 'SR' ? 'R1' : 'S1'}
                     </span>
-                    <span className="text-[8.5px] text-[#9AA0A6]">
+                    <span className="text-[8.5px] text-[#A7B0BC]">
                       {el.type === 'SR' ? 'R-dom' : 'S-dom'}
                     </span>
                   </div>
@@ -335,14 +335,14 @@ const ElementTile: React.FC<ElementTileProps> = ({
               {isEdgeBox && (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
+                    <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#19212C]'}>
                       IN:{el.address}
                     </span>
-                    <span className={active ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>
+                    <span className={active ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#131922] font-bold') : 'text-[#A7B0BC]'}>
                       Q {active ? '1' : '0'}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-2 text-[#9AA0A6]">
+                  <div className="flex items-center justify-between gap-2 text-[#A7B0BC]">
                     <span>M:{el.edgeBit || 'M1.0'}</span>
                   </div>
                 </>
@@ -351,19 +351,19 @@ const ElementTile: React.FC<ElementTileProps> = ({
               {isS5Timer && (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={pIn ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>S</span>
-                    <span className={pOut ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>
+                    <span className={pIn ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#131922] font-bold') : 'text-[#A7B0BC]'}>S</span>
+                    <span className={pOut ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#131922] font-bold') : 'text-[#A7B0BC]'}>
                       Q {active ? '1' : '0'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#9AA0A6]">{getTimerTV(el)}</span>
-                    <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
+                    <span className="text-[#A7B0BC]">{getTimerTV(el)}</span>
+                    <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#19212C]'}>
                       BI:{fmtSec(remainingMs)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-2 text-[#9AA0A6]">
-                    <span className={pin2On ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : ''}>
+                  <div className="flex items-center justify-between gap-2 text-[#A7B0BC]">
+                    <span className={pin2On ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#131922] font-bold') : ''}>
                       R:{el.pin2?.address || '-'}
                     </span>
                     <span>ET:{fmtSec(etMs)}</span>
@@ -374,14 +374,14 @@ const ElementTile: React.FC<ElementTileProps> = ({
               {isIECTimer && (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={pIn ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>IN</span>
-                    <span className={pOut ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>
+                    <span className={pIn ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#131922] font-bold') : 'text-[#A7B0BC]'}>IN</span>
+                    <span className={pOut ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#131922] font-bold') : 'text-[#A7B0BC]'}>
                       Q {active ? '1' : '0'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#9AA0A6]">{getTimerTV(el)}</span>
-                    <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
+                    <span className="text-[#A7B0BC]">{getTimerTV(el)}</span>
+                    <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#19212C]'}>
                       {fmtSec(etMs)}
                     </span>
                   </div>
@@ -391,25 +391,25 @@ const ElementTile: React.FC<ElementTileProps> = ({
               {isS5Counter && (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={pIn ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>
+                    <span className={pIn ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#131922] font-bold') : 'text-[#A7B0BC]'}>
                       {el.type === 'S_CD' ? 'CD' : 'CU'}
                     </span>
-                    <span className={pOut ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>
+                    <span className={pOut ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#131922] font-bold') : 'text-[#A7B0BC]'}>
                       Q {active ? '1' : '0'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={pinSOn ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>
+                    <span className={pinSOn ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#131922] font-bold') : 'text-[#A7B0BC]'}>
                       S (PV:{pv})
                     </span>
-                    <span className={theme === 'dark' ? 'text-[#E8EAED] font-bold' : 'text-[#23272C] font-bold'}>
+                    <span className={theme === 'dark' ? 'text-[#E8EAED] font-bold' : 'text-[#19212C] font-bold'}>
                       CV:{cv}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-2 text-[#9AA0A6]">
-                    <span className={pin2On ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : ''}>R</span>
+                  <div className="flex items-center justify-between gap-2 text-[#A7B0BC]">
+                    <span className={pin2On ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#131922] font-bold') : ''}>R</span>
                     {el.type === 'S_CUD' && (
-                      <span className={pinCDOn ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : ''}>CD</span>
+                      <span className={pinCDOn ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#131922] font-bold') : ''}>CD</span>
                     )}
                   </div>
                 </>
@@ -418,18 +418,18 @@ const ElementTile: React.FC<ElementTileProps> = ({
               {isIECCounter && (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={pIn ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>
+                    <span className={pIn ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#131922] font-bold') : 'text-[#A7B0BC]'}>
                       {el.type === 'CTD' ? 'CD' : 'CU'}
                     </span>
-                    <span className={pOut ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>
+                    <span className={pOut ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#131922] font-bold') : 'text-[#A7B0BC]'}>
                       Q {active ? '1' : '0'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={pin2On ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>
+                    <span className={pin2On ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#131922] font-bold') : 'text-[#A7B0BC]'}>
                       {el.type === 'CTD' ? 'LD' : 'R'}
                     </span>
-                    <span className={theme === 'dark' ? 'text-[#E8EAED] font-bold' : 'text-[#23272C] font-bold'}>
+                    <span className={theme === 'dark' ? 'text-[#E8EAED] font-bold' : 'text-[#19212C] font-bold'}>
                       {cv}/{pv}
                     </span>
                   </div>
@@ -439,16 +439,16 @@ const ElementTile: React.FC<ElementTileProps> = ({
               {isCompare && (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
+                    <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#19212C]'}>
                       {el.in1 || 'MW0'}
                     </span>
-                    <span className="text-[#9AA0A6]">={fmtNum(power?.in1Val)}</span>
+                    <span className="text-[#A7B0BC]">={fmtNum(power?.in1Val)}</span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
+                    <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#19212C]'}>
                       {el.in2 || '10'}
                     </span>
-                    <span className={active ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : 'text-[#9AA0A6]'}>
+                    <span className={active ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#131922] font-bold') : 'text-[#A7B0BC]'}>
                       ={fmtNum(power?.in2Val)}
                     </span>
                   </div>
@@ -458,16 +458,16 @@ const ElementTile: React.FC<ElementTileProps> = ({
               {isUnary && (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
+                    <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#19212C]'}>
                       IN:{el.in1 || 'MW0'}
                     </span>
-                    <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
+                    <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#19212C]'}>
                       {el.out || 'MW2'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#9AA0A6]">={fmtNum(power?.in1Val)}</span>
-                    <span className={active ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#3A3F45]'}>
+                    <span className="text-[#A7B0BC]">={fmtNum(power?.in1Val)}</span>
+                    <span className={active ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#131922] font-bold') : theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#2B3644]'}>
                       ={fmtNum(power?.outVal ?? evaluation.memory.words[el.out || 'MW2'])}
                     </span>
                   </div>
@@ -484,18 +484,18 @@ const ElementTile: React.FC<ElementTileProps> = ({
                 !isUnary && (
                   <>
                     <div className="flex items-center justify-between gap-2">
-                      <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
+                      <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#19212C]'}>
                         1:{el.in1 || 'MW0'}
                       </span>
-                      <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
+                      <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#19212C]'}>
                         {el.out || 'MW2'}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
+                      <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#19212C]'}>
                         2:{el.in2 || '1'}
                       </span>
-                      <span className={active ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#1F2328] font-bold') : theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#3A3F45]'}>
+                      <span className={active ? (theme === 'dark' ? 'text-white font-bold' : 'text-[#131922] font-bold') : theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#2B3644]'}>
                         ={fmtNum(power?.outVal ?? evaluation.memory.words[el.out || 'MW2'])}
                       </span>
                     </div>
@@ -513,7 +513,7 @@ const ElementTile: React.FC<ElementTileProps> = ({
         {symbol && showTopAddr && (
           <span
             className={`text-[9px] font-mono truncate max-w-[100px] mt-0.5 ${
-              theme === 'dark' ? 'text-[#9AA0A6]' : 'text-[#5A6068]'
+              theme === 'dark' ? 'text-[#A7B0BC]' : 'text-[#4A5A6D]'
             }`}
           >
             {symbol}
@@ -556,10 +556,10 @@ const ElementTile: React.FC<ElementTileProps> = ({
       className={`relative group flex flex-col items-center justify-center min-h-[58px] min-w-[68px] px-0.5 py-1 rounded-md transition-all cursor-pointer shrink-0 select-none ${
         isSelected
           ? theme === 'dark'
-            ? 'ring-2 ring-[#E8EAED] bg-[#3A3F45]/45'
-            : 'ring-2 ring-[#23272C] bg-[#E8EAED]/70'
+            ? 'ring-2 ring-[#E8EAED] bg-[#2B3644]/45'
+            : 'ring-2 ring-[#19212C] bg-[#E8EAED]/70'
           : theme === 'dark'
-            ? 'hover:bg-[#3A3F45]/30'
+            ? 'hover:bg-[#2B3644]/30'
             : 'hover:bg-[#E8EAED]/60'
       }`}
     >
@@ -571,7 +571,7 @@ const ElementTile: React.FC<ElementTileProps> = ({
               : 'text-[#22C55E]'
             : theme === 'dark'
               ? 'text-[#E8EAED]'
-              : 'text-[#2A2E33]'
+              : 'text-[#1E2733]'
         }`}
       >
         {labelTop}
@@ -668,7 +668,7 @@ const ElementTile: React.FC<ElementTileProps> = ({
 
       <span
         className={`text-[9px] font-mono leading-none mt-0.5 truncate max-w-[74px] h-[11px] ${
-          theme === 'dark' ? 'text-[#9AA0A6]' : 'text-[#5A6068]'
+          theme === 'dark' ? 'text-[#A7B0BC]' : 'text-[#4A5A6D]'
         }`}
       >
         {subMeta}
@@ -739,11 +739,11 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
     : isAnyBoxSelected
       ? theme === 'dark'
         ? 'border-[#E8EAED]'
-        : 'border-[#23272C]'
+        : 'border-[#19212C]'
       : theme === 'dark'
-        ? 'border-[#4A5058]'
-        : 'border-[#9AA0A6]';
-  const boxBg = theme === 'dark' ? 'bg-[#1F2328]' : 'bg-white';
+        ? 'border-[#3D4C5E]'
+        : 'border-[#A7B0BC]';
+  const boxBg = theme === 'dark' ? 'bg-[#131922]' : 'bg-white';
 
   const selectBoxMain = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -774,8 +774,8 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
                 ? 'text-[#22C55E]'
                 : 'text-[#22C55E]'
               : theme === 'dark'
-                ? 'text-[#9AA0A6]'
-                : 'text-[#3A3F45]'
+                ? 'text-[#A7B0BC]'
+                : 'text-[#2B3644]'
           }`}
         >
           Q {active ? '1' : '0'}
@@ -785,42 +785,42 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
     if (rowIdx === 1) {
       if (isFlipFlop) {
         return (
-          <span className="text-[8.5px] text-[#9AA0A6]">
+          <span className="text-[8.5px] text-[#A7B0BC]">
             {el.type === 'SR' ? 'R-dom' : 'S-dom'}
           </span>
         );
       }
       if (isS5Timer) {
         return (
-          <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
+          <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#19212C]'}>
             BI:{fmtSec(remainingMs)}
           </span>
         );
       }
       if (isIECTimer) {
         return (
-          <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'}>
+          <span className={theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#19212C]'}>
             ET:{fmtSec(etMs)}
           </span>
         );
       }
       if (isS5Counter) {
         return (
-          <span className={theme === 'dark' ? 'text-[#E8EAED] font-bold' : 'text-[#23272C] font-bold'}>
+          <span className={theme === 'dark' ? 'text-[#E8EAED] font-bold' : 'text-[#19212C] font-bold'}>
             CV:{cv}
           </span>
         );
       }
       if (isIECCounter) {
         return (
-          <span className={theme === 'dark' ? 'text-[#E8EAED] font-bold' : 'text-[#23272C] font-bold'}>
+          <span className={theme === 'dark' ? 'text-[#E8EAED] font-bold' : 'text-[#19212C] font-bold'}>
             {cv}/{pv}
           </span>
         );
       }
     }
     if (rowIdx === 2 && isS5Counter) {
-      return <span className="text-[8.5px] text-[#9AA0A6]">PV:{pv}</span>;
+      return <span className="text-[8.5px] text-[#A7B0BC]">PV:{pv}</span>;
     }
     return null;
   };
@@ -856,7 +856,7 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
                     : 'text-[#22C55E]'
                   : theme === 'dark'
                     ? 'text-[#E8EAED]'
-                    : 'text-[#23272C]'
+                    : 'text-[#19212C]'
               }`}
             >
               {el.address}
@@ -869,10 +869,10 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
               active
                 ? 'bg-[#22C55E] text-white border-[#22C55E]'
                 : isAnyBoxSelected
-                  ? 'bg-[#3A3F45] text-white border-[#E8EAED]'
+                  ? 'bg-[#2B3644] text-white border-[#E8EAED]'
                   : theme === 'dark'
-                    ? 'bg-[#23272C] text-[#E8EAED] border-[#4A5058]'
-                    : 'bg-[#3A3F45] text-white border-[#9AA0A6]'
+                    ? 'bg-[#19212C] text-[#E8EAED] border-[#3D4C5E]'
+                    : 'bg-[#2B3644] text-white border-[#A7B0BC]'
             }`}
           >
             {el.type}
@@ -922,8 +922,8 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
                   className={`flex items-center flex-1 min-w-max py-0.5 rounded-l transition-colors ${
                     isPinSelected
                       ? theme === 'dark'
-                        ? 'bg-[#3A3F45]/50 ring-1 ring-inset ring-[#E8EAED]/75'
-                        : 'bg-[#E8EAED] ring-1 ring-inset ring-[#23272C]/75'
+                        ? 'bg-[#2B3644]/50 ring-1 ring-inset ring-[#E8EAED]/75'
+                        : 'bg-[#E8EAED] ring-1 ring-inset ring-[#19212C]/75'
                       : ''
                   }`}
                 >
@@ -947,10 +947,10 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
                       onClick={selectPinRow(spec.key, 'instructions')}
                       className={`min-h-[44px] min-w-[56px] px-2 rounded-md border border-dashed text-[11px] font-mono font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                         isPinSelected
-                          ? 'border-[#E8EAED] bg-[#3A3F45] text-white'
+                          ? 'border-[#E8EAED] bg-[#2B3644] text-white'
                           : theme === 'dark'
-                            ? 'border-[#4A5058] bg-[#3A3F45] text-[#E8EAED] hover:border-[#E8EAED]'
-                            : 'border-[#9AA0A6] bg-[#F3F4F6] text-[#2A2E33]'
+                            ? 'border-[#3D4C5E] bg-[#2B3644] text-[#E8EAED] hover:border-[#E8EAED]'
+                            : 'border-[#A7B0BC] bg-[#F3F4F6] text-[#1E2733]'
                       }`}
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -968,7 +968,7 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
               <div
                 onClick={selectBoxMain}
                 className={`min-w-[96px] px-1.5 border-x flex items-center justify-between gap-2 font-mono text-[10px] tabular-nums cursor-pointer ${boxBg} ${boxBorder} ${
-                  isBoxSelected ? (theme === 'dark' ? 'bg-[#3A3F45]/35' : 'bg-[#E8EAED]/60') : ''
+                  isBoxSelected ? (theme === 'dark' ? 'bg-[#2B3644]/35' : 'bg-[#E8EAED]/60') : ''
                 }`}
               >
                 <button
@@ -977,14 +977,14 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
                   title={t('ladder.editPinTitle', { label: spec.label })}
                   className={`min-h-[44px] min-w-[30px] px-1 -ml-1 rounded flex items-center justify-start font-bold cursor-pointer transition-colors ${
                     isPinSelected
-                      ? 'text-white bg-[#3A3F45]'
+                      ? 'text-white bg-[#2B3644]'
                       : pinOn
                         ? theme === 'dark'
                           ? 'text-[#22C55E]'
                           : 'text-[#22C55E]'
                         : theme === 'dark'
                           ? 'text-[#E8EAED] hover:text-white'
-                          : 'text-[#23272C] hover:text-black'
+                          : 'text-[#19212C] hover:text-black'
                   }`}
                 >
                   {spec.label}
@@ -1002,7 +1002,7 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
             type="button"
             onClick={selectBoxMain}
             className={`h-[20px] min-w-[96px] px-1.5 flex items-center justify-center rounded-b border-b border-x text-[8.5px] font-mono whitespace-nowrap cursor-pointer ${boxBg} ${boxBorder} ${
-              theme === 'dark' ? 'text-[#9AA0A6]' : 'text-[#5A6068]'
+              theme === 'dark' ? 'text-[#A7B0BC]' : 'text-[#4A5A6D]'
             }`}
           >
             {footerText}
@@ -1011,7 +1011,7 @@ const MultiPinBlock: React.FC<MultiPinBlockProps> = ({
             {symbol && (
               <span
                 className={`text-[9px] font-mono truncate max-w-[104px] leading-none ${
-                  theme === 'dark' ? 'text-[#9AA0A6]' : 'text-[#5A6068]'
+                  theme === 'dark' ? 'text-[#A7B0BC]' : 'text-[#4A5A6D]'
                 }`}
               >
                 {symbol}
@@ -1240,10 +1240,10 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                             title={t('ladder.tapToAddTitle')}
                             className={`min-h-[44px] min-w-[78px] px-2.5 rounded-md border border-dashed text-[11px] font-mono font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors shrink-0 ${
                               isEmptyLegSelected
-                                ? 'border-[#E8EAED] bg-[#3A3F45] text-white ring-2 ring-[#E8EAED]/60'
+                                ? 'border-[#E8EAED] bg-[#2B3644] text-white ring-2 ring-[#E8EAED]/60'
                                 : theme === 'dark'
-                                  ? 'border-[#4A5058] bg-[#3A3F45] text-[#E8EAED] hover:border-[#E8EAED] hover:text-white'
-                                  : 'border-[#9AA0A6] bg-[#F3F4F6] text-[#2A2E33] hover:border-[#23272C]'
+                                  ? 'border-[#3D4C5E] bg-[#2B3644] text-[#E8EAED] hover:border-[#E8EAED] hover:text-white'
+                                  : 'border-[#A7B0BC] bg-[#F3F4F6] text-[#1E2733] hover:border-[#19212C]'
                             }`}
                           >
                             <Plus className="w-3.5 h-3.5" />
@@ -1277,7 +1277,7 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                           <div className="flex items-center shrink-0 pl-1">
                             <div
                               className="w-3 h-0 border-t-2 border-dashed"
-                              style={{ borderColor: '#9AA0A6' }}
+                              style={{ borderColor: '#A7B0BC' }}
                             />
                             <button
                               type="button"
@@ -1285,10 +1285,10 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                               title={t('ladder.openBranchTitle')}
                               className={`min-h-[36px] px-2 rounded-md border text-[10px] font-mono font-bold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                                 isBranchEndSelected
-                                  ? 'bg-[#3A3F45] border-[#E8EAED] text-white ring-2 ring-[#E8EAED]/60'
+                                  ? 'bg-[#2B3644] border-[#E8EAED] text-white ring-2 ring-[#E8EAED]/60'
                                   : theme === 'dark'
-                                    ? 'bg-[#3A3F45] border-[#4A5058] text-[#E8EAED] hover:bg-[#464C54]'
-                                    : 'bg-[#E8EAED] border-[#9AA0A6] text-[#23272C] hover:bg-[#D1D5DB]'
+                                    ? 'bg-[#2B3644] border-[#3D4C5E] text-[#E8EAED] hover:bg-[#364455]'
+                                    : 'bg-[#E8EAED] border-[#A7B0BC] text-[#19212C] hover:bg-[#D1D5DB]'
                               }`}
                             >
                               <span className="w-2 h-2 rounded-full border-2 border-current inline-block shrink-0" />
@@ -1327,12 +1327,12 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                               <span
                                 className={`w-3 h-3 rounded-full border-2 transition-transform group-hover:scale-125 ${
                                   isBranchEndSelected
-                                    ? 'bg-white border-[#1F2328] ring-2 ring-[#E8EAED] scale-125'
+                                    ? 'bg-white border-[#131922] ring-2 ring-[#E8EAED] scale-125'
                                     : brOutOn
-                                      ? 'bg-[#22C55E] border-[#1F2328]'
+                                      ? 'bg-[#22C55E] border-[#131922]'
                                       : theme === 'dark'
-                                        ? 'bg-[#9AA0A6] border-[#1F2328]'
-                                        : 'bg-[#5A6068] border-white'
+                                        ? 'bg-[#A7B0BC] border-[#131922]'
+                                        : 'bg-[#4A5A6D] border-white'
                                 }`}
                               />
                             </button>
@@ -1366,10 +1366,10 @@ const SeriesRenderer: React.FC<SeriesRendererProps> = ({
                 }
                 className={`absolute right-0 -bottom-6 min-h-[24px] px-2 py-0.5 rounded text-[9px] font-mono font-semibold flex items-center gap-1 cursor-pointer transition-colors border whitespace-nowrap z-10 ${
                   isBranchEndSelected
-                    ? 'bg-[#3A3F45] border-[#E8EAED] text-white ring-1 ring-[#E8EAED]'
+                    ? 'bg-[#2B3644] border-[#E8EAED] text-white ring-1 ring-[#E8EAED]'
                     : theme === 'dark'
-                      ? 'bg-[#3A3F45] border-[#4A5058] text-[#E8EAED] hover:border-[#E8EAED]'
-                      : 'bg-[#E8EAED] border-[#9AA0A6] text-[#23272C] hover:border-[#23272C]'
+                      ? 'bg-[#2B3644] border-[#3D4C5E] text-[#E8EAED] hover:border-[#E8EAED]'
+                      : 'bg-[#E8EAED] border-[#A7B0BC] text-[#19212C] hover:border-[#19212C]'
                 }`}
               >
                 <span
@@ -1450,7 +1450,7 @@ export const LadderView: React.FC<LadderViewProps> = ({
   return (
     <main
       className={`flex-1 w-full max-w-full overflow-y-auto overflow-x-hidden tia-scroll ${
-        theme === 'dark' ? 'bg-[#1F2328]' : 'bg-[#F3F4F6]'
+        theme === 'dark' ? 'bg-[#131922]' : 'bg-[#F3F4F6]'
       }`}
     >
       <div className="w-full max-w-6xl mx-auto px-2 sm:px-4 py-2.5 space-y-2.5 pb-6">
@@ -1458,19 +1458,19 @@ export const LadderView: React.FC<LadderViewProps> = ({
           <div
             className={`rounded-xl border border-dashed p-6 text-center space-y-3 ${
               theme === 'dark'
-                ? 'bg-[#2A2E33] border-[#4A5058] text-white'
-                : 'bg-white border-[#9AA0A6] text-[#1F2328]'
+                ? 'bg-[#1E2733] border-[#3D4C5E] text-white'
+                : 'bg-white border-[#A7B0BC] text-[#131922]'
             }`}
           >
             <p className="text-sm font-semibold">{t('ladder.emptyTitle')}</p>
-            <p className={`text-xs ${theme === 'dark' ? 'text-[#9AA0A6]' : 'text-[#5A6068]'}`}>
+            <p className={`text-xs ${theme === 'dark' ? 'text-[#A7B0BC]' : 'text-[#4A5A6D]'}`}>
               {t('ladder.emptySubtitle')}
             </p>
             {onNewNetwork && (
               <button
                 type="button"
                 onClick={onNewNetwork}
-                className="min-h-[44px] px-4 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] px-4 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-4 h-4 text-[#E8EAED] shrink-0" />
                 <span>{t('ladder.newNetwork')}</span>
@@ -1498,28 +1498,28 @@ export const LadderView: React.FC<LadderViewProps> = ({
                 isHighlighted
                   ? errCount > 0
                     ? theme === 'dark'
-                      ? 'bg-[#2A2E33] border-[#EF4444] ring-2 ring-[#EF4444]/65 shadow-[0_0_20px_-4px_rgba(239,68,68,0.6)]'
+                      ? 'bg-[#1E2733] border-[#EF4444] ring-2 ring-[#EF4444]/65 shadow-[0_0_20px_-4px_rgba(239,68,68,0.6)]'
                       : 'bg-white border-[#EF4444] ring-2 ring-[#EF4444]/65 shadow-[0_0_20px_-4px_rgba(239,68,68,0.45)]'
                     : theme === 'dark'
-                      ? 'bg-[#2A2E33] border-amber-400 ring-2 ring-amber-400/65 shadow-[0_0_20px_-4px_rgba(245,158,11,0.55)]'
+                      ? 'bg-[#1E2733] border-amber-400 ring-2 ring-amber-400/65 shadow-[0_0_20px_-4px_rgba(245,158,11,0.55)]'
                       : 'bg-white border-amber-500 ring-2 ring-amber-400/65 shadow-[0_0_20px_-4px_rgba(245,158,11,0.45)]'
                   : theme === 'dark'
                     ? isNetSelected
-                      ? 'bg-[#2A2E33] border-[#E8EAED]/65'
-                      : 'bg-[#2A2E33] border-[#3A3F45]'
+                      ? 'bg-[#1E2733] border-[#E8EAED]/65'
+                      : 'bg-[#1E2733] border-[#2B3644]'
                     : isNetSelected
-                      ? 'bg-white border-[#23272C]'
-                      : 'bg-white border-[#9AA0A6]'
+                      ? 'bg-white border-[#19212C]'
+                      : 'bg-white border-[#A7B0BC]'
               }`}
             >
               <div
                 className={`px-3 py-2 flex items-center justify-between gap-2 border-b ${
                   theme === 'dark'
                     ? isNetSelected
-                      ? 'bg-[#23272C] border-[#4A5058]'
-                      : 'bg-[#23272C] border-[#3A3F45]'
+                      ? 'bg-[#19212C] border-[#3D4C5E]'
+                      : 'bg-[#19212C] border-[#2B3644]'
                     : isNetSelected
-                      ? 'bg-[#E8EAED] border-[#9AA0A6]'
+                      ? 'bg-[#E8EAED] border-[#A7B0BC]'
                       : 'bg-[#F3F4F6] border-[#D1D5DB]'
                 }`}
               >
@@ -1527,14 +1527,14 @@ export const LadderView: React.FC<LadderViewProps> = ({
                   <span
                     dir="ltr"
                     className={`text-xs font-mono font-bold tabular-nums shrink-0 ${
-                      theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#23272C]'
+                      theme === 'dark' ? 'text-[#E8EAED]' : 'text-[#19212C]'
                     }`}
                   >
                     NW {idx + 1}
                   </span>
                   <h2
                     className={`text-xs sm:text-sm font-semibold truncate ${
-                      theme === 'dark' ? 'text-white' : 'text-[#1F2328]'
+                      theme === 'dark' ? 'text-white' : 'text-[#131922]'
                     }`}
                   >
                     {localizeNetworkTitle(net.title, idx + 1, lang)}
@@ -1559,15 +1559,15 @@ export const LadderView: React.FC<LadderViewProps> = ({
                     })}
                     className={`min-h-[30px] px-2 rounded-md border text-[10px] font-mono font-bold tabular-nums flex items-center gap-1 cursor-pointer transition-colors shrink-0 ${
                       errCount > 0 || warnCount > 0
-                        ? 'bg-[#3A3F45] border-[#E8EAED] text-white hover:bg-[#464C54]'
-                        : 'bg-[#3A3F45] border-[#4A5058] text-[#E8EAED] hover:bg-[#464C54]'
+                        ? 'bg-[#2B3644] border-[#E8EAED] text-white hover:bg-[#364455]'
+                        : 'bg-[#2B3644] border-[#3D4C5E] text-[#E8EAED] hover:bg-[#364455]'
                     }`}
                   >
                     {errCount > 0 ? (
                       <>
                         <AlertCircle className="w-3 h-3 shrink-0" />
                         <span dir="ltr">{errCount}E</span>
-                        {warnCount > 0 && <span dir="ltr" className="text-[#9AA0A6]">·{warnCount}W</span>}
+                        {warnCount > 0 && <span dir="ltr" className="text-[#A7B0BC]">·{warnCount}W</span>}
                       </>
                     ) : warnCount > 0 ? (
                       <>
@@ -1585,8 +1585,8 @@ export const LadderView: React.FC<LadderViewProps> = ({
                     dir={isRunning || !isRtl ? 'ltr' : 'rtl'}
                     className={`min-h-[30px] px-2 rounded-md border text-[10px] font-mono font-semibold tabular-nums flex items-center shrink-0 ${
                       isRunning && netHeaderRloOn
-                        ? 'bg-[#3A3F45] border-[#E8EAED] text-white'
-                        : 'bg-[#3A3F45] border-[#4A5058] text-[#E8EAED]'
+                        ? 'bg-[#2B3644] border-[#E8EAED] text-white'
+                        : 'bg-[#2B3644] border-[#3D4C5E] text-[#E8EAED]'
                     }`}
                   >
                     {isRunning ? (netHeaderRloOn ? 'RLO 1' : 'RLO 0') : t('topbar.stop')}
@@ -1620,8 +1620,8 @@ export const LadderView: React.FC<LadderViewProps> = ({
                 <div
                   className={`px-3 py-1 text-[11px] leading-snug border-b ${
                     theme === 'dark'
-                      ? 'text-[#9AA0A6] bg-[#23272C] border-[#3A3F45]'
-                      : 'text-[#5A6068] bg-[#F3F4F6] border-[#D1D5DB]'
+                      ? 'text-[#A7B0BC] bg-[#19212C] border-[#2B3644]'
+                      : 'text-[#4A5A6D] bg-[#F3F4F6] border-[#D1D5DB]'
                   }`}
                 >
                   {net.comment}
@@ -1632,7 +1632,7 @@ export const LadderView: React.FC<LadderViewProps> = ({
                 <div className="flex items-stretch min-w-full w-max pr-2.5 py-3">
                   <div
                     className={`sticky left-0 z-10 flex items-stretch shrink-0 pl-2.5 ${
-                      theme === 'dark' ? 'bg-[#2A2E33]' : 'bg-white'
+                      theme === 'dark' ? 'bg-[#1E2733]' : 'bg-white'
                     }`}
                   >
                     <div
@@ -1657,10 +1657,10 @@ export const LadderView: React.FC<LadderViewProps> = ({
                       }}
                       className={`min-h-[46px] px-3.5 rounded-md border border-dashed text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${
                         isNetSelected
-                          ? 'border-[#E8EAED] bg-[#3A3F45] text-white'
+                          ? 'border-[#E8EAED] bg-[#2B3644] text-white'
                           : theme === 'dark'
-                            ? 'border-[#4A5058] bg-[#3A3F45]/60 text-[#E8EAED] hover:border-[#E8EAED]'
-                            : 'border-[#9AA0A6] text-[#3A3F45] hover:border-[#23272C]'
+                            ? 'border-[#3D4C5E] bg-[#2B3644]/60 text-[#E8EAED] hover:border-[#E8EAED]'
+                            : 'border-[#A7B0BC] text-[#2B3644] hover:border-[#19212C]'
                       }`}
                     >
                       <Plus className="w-4 h-4" />
@@ -1688,7 +1688,7 @@ export const LadderView: React.FC<LadderViewProps> = ({
 
                   <div
                     className={`w-[3px] rounded-full shrink-0 self-stretch min-h-[58px] ${
-                      theme === 'dark' ? 'bg-[#5A6068]' : 'bg-[#9AA0A6]'
+                      theme === 'dark' ? 'bg-[#4A5A6D]' : 'bg-[#A7B0BC]'
                     }`}
                   />
                 </div>

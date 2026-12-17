@@ -13,6 +13,7 @@ import {
   IEC_TIMER_TYPES,
   extractProgramBitAddresses,
   formatMsToS5T,
+  getAnalogParams,
   getTimerPresetMs,
   normalizeAddress,
   parseBitAddress,
@@ -178,6 +179,15 @@ const OUTPUT_OR_BOX_TYPES = new Set<ElementType>([
   'WXOR_W',
   'SHL_W',
   'SHR_W',
+  'SCALE',
+  'UNSCALE',
+  'LIMIT',
+  'FILTER',
+  'RAMP',
+  'HYSTERESIS',
+  'PID',
+  'AVG',
+  'TOTALIZER',
   'JMP',
   'JMPN',
 ]);
@@ -1353,6 +1363,113 @@ function emitElement(
           ? [`L ${in1};`, `${op} ${constCount};`, `T ${out};`]
           : [`L ${in1};`, `L ${formatWordOrNumericOperand(el.in2, '1')};`, `${op};`, `T ${out};`];
       return emitEnEnoBox(body, false, hasPrecedingRungLogic, isAtNetworkEnd, ctx);
+    }
+
+    // --- Analog FBs: EN/ENO boxes. SCALE/UNSCALE map to the real TI-S7
+    // FC105/FC106 calls; the other FBs have no single classic S7-300 block,
+    // so they export as a commented CALL placeholder (params in the comment)
+    // and the network is flagged as possibly remaining STL. ---
+    case 'SCALE':
+    case 'UNSCALE': {
+      const par = getAnalogParams(el);
+      const fc = el.type === 'SCALE' ? 105 : 106;
+      const in1 = formatWordOrNumericOperand(
+        el.in1,
+        el.type === 'SCALE' ? 'PIW 0' : 'MW 20',
+        el.type === 'UNSCALE'
+      );
+      const out = formatWordOrNumericOperand(
+        el.out,
+        el.type === 'SCALE' ? 'MW 20' : 'PQW 0',
+        el.type === 'SCALE'
+      );
+      const real = (v?: number) => `${(v ?? 0).toFixed(1)}`;
+      return emitEnEnoBox(
+        [
+          `// ${el.type} FC${fc}: LO_LIM=${real(par.lo)} HI_LIM=${real(par.hi)} BIPOLAR=${par.bipolar ? 'TRUE' : 'FALSE'} RET_VAL error bit ${addr}`,
+          `CALL FC ${fc} (`,
+          `  IN := ${in1},`,
+          `  LO_LIM := ${real(par.lo)},`,
+          `  HI_LIM := ${real(par.hi)},`,
+          `  BIPOLAR := ${par.bipolar ? 'TRUE' : 'FALSE'},`,
+          `  RET_VAL := MW 100,`,
+          `  OUT := ${out});`,
+        ],
+        false,
+        hasPrecedingRungLogic,
+        isAtNetworkEnd,
+        ctx
+      );
+    }
+
+    case 'LIMIT':
+    case 'FILTER':
+    case 'RAMP':
+    case 'AVG':
+    case 'TOTALIZER': {
+      const par = getAnalogParams(el);
+      const in1 = formatWordOrNumericOperand(el.in1, 'MW 20', true);
+      const out = formatWordOrNumericOperand(el.out, 'MW 22', true);
+      const paramText =
+        el.type === 'LIMIT'
+          ? `MN=${par.mn ?? par.lo ?? 0} MX=${par.mx ?? par.hi ?? 100}`
+          : el.type === 'FILTER'
+            ? `TAU_MS=${par.tauMs ?? 1000}`
+            : el.type === 'RAMP'
+              ? `RATE_UP=${par.rateUp ?? 10}/s RATE_DOWN=${par.rateDown ?? 10}/s`
+              : el.type === 'AVG'
+                ? `N=${par.samples ?? 10}`
+                : `UNIT=per ${par.unit ?? 'h'}${par.resetAddr ? ` RESET=${formatAwlAddress(par.resetAddr)}` : ''}`;
+      flagCurrentNetworkStl(ctx);
+      return emitEnEnoBox(
+        [
+          `// ${el.type} (simulator FB, no classic S7-300 block) ${paramText}`,
+          `L ${in1};`,
+          `T ${out};`,
+        ],
+        false,
+        hasPrecedingRungLogic,
+        isAtNetworkEnd,
+        ctx
+      );
+    }
+
+    case 'HYSTERESIS': {
+      const par = getAnalogParams(el);
+      const in1 = formatWordOrNumericOperand(el.in1, 'MW 20', true);
+      flagCurrentNetworkStl(ctx);
+      return emitEnEnoBox(
+        [
+          `// HYSTERESIS (simulator FB) ON>=${par.hi ?? 80} OFF<=${par.lo ?? 20} Q=${addr}`,
+          `L ${in1};`,
+          `A ${addr};`,
+        ],
+        false,
+        hasPrecedingRungLogic,
+        isAtNetworkEnd,
+        ctx
+      );
+    }
+
+    case 'PID': {
+      const par = getAnalogParams(el);
+      const sp = formatWordOrNumericOperand(el.in1, '50.0', true);
+      const pv = formatWordOrNumericOperand(el.in2, 'MW 20', true);
+      const out = formatWordOrNumericOperand(el.out, 'MW 28', true);
+      flagCurrentNetworkStl(ctx);
+      return emitEnEnoBox(
+        [
+          `// PID CONT_C (FB41 + instance DB to be created in the project): GAIN=${par.kp ?? 1} TI_MS=${par.tiMs ?? 0} TD_MS=${par.tdMs ?? 0} OUT ${par.lo ?? 0}..${par.hi ?? 100}%${par.manual ? ` MAN=${par.manualValue ?? 0}` : ''}`,
+          `CALL FB 41, DB 41 (`,
+          `  SP_INT := ${sp},`,
+          `  PV_IN := ${pv},`,
+          `  LMN := ${out});`,
+        ],
+        false,
+        hasPrecedingRungLogic,
+        isAtNetworkEnd,
+        ctx
+      );
     }
 
     default: {

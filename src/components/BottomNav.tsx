@@ -1,6 +1,6 @@
 import React from 'react';
 import { BottomTab } from '../types/plc';
-import { Cpu, SlidersHorizontal, PencilRuler, Menu } from 'lucide-react';
+import { Cpu, SlidersHorizontal, PencilRuler, CircuitBoard, Lock } from 'lucide-react';
 import { useI18n } from '../i18n/LanguageContext';
 import { TranslationKey } from '../i18n/translations';
 
@@ -8,6 +8,8 @@ interface BottomNavProps {
   activeTab: BottomTab;
   onSelectTab: (tab: BottomTab) => void;
   hasElementSelected: boolean;
+  /** ESP32 is VIP-only for this user: show a small lock on the ESP32 tab. */
+  hardwareLocked?: boolean;
 }
 
 const TABS: {
@@ -18,20 +20,21 @@ const TABS: {
   { id: 'instructions', labelKey: 'nav.instructions', icon: PencilRuler },
   { id: 'io', labelKey: 'nav.io', icon: Cpu },
   { id: 'edit', labelKey: 'nav.edit', icon: SlidersHorizontal },
-  { id: 'menu', labelKey: 'nav.menu', icon: Menu },
+  { id: 'hardware', labelKey: 'nav.hardware', icon: CircuitBoard },
 ];
 
 export const BottomNav: React.FC<BottomNavProps> = ({
   activeTab,
   onSelectTab,
   hasElementSelected,
+  hardwareLocked,
 }) => {
   const { t } = useI18n();
 
   return (
     <nav
       aria-label={t('nav.primaryAria')}
-      className="w-full shrink-0 bg-[#23272C] border-t border-[#3A3F45] pb-safe select-none z-30"
+      className="w-full shrink-0 bg-[#19212C] border-t border-[#2B3644] pb-safe select-none z-30"
     >
       <div className="w-full max-w-6xl mx-auto grid grid-cols-4">
         {TABS.map((tab) => {
@@ -45,8 +48,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               aria-current={isActive ? 'page' : undefined}
               className={`relative min-h-[52px] py-1.5 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer whitespace-nowrap ${
                 isActive
-                  ? 'text-white bg-[#2A2E33]'
-                  : 'text-[#9AA0A6] hover:text-[#E8EAED] hover:bg-[#2A2E33]/60'
+                  ? 'text-white bg-[#1E2733]'
+                  : 'text-[#A7B0BC] hover:text-[#E8EAED] hover:bg-[#1E2733]/60'
               }`}
             >
               {isActive && (
@@ -54,11 +57,14 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               )}
               <div className="relative">
                 <Icon className="w-5 h-5" />
+                {tab.id === 'hardware' && hardwareLocked && (
+                  <Lock className="absolute -top-1.5 -end-2.5 w-3 h-3 text-[#A7B0BC]" aria-hidden />
+                )}
                 {tab.id === 'edit' && hasElementSelected && !isActive && (
                   <span className="sr-only">{t('nav.elementSelected')}</span>
                 )}
               </div>
-              <span className="text-[11px] font-semibold tracking-tight leading-none">
+              <span className="text-[10px] font-semibold tracking-tight leading-none">
                 {t(tab.labelKey)}
               </span>
             </button>

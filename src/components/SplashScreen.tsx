@@ -44,9 +44,9 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
       tabIndex={0}
       aria-label={t('splash.ariaLabel')}
       onClick={finish}
-      className="fixed inset-0 z-50 w-full h-[100dvh] bg-[#1F2328] flex flex-col items-center justify-center overflow-hidden cursor-pointer select-none focus:outline-none px-6"
+      className="splash-screen fixed inset-0 z-50 w-full h-[100dvh] bg-[#131922] flex flex-col items-center justify-center overflow-hidden cursor-pointer select-none focus:outline-none px-6"
     >
-      {/* Subtle monochrome radial #2A2E33 glow over #1F2328 */}
+      {/* Subtle monochrome radial #1E2733 glow over #131922 */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(58,63,69,0.45)_0%,rgba(31,35,40,0.96)_72%)]"
@@ -57,7 +57,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
         <div className="relative w-32 h-32 flex items-center justify-center">
           <div
             aria-hidden="true"
-            className="splash-ring-animate absolute inset-0 rounded-2xl border border-[#3A3F45] bg-[#2A2E33] shadow-2xl"
+            className="splash-ring-animate absolute inset-0 rounded-2xl border border-[#2B3644] bg-[#1E2733] shadow-2xl"
           />
           <svg
             viewBox="0 0 96 96"
@@ -73,14 +73,14 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
               width="56"
               height="56"
               rx="10"
-              fill="#1F2328"
-              stroke="#9AA0A6"
+              fill="#131922"
+              stroke="#A7B0BC"
               strokeWidth="2.5"
             />
             {/* Processor pins */}
             <path
               d="M34 12V20M48 12V20M62 12V20M34 76V84M48 76V84M62 76V84M12 34H20M12 48H20M12 62H20M76 34H84M76 48H84M76 62H84"
-              stroke="#9AA0A6"
+              stroke="#A7B0BC"
               strokeOpacity="0.8"
               strokeWidth="2.5"
               strokeLinecap="round"
@@ -88,7 +88,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
             {/* Built-in Ladder Logic rail + NO contact + Output coil symbol */}
             <path
               d="M28 34V62M68 34V62M28 48H38M46 48H52M60 48H68"
-              stroke="#9AA0A6"
+              stroke="#A7B0BC"
               strokeWidth="2.4"
               strokeLinecap="round"
             />
@@ -116,17 +116,12 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
           <h1 dir="ltr" className="text-xl font-bold tracking-tight text-white">
             SIMATIC LAD Studio Mobile
           </h1>
-          <p className="text-xs font-mono text-[#9AA0A6] tracking-wide">
+          <p className="text-xs font-mono text-[#A7B0BC] tracking-wide">
             {t('splash.subtitle')}
           </p>
         </div>
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-6 flex justify-center px-4 pb-safe">
-        <span className="px-3.5 py-1.5 rounded-lg bg-[#2A2E33] border border-[#3A3F45] text-xs font-medium text-[#E8EAED] tracking-wide">
-          {t('splash.skip')}
-        </span>
-      </div>
     </div>
   );
 };

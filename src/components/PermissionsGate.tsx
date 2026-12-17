@@ -114,54 +114,54 @@ export const PermissionsGate: React.FC<PermissionsGateProps> = ({ onComplete }) 
       );
     }
     if (state === 'checking') {
-      return <span className="text-xs text-[#9AA0A6]">{t('perm.status.checking')}</span>;
+      return <span className="text-xs text-[#A7B0BC]">{t('perm.status.checking')}</span>;
     }
-    return <span className="text-xs text-[#9AA0A6]">{t('perm.status.prompt')}</span>;
+    return <span className="text-xs text-[#A7B0BC]">{t('perm.status.prompt')}</span>;
   };
 
   return (
-    <div className="pt-safe fixed inset-0 z-50 w-full h-[100dvh] bg-[#1F2328] flex flex-col items-center justify-center overflow-y-auto px-6 py-8">
+    <div className="pt-safe fixed inset-0 z-50 w-full h-[100dvh] bg-[#131922] flex flex-col items-center justify-center overflow-y-auto px-6 py-8">
       <div className="w-full max-w-sm">
         <h1 className="text-xl font-bold text-[#E8EAED] text-center">{t('perm.title')}</h1>
-        <p className="text-sm text-[#9AA0A6] leading-7 text-center mt-2">
+        <p className="text-sm text-[#A7B0BC] leading-7 text-center mt-2">
           {t('perm.intro')}
         </p>
 
         <div className="mt-6 space-y-3">
           {/* Internet */}
-          <div className="bg-[#2A2E33] border border-[#3A3F45] rounded-2xl p-4">
+          <div className="bg-[#1E2733] border border-[#2B3644] rounded-2xl p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3 min-w-0">
                 <Wifi className="w-5 h-5 text-[#E8EAED] shrink-0" />
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-[#E8EAED]">{t('perm.internet')}</div>
-                  <div className="text-xs text-[#9AA0A6] mt-0.5">{t('perm.internetDesc')}</div>
+                  <div className="text-xs text-[#A7B0BC] mt-0.5">{t('perm.internetDesc')}</div>
                 </div>
               </div>
               {statusChip(netStatus)}
             </div>
             {netStatus === 'offline' && (
-              <p className="text-xs text-[#9AA0A6] leading-6 mt-3">
+              <p className="text-xs text-[#A7B0BC] leading-6 mt-3">
                 {t('perm.offlineHint')}
               </p>
             )}
             <button
               type="button"
               onClick={() => void checkNet()}
-              className="mt-3 w-full py-2 rounded-xl bg-[#3A3F45] text-[#E8EAED] text-sm flex items-center justify-center gap-2 cursor-pointer"
+              className="mt-3 w-full py-2 rounded-xl bg-[#2B3644] text-[#E8EAED] text-sm flex items-center justify-center gap-2 cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" /> {t('perm.recheck')}
             </button>
           </div>
 
           {/* Notifications */}
-          <div className="bg-[#2A2E33] border border-[#3A3F45] rounded-2xl p-4">
+          <div className="bg-[#1E2733] border border-[#2B3644] rounded-2xl p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3 min-w-0">
                 <Bell className="w-5 h-5 text-[#E8EAED] shrink-0" />
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-[#E8EAED]">{t('perm.notifications')}</div>
-                  <div className="text-xs text-[#9AA0A6] mt-0.5">{t('perm.notificationsDesc')}</div>
+                  <div className="text-xs text-[#A7B0BC] mt-0.5">{t('perm.notificationsDesc')}</div>
                 </div>
               </div>
               {statusChip(notif)}
@@ -178,13 +178,13 @@ export const PermissionsGate: React.FC<PermissionsGateProps> = ({ onComplete }) 
           </div>
 
           {/* Files / storage */}
-          <div className="bg-[#2A2E33] border border-[#3A3F45] rounded-2xl p-4">
+          <div className="bg-[#1E2733] border border-[#2B3644] rounded-2xl p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3 min-w-0">
                 <FolderOpen className="w-5 h-5 text-[#E8EAED] shrink-0" />
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-[#E8EAED]">{t('perm.files')}</div>
-                  <div className="text-xs text-[#9AA0A6] mt-0.5">{t('perm.filesDesc')}</div>
+                  <div className="text-xs text-[#A7B0BC] mt-0.5">{t('perm.filesDesc')}</div>
                 </div>
               </div>
               {statusChip(files)}
@@ -208,7 +208,7 @@ export const PermissionsGate: React.FC<PermissionsGateProps> = ({ onComplete }) 
         >
           {t('perm.continue')}
         </button>
-        <p className="text-xs text-[#9AA0A6] text-center mt-3 leading-6">
+        <p className="text-xs text-[#A7B0BC] text-center mt-3 leading-6">
           {t('perm.footerNote')}
         </p>
       </div>

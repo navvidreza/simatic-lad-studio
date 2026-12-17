@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BottomTab,
   BoxPinKey,
@@ -30,6 +30,7 @@ import {
   deleteNetworkById,
   deleteNodeById,
   evaluateProgram,
+  canExtendBranchF9,
   extendBranchF9,
   extractProgramBitAddresses,
   findElementById,
@@ -44,6 +45,7 @@ import {
   moveNodeInSeries,
   normalizeImportedProject,
   openBranchF8,
+  setAnalogInput,
   setBranchCloseTarget,
   uncloseBranch,
   updateElementById,
@@ -61,16 +63,20 @@ import { LadderView, SelectOpenPanel } from './components/LadderView';
 import { InstructionToolbar, ToolbarAction } from './components/InstructionToolbar';
 import { BranchClosePicker } from './components/BranchClosePicker';
 import { IORack } from './components/IORack';
-import { EditDrawer } from './components/EditDrawer';
-import { MenuDrawer, MenuSection } from './components/MenuDrawer';
+import type { MenuSection } from './components/MenuDrawer';
 import { BottomNav } from './components/BottomNav';
 import { AuthSession, LoginScreen } from './components/LoginScreen';
 import { SplashScreen } from './components/SplashScreen';
 import { PermissionsGate, permissionsAccepted } from './components/PermissionsGate';
 import { Capacitor } from '@capacitor/core';
-import { ProjectsScreen } from './components/ProjectsScreen';
-import { ProfileScreen } from './components/ProfileScreen';
-import { UpgradeModal } from './components/UpgradeScreen';
+import { App as CapacitorApp } from '@capacitor/app';
+import {
+  BACK_PRIORITY,
+  handleBackPress,
+  setBackFallback,
+  useBackLayer,
+} from './utils/backStack';
+import { canOpenTab } from './engine/vipGate';
 import { LanguageSelectScreen } from './components/LanguageSelectScreen';
 import { useI18n } from './i18n/LanguageContext';
 import {
@@ -83,8 +89,6 @@ import {
   translatePlacementGuardReason,
   translateRuleViolation,
 } from './i18n/translations';
-import { exportLadderToPng, exportProgramToPdf } from './engine/exportUtils';
-import { generateAwlExport } from './engine/awlExport';
 import {
   NativeSaveDirectory,
   isolateLtr,
@@ -108,6 +112,59 @@ import {
 
 const MAX_HISTORY = 50;
 
+// Heavy non-initial screens/panels are code-split so app opening (splash ->
+// language -> login/projects) does not parse them up front. Each chunk is a
+// local asset, so first open on device is a fast local load; afterwards the
+// module stays cached for the session. Behaviour is unchanged.
+const EditDrawer = lazy(() =>
+  import('./components/EditDrawer').then((m) => ({ default: m.EditDrawer }))
+);
+const MenuDrawer = lazy(() =>
+  import('./components/MenuDrawer').then((m) => ({ default: m.MenuDrawer }))
+);
+const HardwareScreen = lazy(() =>
+  import('./components/HardwareScreen').then((m) => ({ default: m.HardwareScreen }))
+);
+const ProjectsScreen = lazy(() =>
+  import('./components/ProjectsScreen').then((m) => ({ default: m.ProjectsScreen }))
+);
+const ProfileScreen = lazy(() =>
+  import('./components/ProfileScreen').then((m) => ({ default: m.ProfileScreen }))
+);
+const UpgradeModal = lazy(() =>
+  import('./components/UpgradeScreen').then((m) => ({ default: m.UpgradeModal }))
+);
+
+// Minimal themed placeholders shown only while a local chunk loads.
+const PanelFallback = () => (
+  <div
+    aria-hidden="true"
+    className="w-full shrink-0 bg-[#19212C] border-t border-[#2B3644] px-3 py-4"
+  >
+    <div className="h-3 w-28 rounded bg-[#2B3644] animate-pulse" />
+  </div>
+);
+// Warm the next likely chunks during idle time (e.g. while the splash or
+// editor is on screen) so first navigation does not wait on chunk parsing.
+// Local assets only; failures are ignored and Suspense still covers the load.
+const preloadOnIdle = (loaders: Array<() => Promise<unknown>>) => {
+  const run = () => loaders.forEach((load) => void load().catch(() => undefined));
+  const ric = (
+    window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    }
+  ).requestIdleCallback;
+  if (ric) ric(run, { timeout: 2000 });
+  else window.setTimeout(run, 600);
+};
+
+const ScreenFallback = () => (
+  <div aria-hidden="true" className="flex-1 min-h-0 w-full bg-[#131922] p-4">
+    <div className="h-4 w-36 rounded bg-[#2B3644] animate-pulse" />
+    <div className="mt-4 h-24 rounded-xl bg-[#19212C] border border-[#2B3644] animate-pulse" />
+  </div>
+);
+
 interface HistoryState {
   past: ProjectSnapshot[];
   present: ProjectSnapshot;
@@ -126,6 +183,8 @@ interface SimaticWorkspaceProps {
   onStartTrial: () => void;
   onCreateProjectFromTemplate: (template: PresetProgram) => void;
   onOpenProfile: () => void;
+  appTheme: SchematicTheme;
+  onChangeAppTheme: (theme: SchematicTheme) => void;
 }
 
 function SimaticWorkspace({
@@ -140,6 +199,8 @@ function SimaticWorkspace({
   onStartTrial,
   onCreateProjectFromTemplate,
   onOpenProfile,
+  appTheme,
+  onChangeAppTheme,
 }: SimaticWorkspaceProps) {
   const { t, lang } = useI18n();
   const [history, setHistory] = useState<HistoryState>(() => ({
@@ -164,14 +225,40 @@ function SimaticWorkspace({
   const [ioHistory, setIoHistory] = useState<IoHistoryEntry[]>([]);
   const [scanIntervalMs, setScanIntervalMs] = useState<number>(50);
   const [activeTab, setActiveTab] = useState<BottomTab>('io');
+  const [toast, setToast] = useState<{ msg: string; durationMs: number; seq: number } | null>(null);
+  const toastSeqRef = useRef<number>(0);
+  const showToast = useCallback((msg: string, durationMs = 2600) => {
+    toastSeqRef.current += 1;
+    setToast({ msg, durationMs, seq: toastSeqRef.current });
+  }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), toast.durationMs);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  // ESP32 is VIP-only (upgrade prompt); other tabs are open.
+  const handleSelectTab = useCallback(
+    (tab: BottomTab) => {
+      if (!canOpenTab(tab, hasVipAccess, isBuiltinAdmin, username)) {
+        onOpenUpgrade(t('vip.esp32LockReason'));
+        return;
+      }
+      setActiveTab(tab);
+    },
+    [hasVipAccess, isBuiltinAdmin, username, onOpenUpgrade, t]
+  );
+  // If access is lost while a gated section is open (VIP/trial expiry, role change), leave it.
+  useEffect(() => {
+    if (!canOpenTab(activeTab, hasVipAccess, isBuiltinAdmin, username)) setActiveTab('io');
+  }, [activeTab, hasVipAccess, isBuiltinAdmin, username]);
   const [menuSection, setMenuSection] = useState<MenuSection>('rules');
   const [switchMode, setSwitchMode] = useState<InputSwitchMode>('latch');
   const [isIOMinimized, setIsIOMinimized] = useState<boolean>(false);
   const [isInstructionsMinimized, setIsInstructionsMinimized] = useState<boolean>(false);
   const [isEditMinimized, setIsEditMinimized] = useState<boolean>(false);
-  const [isMenuMinimized, setIsMenuMinimized] = useState<boolean>(false);
-  const [theme, setTheme] = useState<SchematicTheme>('dark');
-  const [toast, setToast] = useState<{ msg: string; durationMs: number; seq: number } | null>(null);
+  const [menuView, setMenuView] = useState<'closed' | 'drawer' | 'sheet'>('closed');
+  const theme = appTheme;
+  const setTheme = onChangeAppTheme;
   const [runBlockedBannerVisible, setRunBlockedBannerVisible] = useState<boolean>(false);
   const [runBlockedReason, setRunBlockedReason] = useState<'tap' | 'auto_stop'>('tap');
   const [highlightedNetworkId, setHighlightedNetworkId] = useState<string | null>(null);
@@ -182,6 +269,20 @@ function SimaticWorkspace({
     seq: number;
   } | null>(null);
   const [pendingDeleteNetworkId, setPendingDeleteNetworkId] = useState<string | null>(null);
+  const [hardwareConnected, setHardwareConnected] = useState<boolean>(false);
+  // Mount the ESP32 screen lazily on first visit (it is heavy and most
+  // sessions never open it); once mounted it stays mounted so the board
+  // connection survives tab switches, as before.
+  const [hardwareMounted, setHardwareMounted] = useState<boolean>(false);
+  useEffect(() => {
+    if (activeTab === 'hardware') setHardwareMounted(true);
+  }, [activeTab]);
+  useEffect(() => {
+    preloadOnIdle([
+      () => import('./components/EditDrawer'),
+      () => import('./components/MenuDrawer'),
+    ]);
+  }, []);
 
   const highlightTimerRef = useRef<number | null>(null);
   const navSeqRef = useRef<number>(0);
@@ -227,18 +328,13 @@ function SimaticWorkspace({
     evaluateProgram(networks, memoryRef.current, 0, false)
   );
 
-  const toastSeqRef = useRef<number>(0);
-
-  const showToast = useCallback((msg: string, durationMs = 2600) => {
-    toastSeqRef.current += 1;
-    setToast({ msg, durationMs, seq: toastSeqRef.current });
-  }, []);
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), toast.durationMs);
-    return () => clearTimeout(timer);
-  }, [toast]);
+  const hardwareQOutputs = useMemo(
+    () =>
+      Array.from({ length: 8 }, (_, i) =>
+        Boolean(evaluation.memory.outputs[`Q0.${i}`])
+      ),
+    [evaluation.memory.outputs]
+  );
 
   useEffect(() => {
     return () => {
@@ -528,6 +624,10 @@ function SimaticWorkspace({
         : null,
     [networks, activeSelection.networkId, activeBranchId]
   );
+  const f9Applicable = useMemo(
+    () => canExtendBranchF9(networks, activeSelection),
+    [networks, activeSelection]
+  );
 
   const handleToggleRun = useCallback(() => {
     if (isRunningRef.current) {
@@ -640,8 +740,7 @@ function SimaticWorkspace({
     navSeqRef.current += 1;
     setFocusRuleTarget({ networkId, ruleId, seq: navSeqRef.current });
     setMenuSection('rules');
-    setActiveTab('menu');
-    setIsMenuMinimized(false);
+    setMenuView('sheet');
   }, []);
 
   const handleJumpToBlockingIssue = useCallback(
@@ -654,8 +753,7 @@ function SimaticWorkspace({
         seq: navSeqRef.current,
       });
       setMenuSection('rules');
-      setActiveTab('menu');
-      setIsMenuMinimized(false);
+      setMenuView('sheet');
     },
     [focusProblemNetwork]
   );
@@ -1166,6 +1264,64 @@ function SimaticWorkspace({
     [runScanStep]
   );
 
+  // --- ESP32 hardware (Remote I/O): board inputs drive I0.0..I0.7, analog AI -> PIW0/PIW2 ---
+  const handleHardwareInputs = useCallback(
+    (inputs: boolean[]) => {
+      const next = cloneMemory(memoryRef.current);
+      inputs.slice(0, 8).forEach((v, idx) => {
+        next.inputs[`I0.${idx}`] = Boolean(v);
+      });
+      memoryRef.current = next;
+      runScanStep(0, isStepActiveRef.current && !isRunningRef.current);
+    },
+    [runScanStep]
+  );
+
+  const handleHardwareAi = useCallback(
+    (aiRaw: [number, number]) => {
+      const next = cloneMemory(memoryRef.current);
+      setAnalogInput(next, 'PIW0', aiRaw[0] ?? 0);
+      setAnalogInput(next, 'PIW2', aiRaw[1] ?? 0);
+      memoryRef.current = next;
+      runScanStep(0, isStepActiveRef.current && !isRunningRef.current);
+    },
+    [runScanStep]
+  );
+
+  const handleSetAnalogChannel = useCallback(
+    (channel: string, raw: number) => {
+      const next = cloneMemory(memoryRef.current);
+      setAnalogInput(next, channel, raw);
+      memoryRef.current = next;
+      runScanStep(0, isStepActiveRef.current && !isRunningRef.current);
+    },
+    [runScanStep]
+  );
+
+  // --- Phone/browser back: unified back-stack (see utils/backStack) ---
+  // Every minimize-able panel registers as a layer; one back press
+  // minimizes/closes only the topmost open layer.
+  useBackLayer(Boolean(pendingDeleteNetworkId), () => setPendingDeleteNetworkId(null), BACK_PRIORITY.dialog);
+  useBackLayer(activeTab === 'instructions' && !isInstructionsMinimized, () => setIsInstructionsMinimized(true), BACK_PRIORITY.panel);
+  useBackLayer(activeTab === 'io' && !isIOMinimized, () => setIsIOMinimized(true), BACK_PRIORITY.panel);
+  useBackLayer(activeTab === 'edit' && !isEditMinimized, () => setIsEditMinimized(true), BACK_PRIORITY.panel);
+  useBackLayer(menuView !== 'closed', () => setMenuView('closed'), BACK_PRIORITY.panel);
+  // Fallback when nothing is open: ESP32/other tabs return to I/O;
+  // at I/O root return false so the caller goes to projects / exits.
+  const tabRef = useRef(activeTab);
+  tabRef.current = activeTab;
+  useEffect(() => {
+    setBackFallback(() => {
+      if (tabRef.current !== 'io') {
+        setActiveTab('io');
+        setIsIOMinimized(false);
+        return true;
+      }
+      return false;
+    });
+    return () => setBackFallback(null);
+  }, []);
+
   const handleResetIO = useCallback(() => {
     isStepActiveRef.current = false;
     setIsStepActive(false);
@@ -1275,6 +1431,7 @@ function SimaticWorkspace({
         return;
       }
       const raw = JSON.parse(jsonText);
+      // Unknown legacy fields in the JSON are ignored by normalizeImportedProject.
       const imported = normalizeImportedProject(raw);
       commitProject(() => ({
         networks: imported.networks,
@@ -1291,20 +1448,22 @@ function SimaticWorkspace({
     [hasVipAccess, onOpenUpgrade, commitProject, showToast, t]
   );
 
-  const handleExportPDF = useCallback(() => {
+  const handleExportPDF = useCallback(async () => {
     if (!hasVipAccess) {
       onOpenUpgrade(t('app.vipPdfReason'));
       return;
     }
+    const { exportProgramToPdf } = await import('./engine/exportUtils');
     exportProgramToPdf(project.name, networks, symbols);
     showToast(t('app.toastExportedPdf'));
   }, [hasVipAccess, onOpenUpgrade, project.name, networks, symbols, showToast, t]);
 
-  const handleExportPNG = useCallback(() => {
+  const handleExportPNG = useCallback(async () => {
     if (!hasVipAccess) {
       onOpenUpgrade(t('app.vipPngReason'));
       return;
     }
+    const { exportLadderToPng } = await import('./engine/exportUtils');
     exportLadderToPng(
       project.name,
       networks,
@@ -1326,11 +1485,12 @@ function SimaticWorkspace({
     t,
   ]);
 
-  const handleExportAWL = useCallback(() => {
+  const handleExportAWL = useCallback(async () => {
     if (!hasVipAccess) {
       onOpenUpgrade(t('app.vipAwlReason'));
       return;
     }
+    const { generateAwlExport } = await import('./engine/awlExport');
     const result = generateAwlExport({
       name: project.name,
       networks,
@@ -1482,7 +1642,7 @@ function SimaticWorkspace({
   ]);
 
   return (
-    <div className="w-full max-w-full h-[100dvh] overflow-hidden flex flex-col bg-[#1F2328] text-[#E8EAED]">
+    <div className="w-full max-w-full h-[100dvh] overflow-hidden flex flex-col bg-[#131922] text-[#E8EAED]">
       {/* Top Bar: Profile + Back to Projects + Project Title + 4 controls (RUN, New Network, Undo, Redo) */}
       <TopBar
         isRunning={isRunning}
@@ -1492,12 +1652,17 @@ function SimaticWorkspace({
         canRedo={history.future.length > 0}
         projectName={project.name}
         username={username}
+        hasVipAccess={hasVipAccess}
         onToggleRun={handleToggleRun}
         onNewNetwork={handleNewNetwork}
         onUndo={handleUndo}
         onRedo={handleRedo}
         onBackToProjects={onBackToProjects}
         onOpenProfile={onOpenProfile}
+        menuActive={menuView !== 'closed'}
+        onOpenMenu={() =>
+          setMenuView((prev) => (prev === 'drawer' ? 'closed' : 'drawer'))
+        }
       />
 
       {/* Dismissible Siemens-rule issue banner blocking RUN until dismissed or fixed */}
@@ -1505,7 +1670,7 @@ function SimaticWorkspace({
         <div
           role="alert"
           aria-live="assertive"
-          className={`w-full shrink-0 bg-[#23272C] border-b px-2.5 sm:px-4 py-2 z-20 ${
+          className={`w-full shrink-0 bg-[#19212C] border-b px-2.5 sm:px-4 py-2 z-20 ${
             runGate.errorCount > 0 ? 'border-[#EF4444]/85' : 'border-amber-400/85'
           }`}
         >
@@ -1523,7 +1688,7 @@ function SimaticWorkspace({
                       ? t('app.runBlockedHeaderAutoStop')
                       : t('app.runBlockedHeaderTap')}
                   </div>
-                  <div className="text-[10.5px] text-[#9AA0A6] leading-snug">
+                  <div className="text-[10.5px] text-[#A7B0BC] leading-snug">
                     {t('app.tapIssueHint')}
                   </div>
                 </div>
@@ -1547,7 +1712,7 @@ function SimaticWorkspace({
                   type="button"
                   onClick={() => setRunBlockedBannerVisible(false)}
                   aria-label={t('app.dismissErrorAria')}
-                  className="min-h-[34px] min-w-[34px] rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] flex items-center justify-center cursor-pointer shrink-0"
+                  className="min-h-[34px] min-w-[34px] rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] flex items-center justify-center cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1563,7 +1728,7 @@ function SimaticWorkspace({
                     key={item.id}
                     type="button"
                     onClick={() => handleJumpToBlockingIssue(item)}
-                    className={`w-full text-start rounded-md bg-[#1F2328] hover:bg-[#2A2E33] border px-2.5 py-2 flex items-start justify-between gap-2 cursor-pointer transition-colors ${
+                    className={`w-full text-start rounded-md bg-[#131922] hover:bg-[#1E2733] border px-2.5 py-2 flex items-start justify-between gap-2 cursor-pointer transition-colors ${
                       isErr
                         ? 'border-[#EF4444]/45 hover:border-[#EF4444]/80'
                         : 'border-amber-500/45 hover:border-amber-400/80'
@@ -1598,12 +1763,12 @@ function SimaticWorkspace({
                             {isErr ? t('app.severityError') : t('app.severityWarning')}
                           </span>
                         </div>
-                        <p className="text-[11px] text-[#9AA0A6] leading-snug break-words">
+                        <p className="text-[11px] text-[#A7B0BC] leading-snug break-words">
                           {item.message}
                         </p>
                       </div>
                     </div>
-                    <GoIcon className="w-4 h-4 text-[#9AA0A6] shrink-0 mt-0.5" />
+                    <GoIcon className="w-4 h-4 text-[#A7B0BC] shrink-0 mt-0.5" />
                   </button>
                 );
               })}
@@ -1613,6 +1778,7 @@ function SimaticWorkspace({
       )}
 
       {/* Full-width Ladder Workspace (isolated horizontal scroll inside networks, zero page overflow) */}
+      {activeTab !== 'hardware' && (
       <LadderView
         networks={networks}
         symbols={symbols}
@@ -1629,13 +1795,14 @@ function SimaticWorkspace({
         onOpenSiemensRules={handleOpenSiemensRules}
         onNewNetwork={handleNewNetwork}
       />
+      )}
 
       {/* Transient non-blocking feedback banner */}
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="pointer-events-none fixed top-[82px] left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-24px)] px-3.5 py-2 rounded-lg bg-[#2A2E33]/95 border border-[#4A5058] text-xs font-medium text-[#E8EAED] shadow-lg text-center leading-snug break-words"
+          className="pointer-events-none fixed top-[82px] left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-24px)] px-3.5 py-2 rounded-lg bg-[#1E2733]/95 border border-[#3D4C5E] text-xs font-medium text-[#E8EAED] shadow-lg text-center leading-snug break-words"
         >
           {toast.msg}
         </div>
@@ -1663,6 +1830,7 @@ function SimaticWorkspace({
         <InstructionToolbar
           onTrigger={handleToolbarAction}
           selectedLabel={selectedLabel}
+          f9Applicable={f9Applicable}
           deleteLabel={t('inst.deleteBranch')}
           isMinimized={isInstructionsMinimized}
           onToggleMinimize={() => setIsInstructionsMinimized((prev) => !prev)}
@@ -1692,12 +1860,14 @@ function SimaticWorkspace({
           onToggleMarker={handleToggleMarker}
           onSetWord={handleSetWord}
           onSetAI0={handleSetAI0}
+          onSetAnalogChannel={handleSetAnalogChannel}
           onAddCustomIO={handleAddCustomIO}
           onRemoveCustomIO={handleRemoveCustomIO}
         />
       )}
 
       {activeTab === 'edit' && (
+        <Suspense fallback={<PanelFallback />}>
         <EditDrawer
           selectedNetwork={selectedNetwork}
           selectedNetworkIndex={selectedNetworkIndex}
@@ -1721,6 +1891,7 @@ function SimaticWorkspace({
             handleAddParallelLeg(activeSelection.networkId, brId)
           }
           onExtendBranchF9={() => handleToolbarAction({ kind: 'F9_CLOSE' })}
+          f9Applicable={f9Applicable}
           onCloseBranchAt={handleCloseBranchAt}
           onUncloseBranch={handleUncloseBranch}
           onSelectBoxPin={handleSelectBoxPin}
@@ -1736,9 +1907,11 @@ function SimaticWorkspace({
           isMinimized={isEditMinimized}
           onToggleMinimize={() => setIsEditMinimized((prev) => !prev)}
         />
+        </Suspense>
       )}
 
-      {activeTab === 'menu' && (
+      {menuView !== 'closed' && (
+        <Suspense fallback={<PanelFallback />}>
         <MenuDrawer
           projectName={project.name}
           networks={networks}
@@ -1774,21 +1947,43 @@ function SimaticWorkspace({
           ioHistory={ioHistory}
           onClearIoHistory={() => setIoHistory([])}
           username={username}
-          isBuiltinAdmin={isBuiltinAdmin}
           isVip={hasVipAccess}
           vipStatus={vipStatus}
           onOpenUpgrade={onOpenUpgrade}
           onStartTrial={onStartTrial}
           onBackToProjects={onBackToProjects}
-          isMinimized={isMenuMinimized}
-          onToggleMinimize={() => setIsMenuMinimized((prev) => !prev)}
+          view={menuView}
+          onClose={() => setMenuView('closed')}
+          onOpenSection={(nextSection) => {
+            setMenuSection(nextSection);
+            setMenuView('sheet');
+          }}
         />
+        </Suspense>
       )}
 
-      {/* Bottom Navigation Bar: 4 Tabs (Instructions, I/O, Edit, Menu) */}
+      {/* ESP32 hardware section: mounted on first visit, then kept mounted
+          (hidden) so the board connection survives tab switches */}
+      <div className={activeTab === 'hardware' && canOpenTab('hardware', hasVipAccess, isBuiltinAdmin, username) ? 'flex-1 min-h-0 overflow-y-auto bg-[#131922]' : 'hidden'}>
+        {hardwareMounted && (
+        <Suspense fallback={<ScreenFallback />}>
+        <HardwareScreen
+          lang={lang}
+          isRunning={isRunning || isStepActive}
+          qOutputs={hardwareQOutputs}
+          onInputsChange={handleHardwareInputs}
+          onAiChange={handleHardwareAi}
+          onConnectionChange={setHardwareConnected}
+        />
+        </Suspense>
+        )}
+      </div>
+
+      {/* Bottom Navigation: Instructions / I/O / Edit / ESP32 (Menu lives in the top bar) */}
       <BottomNav
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={handleSelectTab}
+        hardwareLocked={!canOpenTab('hardware', hasVipAccess, isBuiltinAdmin, username)}
         hasElementSelected={Boolean(
           selectedElement || selectedEmptyBranch || activeSelection.isBranchEnd
         )}
@@ -1805,10 +2000,10 @@ function SimaticWorkspace({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-xl bg-[#2A2E33] border border-[#3A3F45] shadow-2xl p-4 space-y-3"
+            className="w-full max-w-sm rounded-xl bg-[#1E2733] border border-[#2B3644] shadow-2xl p-4 space-y-3"
           >
             <div className="flex items-start gap-2.5">
-              <div className="w-9 h-9 rounded-lg bg-[#3A3F45] border border-[#4A5058] text-[#E8EAED] flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-lg bg-[#2B3644] border border-[#3D4C5E] text-[#E8EAED] flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div className="min-w-0">
@@ -1824,7 +2019,7 @@ function SimaticWorkspace({
               </div>
             </div>
 
-            <p className="text-xs text-[#9AA0A6] leading-relaxed">
+            <p className="text-xs text-[#A7B0BC] leading-relaxed">
               {t('app.deleteNetBody')}
             </p>
 
@@ -1832,7 +2027,7 @@ function SimaticWorkspace({
               <button
                 type="button"
                 onClick={() => setPendingDeleteNetworkId(null)}
-                className="flex-1 min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold cursor-pointer"
+                className="flex-1 min-h-[44px] px-3 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] text-xs font-semibold cursor-pointer"
               >
                 {t('projects.cancel')}
               </button>
@@ -1854,6 +2049,22 @@ function SimaticWorkspace({
 
 export default function App() {
   const { lang, hasChosenLanguage, t } = useI18n();
+  // App-wide dark/light theme, switched from Profile and persisted.
+  const [appTheme, setAppTheme] = useState<SchematicTheme>(() => {
+    try {
+      return window.localStorage.getItem('simatic-app-theme') === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+  useEffect(() => {
+    document.documentElement.dataset.appTheme = appTheme;
+    try {
+      window.localStorage.setItem('simatic-app-theme', appTheme);
+    } catch {
+      /* storage unavailable: theme still applies for this session */
+    }
+  }, [appTheme]);
   // Always show VARA splash on every fresh load.
   const [showSplash, setShowSplash] = useState<boolean>(true);
   // First-run permissions gate (native APK only): the user grants
@@ -1876,6 +2087,13 @@ export default function App() {
   }>({ open: false, reason: null });
 
   const accountKey = authSession?.accountKey ?? null;
+
+  useEffect(() => {
+    preloadOnIdle([
+      () => import('./components/ProjectsScreen'),
+      () => import('./components/ProfileScreen'),
+    ]);
+  }, []);
 
   const vipStatus = useMemo(
     () =>
@@ -2020,6 +2238,43 @@ export default function App() {
     }
   }, [authSession?.token]);
 
+  // Phone/browser back, single owner for the whole app: close/minimize the
+  // topmost open layer first (utils/backStack), then workspace tab fallback,
+  // then projects, and exit only at the projects/login root.
+  useBackLayer(upgradeModal.open, () => setUpgradeModal({ open: false, reason: null }), BACK_PRIORITY.upgrade);
+  useBackLayer(showProfile, () => setShowProfile(false), BACK_PRIORITY.profile);
+  const rootBackRef = useRef({ activeProjectId });
+  rootBackRef.current = { activeProjectId };
+  useEffect(() => {
+    const handleRootBack = (): boolean => {
+      if (handleBackPress()) return true;
+      if (rootBackRef.current.activeProjectId) {
+        setActiveProjectId(null);
+        return true;
+      }
+      return false; // root: native exits, web lets the browser navigate
+    };
+    let removeNative: (() => void) | undefined;
+    if (Capacitor.isNativePlatform()) {
+      const listener = CapacitorApp.addListener('backButton', () => {
+        if (!handleRootBack()) void CapacitorApp.exitApp();
+      });
+      removeNative = () => { void listener.then((h) => h.remove()); };
+    }
+    // Web: browser back minimizes/closes layers instead of leaving the app.
+    const onPopState = () => {
+      if (handleRootBack()) {
+        window.history.pushState(null, '');
+      }
+    };
+    window.history.pushState(null, '');
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      removeNative?.();
+      window.removeEventListener('popstate', onPopState);
+    };
+  }, []);
+
   // Security & live profile/VIP sync: a remembered ("remember me") server session is verified
   // on launch and foreground return. Syncs live `isVip`, `vipRequested`, `username`, `gmail`, etc.
   useEffect(() => {
@@ -2074,13 +2329,13 @@ export default function App() {
                   ? data.vipRequestedAt
                   : prev.vipRequestedAt;
               const nextStatus =
-                typeof data.status === 'string' ? data.status : prev.status;
+                typeof data.status === 'string' ? data.status : undefined;
               const nextExpiresAt =
                 data.expiresAt !== undefined ? data.expiresAt : prev.expiresAt;
               const nextBuiltin =
                 typeof data.isBuiltinAdmin === 'boolean'
                   ? data.isBuiltinAdmin
-                  : prev.isBuiltinAdmin;
+                  : false;
               const nextProfileChangeRequest =
                 data.profileChangeRequest !== undefined
                   ? data.profileChangeRequest
@@ -2158,7 +2413,13 @@ export default function App() {
   if (!authSession || !vipStatus) {
     return (
       <LoginScreen
-        onLoginSuccess={(session, rememberMe = true) => {
+        onLoginSuccess={(rawSession, rememberMe = true) => {
+          // Security fix 1: local/offline sessions never carry VIP/admin privileges;
+          // server sessions get privileges only from the server response + /api/auth/me.
+          const session: AuthSession =
+            rawSession.token.startsWith('local_') || rawSession.token.startsWith('offline_')
+              ? { ...rawSession, isVip: false, isBuiltinAdmin: false, status: undefined }
+              : rawSession;
           if (rememberMe) {
             saveAuthSession(session);
           } else {
@@ -2183,9 +2444,12 @@ export default function App() {
   return (
     <>
       {!activeProject ? (
+        <Suspense fallback={<ScreenFallback />}>
         <ProjectsScreen
           key={authSession.accountKey}
           username={authSession.username}
+          fullName={authSession.fullName}
+          isAdmin={Boolean(authSession.isBuiltinAdmin) || authSession.status === 'admin'}
           projects={projects}
           vipStatus={vipStatus}
           onCreateProject={handleCreateProject}
@@ -2195,6 +2459,7 @@ export default function App() {
           onOpenUpgrade={handleOpenUpgrade}
           onOpenProfile={() => setShowProfile(true)}
         />
+        </Suspense>
       ) : (
         <SimaticWorkspace
           key={activeProject.id}
@@ -2209,11 +2474,14 @@ export default function App() {
           onStartTrial={handleStartTrial}
           onCreateProjectFromTemplate={handleCreateProjectFromTemplate}
           onOpenProfile={() => setShowProfile(true)}
+          appTheme={appTheme}
+          onChangeAppTheme={setAppTheme}
         />
       )}
 
       {showProfile && (
-        <div className="fixed inset-0 z-40 bg-[#1F2328]">
+        <div className="fixed inset-0 z-40 bg-[#131922]">
+          <Suspense fallback={<ScreenFallback />}>
           <ProfileScreen
             session={authSession}
             vipStatus={vipStatus}
@@ -2222,11 +2490,15 @@ export default function App() {
             onStartTrial={handleStartTrial}
             onOpenUpgrade={handleOpenUpgrade}
             onSessionUpdated={handleSessionUpdated}
+            appTheme={appTheme}
+            onChangeAppTheme={setAppTheme}
           />
+          </Suspense>
         </div>
       )}
 
       {upgradeModal.open && (
+        <Suspense fallback={null}>
         <UpgradeModal
           username={authSession.username}
           vipStatus={vipStatus}
@@ -2234,6 +2506,7 @@ export default function App() {
           onStartTrial={handleStartTrial}
           onClose={handleCloseUpgrade}
         />
+        </Suspense>
       )}
     </>
   );

@@ -71,6 +71,16 @@ export type ElementType =
   | 'WXOR_W'
   | 'SHL_W'
   | 'SHR_W'
+  // Analog function blocks (EN = rung power flow, ENO = power out)
+  | 'SCALE' // FC105 raw INT -> REAL
+  | 'UNSCALE' // FC106 REAL -> raw INT
+  | 'LIMIT'
+  | 'FILTER' // first-order lag (PT1)
+  | 'RAMP'
+  | 'HYSTERESIS'
+  | 'PID' // CONT_C style
+  | 'AVG' // moving average
+  | 'TOTALIZER'
   // Jump / Label
   | 'JMP'
   | 'JMPN'
@@ -82,7 +92,72 @@ export type InstructionCategory =
   | 'counters'
   | 'compare'
   | 'math'
+  | 'analog'
   | 'move_jump';
+
+/**
+ * Parameters for analog FBs, stored on the element so they persist with the
+ * project JSON. Every field is optional: the engine merges in
+ * `defaultAnalogParams(type)` (plcEngine) for anything missing, so partial /
+ * older saved elements keep working. Which fields each type uses:
+ *  - SCALE:     lo (LO_LIM), hi (HI_LIM), bipolar
+ *  - UNSCALE:   lo (LO_LIM), hi (HI_LIM), bipolar
+ *  - LIMIT:     mn, mx (fall back to lo/hi when mn/mx are absent)
+ *  - FILTER:    tauMs (time constant, ms; <= 0 means pass-through)
+ *  - RAMP:      rateUp, rateDown (engineering units per second)
+ *  - HYSTERESIS: hi (switch-on threshold), lo (switch-off threshold)
+ *  - PID:       kp (GAIN), tiMs (integral time, ms; 0 = I off),
+ *               tdMs (derivative time, ms; 0 = D off), lo/hi (output limits,
+ *               default 0..100 %), manual + manualValue (MAN_ON / MAN)
+ *  - AVG:       samples (ring-buffer length N)
+ *  - TOTALIZER: unit (flow input is per 'h' | 'min' | 's'), resetAddr
+ *               (optional bit operand, e.g. I0.2; while 1 the total is 0)
+ * Operand convention for analog boxes (same in1/in2/out fields as math boxes):
+ *  - in1 = primary numeric input (SCALE: raw PIWn/MWn, PID: SP, others: IN)
+ *  - in2 = PID only: PV operand
+ *  - out = numeric output operand (MWn/MDn word slot, or PQWn for UNSCALE);
+ *          HYSTERESIS has no numeric out, its bit Q is `address`.
+ *  - address = status bit for SCALE/UNSCALE (RET_VAL error bit, 1 = error)
+ *          and bit output Q for HYSTERESIS; '' for the other analog FBs.
+ */
+export interface AnalogParams {
+  lo?: number;
+  hi?: number;
+  mn?: number;
+  mx?: number;
+  bipolar?: boolean;
+  tauMs?: number;
+  rateUp?: number;
+  rateDown?: number;
+  kp?: number;
+  tiMs?: number;
+  tdMs?: number;
+  manual?: boolean;
+  manualValue?: number;
+  samples?: number;
+  unit?: 'h' | 'min' | 's';
+  resetAddr?: string;
+}
+
+/** Per-instance runtime state of one analog FB, keyed by element id in PlcMemory.analog. */
+export interface AnalogState {
+  /** FILTER/RAMP current output, AVG current average, PID last output */
+  value: number;
+  /** PID integral accumulator (error * seconds) */
+  integral: number;
+  /** PID previous PV (derivative on PV) */
+  prevPv: number;
+  /** AVG ring buffer (oldest first) */
+  buffer: number[];
+  /** TOTALIZER accumulated total */
+  total: number;
+  /** HYSTERESIS bit output state */
+  q: boolean;
+  /** SCALE/UNSCALE error (RET_VAL) state of the last enabled scan */
+  error: boolean;
+  /** True once the block has run enabled at least once (PID prevPv seeding) */
+  initialized: boolean;
+}
 
 export interface Pin2Config {
   contactType: 'NO' | 'NC';
@@ -109,10 +184,12 @@ export interface ElementNode {
   presetMs?: number;
   /** Preset value (0..999) for counters S_CU/S_CD/S_CUD/SC_COIL/CU_COIL/CD_COIL/CTU/CTD */
   presetValue?: number;
-  /** Word/numeric operands for Compare, Convert, Math, MOVE, Word Logic & Shift */
+  /** Word/numeric operands for Compare, Convert, Math, MOVE, Word Logic, Shift & Analog FBs */
   in1?: string;
   in2?: string;
   out?: string;
+  /** Analog FB parameters (SCALE/UNSCALE/LIMIT/FILTER/RAMP/HYSTERESIS/PID/AVG/TOTALIZER) */
+  analog?: AnalogParams;
   /** Full editable ladder row driving primary input pin (IN for IEC timers, CU for S_CU/S_CUD/CTU) */
   pinInRow?: LadderNode[];
   /** Full editable ladder row driving the Set / Start (S / S1) pin of flip-flops, S5 timers & S5 counters */
@@ -187,10 +264,22 @@ export interface PlcMemory {
   markers: Record<string, boolean>;
   /** Binary Result (BR) status bit written by SAVE and readable by contacts */
   br: boolean;
-  /** Word / Real memory registers MW0, MW2, MW4, MW6, MW8, MW10, MW12, MW14 */
+  /** Word / Real memory registers MW0, MW2, ... REAL values are stored as plain
+   * JS numbers in this same map (MWn and MDn are separate slots, no byte overlap). */
   words: Record<string, number>;
-  /** Analog Input Word IW0 / PIW0 / AIW0 */
+  /** Analog Input Word IW0 / PIW0 / AIW0 (legacy single channel, raw counts) */
   ai0: number;
+  /**
+   * Raw analog input counts by channel address: { PIW0, PIW2, ... }.
+   * PIW0 falls back to `ai0` when no explicit PIW0 entry exists, so the
+   * legacy ai0 slider keeps driving PIW0. Writing an explicit PIW0 entry
+   * (see setAnalogInput in plcEngine) takes precedence and syncs ai0.
+   */
+  ai: Record<string, number>;
+  /** Raw analog output counts written by UNSCALE etc.: { PQW0, PQW2, ... } */
+  aq: Record<string, number>;
+  /** Per-instance analog FB state, keyed by element id */
+  analog: Record<string, AnalogState>;
   edgeFlags: Record<string, boolean>;
   timers: Record<string, TimerRuntime>;
   counters: Record<string, CounterRuntime>;
@@ -211,6 +300,8 @@ export interface NodePowerState {
   outVal?: number;
   in1Val?: number;
   in2Val?: number;
+  /** Analog FB error state (SCALE/UNSCALE RET_VAL bit) for display */
+  error?: boolean;
 }
 
 export interface EvaluationResult {
@@ -241,7 +332,7 @@ export interface SelectionTarget {
   pinName?: BoxPinKey;
 }
 
-export type BottomTab = 'instructions' | 'io' | 'edit' | 'menu';
+export type BottomTab = 'instructions' | 'io' | 'edit' | 'hardware' | 'menu';
 
 export type InputSwitchMode = 'latch' | 'momentary';
 

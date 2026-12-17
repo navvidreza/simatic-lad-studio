@@ -8,12 +8,14 @@ import {
 } from '../types/plc';
 import {
   ALL_PIN_FIELDS,
+  ANALOG_TYPES,
   IEC_COUNTER_TYPES,
   IEC_TIMER_TYPES,
   S5_COUNTER_BOX_TYPES,
   S5_TIMER_BOX_TYPES,
   findBranchById,
   findPinContext,
+  getAnalogParams,
   getBoxPinField,
   isBlockType,
   isCoilType,
@@ -290,6 +292,82 @@ export function validateProgramRules(networks: Network[]): ProgramValidationSumm
               nodeId: node.id,
             });
             coilWritesByAddr.set(addr, list);
+          }
+
+
+          // Analog FB operand/parameter sanity (warnings only: analog boxes
+          // are valid output boxes / network terminators via isBlockType)
+          if (ANALOG_TYPES.includes(t)) {
+            const par = getAnalogParams(node);
+            const numOperand = /^[+-]?(\d+(\.\d*)?|\.\d+)(E[+-]?\d+)?$|^(MW|MD|PIW|PQW|IW|QW|AIW|AQW)\d+$/;
+            const warnAnalog = (title: string, message: string) =>
+              addIssue({
+                ruleCode: 'W_ANALOG',
+                severity: 'warning',
+                nodeId: node.id,
+                title,
+                message,
+                sourceRef: 'Analog FB operand check (SCALE FC105 / UNSCALE FC106 / CONT_C)',
+              });
+            const in1 = normalizeAddress(node.in1 || '');
+            if (!in1 || !numOperand.test(in1)) {
+              warnAnalog(
+                `${t} input operand`,
+                `${t} input "${node.in1 || ''}" is not a numeric operand (PIWn, MWn/MDn or a number).`
+              );
+            }
+            if (t === 'PID') {
+              const in2 = normalizeAddress(node.in2 || '');
+              if (!in2 || !numOperand.test(in2)) {
+                warnAnalog(
+                  'PID PV operand',
+                  `PID PV input "${node.in2 || ''}" is not a numeric operand (MWn/MDn or a number).`
+                );
+              }
+            }
+            if (t !== 'HYSTERESIS') {
+              const out = normalizeAddress(node.out || '');
+              if (!out || !/^(MW|MD|PQW|QW|AQW)\d+$/.test(out)) {
+                warnAnalog(
+                  `${t} output operand`,
+                  `${t} output "${node.out || ''}" should be a writable word operand (MWn/MDn${t === 'UNSCALE' ? ' or PQWn' : ''}).`
+                );
+              }
+            }
+            if (
+              (t === 'SCALE' || t === 'UNSCALE' || t === 'HYSTERESIS') &&
+              addr &&
+              !parseBitAddress(addr)
+            ) {
+              warnAnalog(
+                `${t} status bit`,
+                `${t} status/Q bit "${addr}" is not a bit address (e.g. M10.0).`
+              );
+            }
+            if ((t === 'SCALE' || t === 'UNSCALE') && (par.lo ?? 0) === (par.hi ?? 100)) {
+              warnAnalog(`${t} limits`, `${t} LO_LIM equals HI_LIM; the output cannot scale.`);
+            }
+            if (t === 'LIMIT' && (par.mn ?? par.lo ?? 0) > (par.mx ?? par.hi ?? 100)) {
+              warnAnalog('LIMIT limits', 'LIMIT MN is greater than MX.');
+            }
+            if (t === 'HYSTERESIS' && (par.lo ?? 20) >= (par.hi ?? 80)) {
+              warnAnalog(
+                'HYSTERESIS thresholds',
+                'HYSTERESIS switch-off threshold (lo) should be below the switch-on threshold (hi).'
+              );
+            }
+            if (t === 'FILTER' && (par.tauMs ?? 1000) < 0) {
+              warnAnalog('FILTER time constant', 'FILTER tau must not be negative.');
+            }
+            if (t === 'AVG' && (par.samples ?? 10) < 1) {
+              warnAnalog('AVG samples', 'AVG sample count N must be at least 1.');
+            }
+            if (t === 'TOTALIZER' && par.resetAddr && !parseBitAddress(par.resetAddr)) {
+              warnAnalog(
+                'TOTALIZER reset bit',
+                `TOTALIZER reset "${par.resetAddr}" is not a bit address (e.g. I0.2).`
+              );
+            }
           }
 
           // Rule 7: No TRUE/FALSE constants on NO/NC contacts

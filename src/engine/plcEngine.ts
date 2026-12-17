@@ -1,4 +1,6 @@
 import {
+  AnalogParams,
+  AnalogState,
   BoxPinKey,
   BranchCloseMode,
   BranchClosingOption,
@@ -80,6 +82,100 @@ export const WORD_LOGIC_TYPES: ElementType[] = [
 ];
 export const JUMP_TYPES: ElementType[] = ['JMP', 'JMPN', 'LBL'];
 
+export const ANALOG_TYPES: ElementType[] = [
+  'SCALE',
+  'UNSCALE',
+  'LIMIT',
+  'FILTER',
+  'RAMP',
+  'HYSTERESIS',
+  'PID',
+  'AVG',
+  'TOTALIZER',
+];
+
+export function isAnalogType(type: ElementType): boolean {
+  return ANALOG_TYPES.includes(type);
+}
+
+/** Nominal S7 analog raw range: 0..27648 unipolar, -27648..27648 bipolar. */
+export const ANALOG_RAW_NOMINAL = 27648;
+/** Overrange limit: |raw| beyond this is a module error (RET_VAL <> 0). */
+export const ANALOG_RAW_OVERRANGE = 32511;
+/** 4-20 mA wire-break threshold: raw below this (approx. < 3.52 mA) is an error. */
+export const ANALOG_WIRE_BREAK_RAW = -4864;
+
+/** Default analog FB parameters; merged under el.analog at evaluation time. */
+export function defaultAnalogParams(type: ElementType): AnalogParams {
+  switch (type) {
+    case 'SCALE':
+    case 'UNSCALE':
+      return { lo: 0, hi: 100, bipolar: false };
+    case 'LIMIT':
+      return { mn: 0, mx: 100, lo: 0, hi: 100 };
+    case 'FILTER':
+      return { tauMs: 1000 };
+    case 'RAMP':
+      return { rateUp: 10, rateDown: 10 };
+    case 'HYSTERESIS':
+      return { lo: 20, hi: 80 };
+    case 'PID':
+      return {
+        kp: 1,
+        tiMs: 10000,
+        tdMs: 0,
+        lo: 0,
+        hi: 100,
+        manual: false,
+        manualValue: 0,
+      };
+    case 'AVG':
+      return { samples: 10 };
+    case 'TOTALIZER':
+      return { unit: 'h', resetAddr: '' };
+    default:
+      return {};
+  }
+}
+
+/** Effective analog params for an element: defaults + stored overrides. */
+export function getAnalogParams(el: ElementNode): AnalogParams {
+  const merged: AnalogParams = { ...defaultAnalogParams(el.type) };
+  if (el.analog) {
+    for (const [k, v] of Object.entries(el.analog)) {
+      if (v !== undefined) (merged as Record<string, unknown>)[k] = v;
+    }
+  }
+  return merged;
+}
+
+export function createAnalogState(): AnalogState {
+  return {
+    value: 0,
+    integral: 0,
+    prevPv: 0,
+    buffer: [],
+    total: 0,
+    q: false,
+    error: false,
+    initialized: false,
+  };
+}
+
+/**
+ * Sets a raw analog input channel (PIW0/PIW2/...), keeping the legacy ai0
+ * field in sync when channel 0 is written. UI code should use this instead
+ * of writing mem.ai / mem.ai0 separately.
+ */
+export function setAnalogInput(mem: PlcMemory, channel: string, rawCounts: number): void {
+  const s = normalizeAddress(channel);
+  const m = /^(?:PIW|IW|AIW)(\d+)$/.exec(s);
+  const key = m ? `PIW${m[1]}` : s;
+  if (!mem.ai) mem.ai = {};
+  mem.ai[key] = rawCounts;
+  if (key === 'PIW0') mem.ai0 = rawCounts;
+}
+
 export function createInitialMemory(initialWords?: Record<string, number>): PlcMemory {
   const inputs: Record<string, boolean> = {};
   const outputs: Record<string, boolean> = {};
@@ -112,6 +208,10 @@ export function createInitialMemory(initialWords?: Record<string, number>): PlcM
     br: false,
     words,
     ai0: 0,
+    // PIW0 intentionally absent: readNum falls back to ai0 (legacy slider).
+    ai: { PIW2: 0 },
+    aq: { PQW0: 0, PQW2: 0 },
+    analog: {},
     edgeFlags: {},
     timers: {},
     counters: {},
@@ -127,6 +227,12 @@ export function cloneMemory(mem: PlcMemory): PlcMemory {
   for (const k of Object.keys(mem.counters)) {
     counters[k] = { ...mem.counters[k] };
   }
+  // Analog state (guarded: memory objects from older saves may lack these)
+  const analog: PlcMemory['analog'] = {};
+  for (const k of Object.keys(mem.analog ?? {})) {
+    const st = mem.analog[k];
+    analog[k] = { ...createAnalogState(), ...st, buffer: [...(st.buffer ?? [])] };
+  }
   return {
     inputs: { ...mem.inputs },
     outputs: { ...mem.outputs },
@@ -134,6 +240,9 @@ export function cloneMemory(mem: PlcMemory): PlcMemory {
     br: mem.br,
     words: { ...mem.words },
     ai0: mem.ai0,
+    ai: { ...(mem.ai ?? {}) },
+    aq: { ...(mem.aq ?? {}) },
+    analog,
     edgeFlags: { ...mem.edgeFlags },
     timers,
     counters,
@@ -278,9 +387,17 @@ export function readNum(mem: PlcMemory, tok?: string): number {
   if (tok === undefined || tok === null) return 0;
   const s = String(tok).trim().toUpperCase();
   if (!s) return 0;
-  if (/^-?\d+(\.\d+)?$/.test(s)) return parseFloat(s);
-  if (/^MW\d+$/.test(s)) return mem.words[s] ?? 0;
-  if (s === 'IW0' || s === 'PIW0' || s === 'AIW0') return mem.ai0 || 0;
+  if (/^[+-]?(\d+(\.\d*)?|\.\d+)(E[+-]?\d+)?$/.test(s)) return parseFloat(s);
+  // MWn / MDn are separate slots in the words map; REALs live there as numbers.
+  if (/^(MW|MD)\d+$/.test(s)) return mem.words[s] ?? 0;
+  const aiMatch = /^(?:PIW|IW|AIW)(\d+)$/.exec(s);
+  if (aiMatch) {
+    const key = `PIW${aiMatch[1]}`;
+    if (mem.ai && mem.ai[key] !== undefined) return mem.ai[key];
+    return key === 'PIW0' ? mem.ai0 || 0 : 0;
+  }
+  const aqMatch = /^(?:PQW|QW|AQW)(\d+)$/.exec(s);
+  if (aqMatch) return mem.aq?.[`PQW${aqMatch[1]}`] ?? 0;
   if (/^C\d+$/.test(s) && mem.counters[s]) return mem.counters[s].cv;
   if (/^T\d+$/.test(s) && mem.timers[s]) return Math.round(mem.timers[s].etMs / 100);
   return 0;
@@ -289,11 +406,18 @@ export function readNum(mem: PlcMemory, tok?: string): number {
 export function writeNum(mem: PlcMemory, tok: string | undefined, val: number): void {
   if (!tok) return;
   const s = String(tok).trim().toUpperCase();
-  if (/^MW\d+$/.test(s)) {
+  if (/^(MW|MD)\d+$/.test(s)) {
     const n = parseInt(s.slice(2), 10);
-    if (n % 2 !== 0) return; // MW addresses must be even
+    if (n % 2 !== 0) return; // MW/MD addresses must be even
     mem.words[s] = val;
+    return;
   }
+  const aqMatch = /^(?:PQW|QW|AQW)(\d+)$/.exec(s);
+  if (aqMatch) {
+    if (!mem.aq) mem.aq = {};
+    mem.aq[`PQW${aqMatch[1]}`] = Math.trunc(val);
+  }
+  // PIW/IW/AIW are inputs: writes are ignored.
 }
 
 export function isCoilType(type: ElementType): boolean {
@@ -343,7 +467,8 @@ export function isBlockType(type: ElementType): boolean {
     MATH_INT_TYPES.includes(type) ||
     MATH_REAL_TYPES.includes(type) ||
     type === 'MOVE' ||
-    WORD_LOGIC_TYPES.includes(type)
+    WORD_LOGIC_TYPES.includes(type) ||
+    ANALOG_TYPES.includes(type)
   );
 }
 
@@ -688,6 +813,7 @@ export function evaluateProgram(
     let outVal: number | undefined;
     let in1Val: number | undefined;
     let in2Val: number | undefined;
+    let errorVal: boolean | undefined;
 
     const evalPrimaryPinRow = (row: LadderNode[] | undefined): boolean => {
       if (row === undefined) return powerIn;
@@ -1112,6 +1238,207 @@ export function evaluateProgram(
         powerOut = powerIn;
         break;
       }
+      // Analog function blocks: EN = rung powerIn, ENO = powerOut.
+      // Per-instance state lives in mem.analog[el.id]; outputs are written
+      // only while enabled (HYSTERESIS Q and TOTALIZER total are held, and a
+      // TOTALIZER reset bit is honoured even while disabled).
+      case 'SCALE':
+      case 'UNSCALE':
+      case 'LIMIT':
+      case 'FILTER':
+      case 'RAMP':
+      case 'HYSTERESIS':
+      case 'PID':
+      case 'AVG':
+      case 'TOTALIZER': {
+        const par = getAnalogParams(el);
+        if (!mem.analog) mem.analog = {};
+        const st = mem.analog[el.id] ?? (mem.analog[el.id] = createAnalogState());
+        const en = powerIn;
+        const dtSec = Math.max(0, dtMs) / 1000;
+        const clamp = (v: number, a: number, b: number) =>
+          Math.min(Math.max(a, b), Math.max(Math.min(a, b), v));
+        const input = readNum(mem, el.in1);
+        in1Val = input;
+        if (el.type === 'PID') in2Val = readNum(mem, el.in2);
+
+        // TOTALIZER reset bit works independently of EN.
+        const resetActive =
+          el.type === 'TOTALIZER' &&
+          Boolean(par.resetAddr && readBit(mem, par.resetAddr));
+        if (resetActive) {
+          st.total = 0;
+          writeNum(mem, el.out, 0);
+        }
+
+        if (!en) {
+          // ENO off; SCALE/UNSCALE error bit is cleared while disabled.
+          if (el.type === 'SCALE' || el.type === 'UNSCALE') {
+            st.error = false;
+            if (addr) writeBit(mem, addr, false);
+            errorVal = false;
+          }
+          active = el.type === 'HYSTERESIS' ? st.q : false;
+          outVal =
+            el.type === 'HYSTERESIS' ? (st.q ? 1 : 0) : readNum(mem, el.out);
+          powerOut = false;
+          break;
+        }
+
+        let result: number | undefined;
+        switch (el.type) {
+          case 'SCALE': {
+            // FC105: raw INT -> REAL between LO_LIM/HI_LIM.
+            const lo = par.lo ?? 0;
+            const hi = par.hi ?? 100;
+            const raw = input;
+            st.error = par.bipolar
+              ? raw > ANALOG_RAW_OVERRANGE || raw < -ANALOG_RAW_OVERRANGE
+              : raw < ANALOG_WIRE_BREAK_RAW || raw > ANALOG_RAW_OVERRANGE;
+            const frac = par.bipolar
+              ? (raw + ANALOG_RAW_NOMINAL) / (2 * ANALOG_RAW_NOMINAL)
+              : raw / ANALOG_RAW_NOMINAL;
+            // Output is clamped to the LO_LIM..HI_LIM band (no extrapolation
+            // into the overrange area); the error bit flags wire-break/overrange.
+            result = clamp(lo + frac * (hi - lo), lo, hi);
+            if (addr) writeBit(mem, addr, st.error);
+            errorVal = st.error;
+            break;
+          }
+          case 'UNSCALE': {
+            // FC106: REAL -> raw INT (typically PQWn), clamped, error if the
+            // input lies outside LO_LIM..HI_LIM.
+            const lo = par.lo ?? 0;
+            const hi = par.hi ?? 100;
+            st.error = input < Math.min(lo, hi) || input > Math.max(lo, hi);
+            const frac = hi === lo ? 0 : clamp((input - lo) / (hi - lo), 0, 1);
+            result = Math.round(
+              par.bipolar
+                ? -ANALOG_RAW_NOMINAL + frac * 2 * ANALOG_RAW_NOMINAL
+                : frac * ANALOG_RAW_NOMINAL
+            );
+            if (addr) writeBit(mem, addr, st.error);
+            errorVal = st.error;
+            break;
+          }
+          case 'LIMIT': {
+            const mn = par.mn ?? par.lo ?? 0;
+            const mx = par.mx ?? par.hi ?? 100;
+            result = clamp(input, mn, mx);
+            break;
+          }
+          case 'FILTER': {
+            // First-order lag (PT1): y += (1 - exp(-dt/tau)) * (x - y)
+            const tauMs = par.tauMs ?? 1000;
+            if (tauMs <= 0) {
+              st.value = input;
+            } else if (dtMs > 0) {
+              const alpha = 1 - Math.exp(-dtMs / tauMs);
+              st.value += alpha * (input - st.value);
+            }
+            result = st.value;
+            break;
+          }
+          case 'RAMP': {
+            const up = Math.max(0, par.rateUp ?? 10) * dtSec;
+            const down = Math.max(0, par.rateDown ?? 10) * dtSec;
+            if (input > st.value) st.value = Math.min(input, st.value + up);
+            else if (input < st.value) st.value = Math.max(input, st.value - down);
+            result = st.value;
+            break;
+          }
+          case 'HYSTERESIS': {
+            const hi = par.hi ?? 80;
+            const lo = par.lo ?? 20;
+            if (input >= hi) st.q = true;
+            else if (input <= lo) st.q = false;
+            if (addr) writeBit(mem, addr, st.q);
+            result = st.q ? 1 : 0;
+            break;
+          }
+          case 'PID': {
+            // CONT_C style: in1 = SP, in2 = PV, out = 0..100 % (lo/hi limits).
+            const sp = input;
+            const pv = in2Val ?? 0;
+            const kp = par.kp ?? 1;
+            const tiMs = par.tiMs ?? 0;
+            const tdMs = par.tdMs ?? 0;
+            const outLo = par.lo ?? 0;
+            const outHi = par.hi ?? 100;
+            if (!st.initialized) {
+              st.prevPv = pv;
+              st.initialized = true;
+            }
+            const err = sp - pv;
+            const pTerm = kp * err;
+            // Derivative on PV (no setpoint kick).
+            const dTerm =
+              tdMs > 0 && dtSec > 0
+                ? -kp * (tdMs / 1000) * ((pv - st.prevPv) / dtSec)
+                : 0;
+            if (par.manual) {
+              result = clamp(par.manualValue ?? 0, outLo, outHi);
+              // Bumpless transfer: preset the integrator so auto resumes
+              // from the manual output.
+              if (tiMs > 0 && kp !== 0) {
+                st.integral = ((result - pTerm) * (tiMs / 1000)) / kp;
+              }
+            } else {
+              const prevIntegral = st.integral;
+              if (tiMs > 0) st.integral += err * dtSec;
+              const iTerm =
+                tiMs > 0 ? kp * (1000 / tiMs) * st.integral : 0;
+              const rawOut = pTerm + iTerm + dTerm;
+              result = clamp(rawOut, outLo, outHi);
+              // Anti-windup (conditional integration): do not keep winding
+              // the integrator further into saturation.
+              if (
+                tiMs > 0 &&
+                ((rawOut > Math.max(outLo, outHi) && err > 0) ||
+                  (rawOut < Math.min(outLo, outHi) && err < 0))
+              ) {
+                st.integral = prevIntegral;
+              }
+            }
+            st.prevPv = pv;
+            st.value = result;
+            break;
+          }
+          case 'AVG': {
+            const n = Math.max(1, Math.min(1000, Math.trunc(par.samples ?? 10)));
+            st.buffer.push(input);
+            while (st.buffer.length > n) st.buffer.shift();
+            result =
+              st.buffer.reduce((acc, v) => acc + v, 0) / st.buffer.length;
+            st.value = result;
+            break;
+          }
+          case 'TOTALIZER': {
+            if (!resetActive) {
+              const secPerUnit =
+                par.unit === 's' ? 1 : par.unit === 'min' ? 60 : 3600;
+              st.total += (input * dtSec) / secPerUnit;
+            }
+            result = st.total;
+            break;
+          }
+        }
+
+        if (el.type === 'HYSTERESIS') {
+          // Bit output is `address`; a numeric out operand is optional.
+          if (el.out) writeNum(mem, el.out, result ?? 0);
+          active = st.q;
+          outVal = result;
+          powerOut = en && st.q;
+        } else {
+          if (result !== undefined) writeNum(mem, el.out, result);
+          active = true;
+          outVal = readNum(mem, el.out);
+          powerOut = en;
+        }
+        st.initialized = true;
+        break;
+      }
       // Jumps
       case 'JMP':
       case 'JMPN': {
@@ -1140,6 +1467,7 @@ export function evaluateProgram(
       outVal,
       in1Val,
       in2Val,
+      error: errorVal,
     };
     return powerOut;
   };
@@ -1224,6 +1552,10 @@ function collectUsedOperands(networks: Network[]) {
     for (const node of nodes) {
       if (node.kind === 'ELEMENT') {
         if (node.edgeBit) mems.add(normalizeAddress(node.edgeBit));
+        if (node.analog?.resetAddr) {
+          mems.add(normalizeAddress(node.analog.resetAddr));
+          addrs.add(normalizeAddress(node.analog.resetAddr));
+        }
         if (node.address) {
           const a = normalizeAddress(node.address);
           addrs.add(a);
@@ -1255,6 +1587,7 @@ export function extractProgramBitAddresses(networks: Network[]): string[] {
       if (node.kind === 'ELEMENT') {
         addIfBit(node.address);
         addIfBit(node.edgeBit);
+        addIfBit(node.analog?.resetAddr);
         addIfBit(node.pin2?.address);
         addIfBit(node.pinS?.address);
         addIfBit(node.pinCD?.address);
@@ -1309,6 +1642,27 @@ function nextFreeMBit(networks: Network[]): string {
   return 'M0.0';
 }
 
+function nextFreeBits(
+  prefix: 'I' | 'Q',
+  count: number,
+  networks: Network[]
+): string[] {
+  const { addrs } = collectUsedOperands(networks);
+  const result: string[] = [];
+  for (let byte = 0; byte <= 3 && result.length < count; byte++) {
+    for (let bit = 0; bit <= 7 && result.length < count; bit++) {
+      const cand = `${prefix}${byte}.${bit}`;
+      if (!addrs.has(cand)) result.push(cand);
+    }
+  }
+  while (result.length < count) result.push(`${prefix}0.0`);
+  return result;
+}
+
+function nextFreeBit(prefix: 'I' | 'Q', networks: Network[]): string {
+  return nextFreeBits(prefix, 1, networks)[0];
+}
+
 export function createDefaultElement(
   type: ElementType,
   existingNetworks: Network[] = []
@@ -1316,7 +1670,7 @@ export function createDefaultElement(
   const id = genId('el');
 
   if (type === 'NO' || type === 'NC') {
-    return { id, kind: 'ELEMENT', type, address: 'I0.0' };
+    return { id, kind: 'ELEMENT', type, address: nextFreeBit('I', existingNetworks) };
   }
   if (type === 'NOT') {
     return { id, kind: 'ELEMENT', type, address: '' };
@@ -1331,13 +1685,13 @@ export function createDefaultElement(
     return { id, kind: 'ELEMENT', type, address: '', edgeBit: nextFreeEdgeBit(existingNetworks) };
   }
   if (type === 'POS_BOX' || type === 'NEG_BOX') {
-    return { id, kind: 'ELEMENT', type, address: 'I0.0', edgeBit: nextFreeEdgeBit(existingNetworks) };
+    return { id, kind: 'ELEMENT', type, address: nextFreeBit('I', existingNetworks), edgeBit: nextFreeEdgeBit(existingNetworks) };
   }
   if (type === 'POS_COIL' || type === 'NEG_COIL') {
-    return { id, kind: 'ELEMENT', type, address: 'Q0.0', edgeBit: nextFreeEdgeBit(existingNetworks) };
+    return { id, kind: 'ELEMENT', type, address: nextFreeBit('Q', existingNetworks), edgeBit: nextFreeEdgeBit(existingNetworks) };
   }
   if (type === 'COIL' || type === 'NCOIL' || type === 'SET' || type === 'RESET') {
-    return { id, kind: 'ELEMENT', type, address: 'Q0.0' };
+    return { id, kind: 'ELEMENT', type, address: nextFreeBit('Q', existingNetworks) };
   }
   if (type === 'SR') {
     return {
@@ -1345,8 +1699,8 @@ export function createDefaultElement(
       kind: 'ELEMENT',
       type: 'SR',
       address: nextFreeMBit(existingNetworks),
-      pinSRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: 'I0.0' }],
-      pinRRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: 'I0.1' }],
+      pinSRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: nextFreeBits('I', 3, existingNetworks)[0] }],
+      pinRRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: nextFreeBits('I', 3, existingNetworks)[1] }],
     };
   }
   if (type === 'RS') {
@@ -1355,8 +1709,8 @@ export function createDefaultElement(
       kind: 'ELEMENT',
       type: 'RS',
       address: nextFreeMBit(existingNetworks),
-      pinRRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: 'I0.1' }],
-      pinSRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: 'I0.0' }],
+      pinRRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: nextFreeBits('I', 3, existingNetworks)[1] }],
+      pinSRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: nextFreeBits('I', 3, existingNetworks)[0] }],
     };
   }
   if (S5_TIMER_BOX_TYPES.includes(type)) {
@@ -1367,7 +1721,7 @@ export function createDefaultElement(
       address: nextFreeTimer(existingNetworks),
       tv: 'S5T#3S',
       presetMs: 3000,
-      pinSRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: 'I0.0' }],
+      pinSRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: nextFreeBits('I', 3, existingNetworks)[0] }],
       pinRRow: [],
     };
   }
@@ -1379,7 +1733,7 @@ export function createDefaultElement(
       address: nextFreeTimer(existingNetworks),
       tv: 'S5T#3S',
       presetMs: 3000,
-      pinInRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: 'I0.0' }],
+      pinInRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: nextFreeBits('I', 3, existingNetworks)[0] }],
       pinRRow: [],
     };
   }
@@ -1400,9 +1754,9 @@ export function createDefaultElement(
       type,
       address: nextFreeCounter(existingNetworks),
       presetValue: 5,
-      pinInRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: 'I0.0' }],
+      pinInRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: nextFreeBits('I', 3, existingNetworks)[0] }],
       pinSRow: [],
-      pinRRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: 'I0.2' }],
+      pinRRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: nextFreeBits('I', 3, existingNetworks)[1] }],
     };
   }
   if (type === 'S_CD') {
@@ -1412,9 +1766,9 @@ export function createDefaultElement(
       type,
       address: nextFreeCounter(existingNetworks),
       presetValue: 5,
-      pinCDRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: 'I0.0' }],
+      pinCDRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: nextFreeBits('I', 3, existingNetworks)[0] }],
       pinSRow: [],
-      pinRRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: 'I0.2' }],
+      pinRRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: nextFreeBits('I', 3, existingNetworks)[1] }],
     };
   }
   if (type === 'S_CUD') {
@@ -1424,10 +1778,10 @@ export function createDefaultElement(
       type,
       address: nextFreeCounter(existingNetworks),
       presetValue: 5,
-      pinInRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: 'I0.0' }],
-      pinCDRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: 'I0.1' }],
+      pinInRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: nextFreeBits('I', 3, existingNetworks)[0] }],
+      pinCDRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: nextFreeBits('I', 3, existingNetworks)[1] }],
       pinSRow: [],
-      pinRRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: 'I0.2' }],
+      pinRRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: nextFreeBits('I', 3, existingNetworks)[2] }],
     };
   }
   if (type === 'CTU') {
@@ -1437,8 +1791,8 @@ export function createDefaultElement(
       type,
       address: nextFreeCounter(existingNetworks),
       presetValue: 5,
-      pinInRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: 'I0.0' }],
-      pinRRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: 'I0.2' }],
+      pinInRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: nextFreeBits('I', 3, existingNetworks)[0] }],
+      pinRRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: nextFreeBits('I', 3, existingNetworks)[1] }],
     };
   }
   if (type === 'CTD') {
@@ -1448,8 +1802,8 @@ export function createDefaultElement(
       type,
       address: nextFreeCounter(existingNetworks),
       presetValue: 5,
-      pinCDRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: 'I0.0' }],
-      pinRRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: 'I0.2' }],
+      pinCDRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: nextFreeBits('I', 3, existingNetworks)[0] }],
+      pinRRow: [{ id: genId('el'), kind: 'ELEMENT', type: 'NO', address: nextFreeBits('I', 3, existingNetworks)[2] }],
     };
   }
   if (S5_COUNTER_COIL_TYPES.includes(type)) {
@@ -1495,6 +1849,40 @@ export function createDefaultElement(
       in1: 'MW0',
       out: 'MW2',
     };
+  }
+  if (ANALOG_TYPES.includes(type)) {
+    // Fixed base operands (no auto-increment addressing): the defaults chain
+    // SCALE -> MW20 -> LIMIT/FILTER/AVG/TOTALIZER/HYSTERESIS/PID(PV) and
+    // UNSCALE MW20 -> PQW0, so a freshly inserted set works together.
+    const base: ElementNode = {
+      id,
+      kind: 'ELEMENT',
+      type,
+      address: '',
+      analog: defaultAnalogParams(type),
+    };
+    switch (type) {
+      case 'SCALE':
+        return { ...base, address: 'M10.0', in1: 'PIW0', out: 'MW20' };
+      case 'UNSCALE':
+        return { ...base, address: 'M10.1', in1: 'MW20', out: 'PQW0' };
+      case 'LIMIT':
+        return { ...base, in1: 'MW20', out: 'MW22' };
+      case 'FILTER':
+        return { ...base, in1: 'MW20', out: 'MW24' };
+      case 'RAMP':
+        return { ...base, in1: 'MW24', out: 'MW26' };
+      case 'HYSTERESIS':
+        return { ...base, address: 'M10.2', in1: 'MW20' };
+      case 'PID':
+        return { ...base, in1: '50', in2: 'MW20', out: 'MW28' };
+      case 'AVG':
+        return { ...base, in1: 'MW20', out: 'MW30' };
+      case 'TOTALIZER':
+        return { ...base, in1: 'MW20', out: 'MW32' };
+      default:
+        return base;
+    }
   }
   // JMP, JMPN, LBL
   return {
@@ -2304,6 +2692,14 @@ export function extendBranchF9(
   return { networks: nextNetworks, extended };
 }
 
+/** True only when F9 can move the selected branch's closing point one element right. */
+export function canExtendBranchF9(
+  networks: Network[],
+  selection: SelectionTarget
+): boolean {
+  return extendBranchF9(networks, selection).extended;
+}
+
 /* ============================================================================
  * Per-Branch Closing Point Calculation, Selection & Persistence
  * ==========================================================================*/
@@ -2937,6 +3333,9 @@ export function normalizeImportedProject(raw: unknown): ProjectSnapshot {
     if (le.in1 !== undefined) node.in1 = String(le.in1);
     if (le.in2 !== undefined) node.in2 = String(le.in2);
     if (le.out !== undefined) node.out = String(le.out);
+    if (le.analog && typeof le.analog === 'object') {
+      node.analog = le.analog as AnalogParams;
+    }
     return node;
   };
 

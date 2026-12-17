@@ -9,6 +9,7 @@ import {
   Plus,
   Undo2,
   Redo2,
+  Menu,
 } from 'lucide-react';
 import { useI18n } from '../i18n/LanguageContext';
 
@@ -20,12 +21,15 @@ interface TopBarProps {
   canRedo: boolean;
   projectName?: string;
   username?: string;
+  hasVipAccess?: boolean;
   onToggleRun: () => void;
   onNewNetwork: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onBackToProjects?: () => void;
   onOpenProfile?: () => void;
+  menuActive?: boolean;
+  onOpenMenu?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -36,12 +40,15 @@ export const TopBar: React.FC<TopBarProps> = ({
   canRedo,
   projectName,
   username,
+  hasVipAccess = false,
   onToggleRun,
   onNewNetwork,
   onUndo,
   onRedo,
   onBackToProjects,
   onOpenProfile,
+  menuActive = false,
+  onOpenMenu,
 }) => {
   const { t, isRtl } = useI18n();
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
@@ -51,20 +58,27 @@ export const TopBar: React.FC<TopBarProps> = ({
   const hasBlockingErrors = blockingErrorCount > 0;
 
   return (
-    <header className="pt-safe w-full shrink-0 bg-[#23272C] border-b border-[#3A3F45] select-none z-30">
+    <header className="pt-safe w-full shrink-0 bg-[#19212C] border-b border-[#2B3644] select-none z-30">
       <div className="w-full max-w-6xl mx-auto px-2.5 sm:px-4 pt-1.5 pb-1.5 flex flex-col md:flex-row md:items-center md:justify-between gap-1.5 md:gap-4">
-        {/* Brand line with Top-Left Profile & Back to Projects */}
-        <div className="flex items-center justify-between gap-2 min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
-            {onOpenProfile && (
+        {/* Brand line: Menu top-left (drawer opens from left), profile top-right.
+            Physical order is fixed LTR in both languages; text inside buttons
+            keeps its own direction. */}
+        <div dir="ltr" className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            {onOpenMenu && (
               <button
                 type="button"
-                onClick={onOpenProfile}
-                aria-label={t('projects.openProfileAria')}
-                title={t('projects.profileTitle')}
-                className="w-9 h-9 rounded-full bg-[#3A3F45] hover:bg-[#464C54] text-xs font-bold text-white border border-[#4A5058] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                onClick={onOpenMenu}
+                aria-pressed={menuActive}
+                aria-label={t('nav.menu')}
+                className={`min-h-[36px] px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors ${
+                  menuActive
+                    ? 'bg-[#E8EAED] text-[#131922] border-[#E8EAED]'
+                    : 'bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border-[#3D4C5E]'
+                }`}
               >
-                <span>{avatarInitial}</span>
+                <Menu className="w-4 h-4 shrink-0" />
+                <span>{t('nav.menu')}</span>
               </button>
             )}
             {onBackToProjects && (
@@ -72,22 +86,35 @@ export const TopBar: React.FC<TopBarProps> = ({
                 type="button"
                 onClick={onBackToProjects}
                 aria-label={t('topbar.backToProjects')}
-                className="min-h-[36px] px-2.5 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer"
+                className="min-h-[36px] px-2.5 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer"
               >
                 <BackIcon className="w-3.5 h-3.5 shrink-0 text-[#E8EAED]" />
                 <span>{t('topbar.projects')}</span>
               </button>
             )}
-            <h1 className="text-[13px] sm:text-sm font-bold tracking-tight text-white truncate">
+            <h1 className="text-[13px] sm:text-sm font-bold tracking-tight text-white truncate min-w-0">
               {projectName || 'SIMATIC LAD Studio Mobile'}
             </h1>
           </div>
-          <span
-            dir={isRtl ? 'rtl' : 'ltr'}
-            className="md:hidden text-[11px] font-mono tabular-nums text-[#9AA0A6] whitespace-nowrap shrink-0"
-          >
-            <span dir="ltr">OB1</span> · {isRunning ? t('topbar.run') : t('topbar.stop')}
-          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <span
+              dir={isRtl ? 'rtl' : 'ltr'}
+              className="md:hidden text-[11px] font-mono tabular-nums text-[#A7B0BC] whitespace-nowrap shrink-0"
+            >
+              <span dir="ltr">OB1</span> · {isRunning ? t('topbar.run') : t('topbar.stop')}
+            </span>
+            {onOpenProfile && (
+              <button
+                type="button"
+                onClick={onOpenProfile}
+                aria-label={t('projects.openProfileAria')}
+                title={t('projects.profileTitle')}
+                className={`w-9 h-9 rounded-full bg-[#2B3644] hover:bg-[#364455] text-xs font-bold text-white border border-[#3D4C5E] flex items-center justify-center shrink-0 cursor-pointer transition-colors ${hasVipAccess ? 'vip-avatar-ring' : ''}`}
+              >
+                <span>{avatarInitial}</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Strictly four controls: RUN, New Network, Undo, Redo */}
@@ -116,8 +143,8 @@ export const TopBar: React.FC<TopBarProps> = ({
                 ? 'bg-[#EF4444] border-[#EF4444]'
                 : isRunBlocked
                   ? hasBlockingErrors
-                    ? 'bg-[#2A2E33] border-[#EF4444]/85 hover:bg-[#343940]'
-                    : 'bg-[#2A2E33] border-amber-400/85 hover:bg-[#343940]'
+                    ? 'bg-[#1E2733] border-[#EF4444]/85 hover:bg-[#26303D]'
+                    : 'bg-[#1E2733] border-amber-400/85 hover:bg-[#26303D]'
                   : 'run-button bg-[#22C55E] border-[#22C55E]'
             }`}
           >
@@ -157,7 +184,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onNewNetwork}
-            className="min-h-[44px] px-3 rounded-lg bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border border-[#4A5058] text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[44px] px-3 rounded-lg bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border border-[#3D4C5E] text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4 shrink-0 text-[#E8EAED]" />
             <span>{t('topbar.newNetwork')}</span>
@@ -171,8 +198,8 @@ export const TopBar: React.FC<TopBarProps> = ({
             title={t('topbar.undoTitle')}
             className={`min-h-[44px] min-w-[44px] px-2.5 rounded-lg border flex items-center justify-center transition-all ${
               canUndo
-                ? 'bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border-[#4A5058] active:scale-[0.97] cursor-pointer'
-                : 'bg-[#2A2E33] text-[#6E7681] border-[#3A3F45] cursor-not-allowed'
+                ? 'bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border-[#3D4C5E] active:scale-[0.97] cursor-pointer'
+                : 'bg-[#1E2733] text-[#7E8B9C] border-[#2B3644] cursor-not-allowed'
             }`}
           >
             <Undo2 className="w-4 h-4 shrink-0" />
@@ -186,8 +213,8 @@ export const TopBar: React.FC<TopBarProps> = ({
             title={t('topbar.redoTitle')}
             className={`min-h-[44px] min-w-[44px] px-2.5 rounded-lg border flex items-center justify-center transition-all ${
               canRedo
-                ? 'bg-[#3A3F45] hover:bg-[#464C54] text-[#E8EAED] border-[#4A5058] active:scale-[0.97] cursor-pointer'
-                : 'bg-[#2A2E33] text-[#6E7681] border-[#3A3F45] cursor-not-allowed'
+                ? 'bg-[#2B3644] hover:bg-[#364455] text-[#E8EAED] border-[#3D4C5E] active:scale-[0.97] cursor-pointer'
+                : 'bg-[#1E2733] text-[#7E8B9C] border-[#2B3644] cursor-not-allowed'
             }`}
           >
             <Redo2 className="w-4 h-4 shrink-0" />

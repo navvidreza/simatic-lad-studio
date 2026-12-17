@@ -138,7 +138,7 @@ jobs:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
 
       - name: Build release APK
-        run: cd android && ./gradlew assembleRelease --no-daemon
+        run: chmod +x android/gradlew && cd android && ./gradlew assembleRelease --no-daemon
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}

@@ -84,7 +84,7 @@ jobs:
 
       - name: Add Android platform and sync web assets
         run: |
-          npx cap add android
+          if [ ! -d android ]; then npx cap add android; fi
           npx cap sync android
 
       - name: Apply custom app icon (grey splash emblem)

@@ -511,7 +511,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   const route = normalizePath(new URL(req.url).pathname);
-  const noStore: Record<string, string> = route.startsWith('/auth/')
+  const noStore: Record<string, string> = route.startsWith('/auth/') || route.startsWith('/projects/')
     ? { 'Cache-Control': 'no-store' }
     : {};
 
@@ -527,6 +527,42 @@ Deno.serve(async (req: Request): Promise<Response> => {
         store: 'supabase',
         time: new Date().toISOString(),
       });
+    }
+
+    if (req.method === 'POST' && route === '/projects/sync') {
+      const token = extractBearerToken(req);
+      if (!token) return jsonResponse(req, 403, { error: 'برای همگام‌سازی پروژه‌ها وارد حساب شوید.', errorCode: 'not_authenticated' }, noStore);
+      const session = await findSession(token);
+      if (!session) return jsonResponse(req, 403, { error: 'نشست شما تمام شده است؛ دوباره وارد شوید.', errorCode: 'session_expired' }, noStore);
+      const accountKey = String(session.account_key || session.username).trim().toLowerCase();
+      const body = await readJsonBody(req);
+      const incoming = Array.isArray(body?.projects) ? body.projects.slice(0, 200) : [];
+      const tombstones = Array.isArray(body?.tombstones) ? body.tombstones.slice(0, 200) : [];
+      const existing = await rest<any>('user_projects', `?account_key=eq.${encodeURIComponent(accountKey)}&limit=500`);
+      const byId = new Map<string, any>(existing.map((r: any) => [r.project_id, r]));
+      for (const p of incoming) {
+        if (!p || typeof p.id !== 'string' || typeof p.name !== 'string' || !p.snapshot || !Array.isArray(p.snapshot.networks)) continue;
+        const updatedAt = Number(p.updatedAt) || 0;
+        const cur = byId.get(p.id);
+        if (cur && Number(cur.updated_at) >= updatedAt && !cur.deleted_at) continue;
+        if (cur?.deleted_at && Number(cur.deleted_at) >= updatedAt) continue;
+        const row = { account_key: accountKey, project_id: p.id, name: p.name.slice(0, 200), snapshot: p.snapshot, updated_at: updatedAt, deleted_at: null };
+        await rest('user_projects', '?on_conflict=account_key,project_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(row) });
+        byId.set(p.id, row);
+      }
+      for (const t of tombstones) {
+        if (!t || typeof t.id !== 'string' || typeof t.deletedAt !== 'number') continue;
+        const cur = byId.get(t.id);
+        if (cur && Number(cur.updated_at) > t.deletedAt) continue;
+        const row = { account_key: accountKey, project_id: t.id, name: cur?.name || '', snapshot: cur?.snapshot || { networks: [], symbols: {} }, updated_at: cur ? Number(cur.updated_at) : t.deletedAt, deleted_at: t.deletedAt };
+        await rest('user_projects', '?on_conflict=account_key,project_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(row) });
+        byId.set(t.id, row);
+      }
+      const projects = [...byId.values()]
+        .filter((r: any) => !r.deleted_at)
+        .map((r: any) => ({ id: r.project_id, name: r.name, updatedAt: Number(r.updated_at), snapshot: r.snapshot }))
+        .sort((a: any, b: any) => b.updatedAt - a.updatedAt);
+      return jsonResponse(req, 200, { ok: true, projects }, noStore);
     }
 
     if (req.method === 'POST' && route === '/auth/signup') {

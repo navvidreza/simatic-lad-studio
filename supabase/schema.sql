@@ -149,3 +149,18 @@ grant select, insert, update, delete
   on public.app_users, public.app_sessions, public.builtin_admin_overrides,
      public.profile_change_requests, public.password_reset_requests
   to service_role;
+
+-- Cloud project sync (one row per account project, soft delete).
+create table if not exists public.user_projects (
+  account_key text not null,
+  project_id text not null,
+  name text not null,
+  snapshot jsonb not null,
+  updated_at bigint not null,
+  deleted_at bigint,
+  primary key (account_key, project_id)
+);
+alter table public.user_projects enable row level security;
+grant select, insert, update, delete on public.user_projects to service_role;
+create index if not exists user_projects_account_idx
+  on public.user_projects (account_key, updated_at desc);

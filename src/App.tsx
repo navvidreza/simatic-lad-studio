@@ -109,6 +109,7 @@ import {
   startVipTrial,
   updateSavedProjectSnapshot,
 } from './engine/projectStorage';
+import { recordTombstone, syncProjects } from './engine/projectSync';
 
 const MAX_HISTORY = 50;
 
@@ -2088,6 +2089,38 @@ export default function App() {
 
   const accountKey = authSession?.accountKey ?? null;
 
+  // Cloud project sync: after login and whenever projects change (debounced),
+  // local projects go to the server and server projects come back merged.
+  // Local data is never dropped; offline sync simply does nothing.
+  const syncInFlightRef = useRef(false);
+  const lastSyncedRef = useRef<string>('');
+  useEffect(() => {
+    const token = authSession?.token;
+    if (!accountKey || !token || token.startsWith('local_') || token.startsWith('offline_')) return;
+    const fingerprint = projects.map((p) => `${p.id}:${p.updatedAt}`).join('|');
+    if (fingerprint === lastSyncedRef.current) return;
+    const timer = window.setTimeout(() => {
+      if (syncInFlightRef.current) return;
+      syncInFlightRef.current = true;
+      void syncProjects({ accountKey, token, localProjects: projects, apiUrl })
+        .then((merged) => {
+          if (merged) {
+            lastSyncedRef.current = merged.map((p) => `${p.id}:${p.updatedAt}`).join('|');
+            setProjects(merged);
+          }
+        })
+        .finally(() => { syncInFlightRef.current = false; });
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [accountKey, authSession?.token, projects]);
+
+  useEffect(() => {
+    const onStorageError = () =>
+      window.alert('ذخیره پروژه‌ها روی دستگاه انجام نشد؛ فضای ذخیره‌سازی پر است یا داده خراب شده است.');
+    window.addEventListener('simatic-storage-error', onStorageError);
+    return () => window.removeEventListener('simatic-storage-error', onStorageError);
+  }, []);
+
   useEffect(() => {
     preloadOnIdle([
       () => import('./components/ProjectsScreen'),
@@ -2193,6 +2226,7 @@ export default function App() {
   const handleDeleteProject = useCallback(
     (projectId: string) => {
       if (!accountKey) return;
+      recordTombstone(accountKey, projectId);
       setProjects((prev) => deleteSavedProject(accountKey, prev, projectId));
       setActiveProjectId((prevId) => (prevId === projectId ? null : prevId));
     },

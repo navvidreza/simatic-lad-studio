@@ -27,6 +27,8 @@ interface StoredUserRow {
   expires_at: number | null;
   created_at: number;
   updated_at: number;
+  phone?: string | null;
+  phone_verified_at?: number | null;
 }
 
 interface StoredSessionRow {
@@ -178,6 +180,22 @@ function jsonResponse(
       ...extraHeaders,
     },
   });
+}
+
+// Normalize an Iranian mobile to 09xxxxxxxxx. Accepts Persian/Arabic
+// digits, spaces/dashes, +98 / 0098 / 98 prefixes and bare 9xxxxxxxxx.
+// (Same helper as the deployed server function; login by mobile number.)
+function normalizeIranMobile(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  let d = raw.trim()
+    .replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c)))
+    .replace(/[٠-٩]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)))
+    .replace(/[\s\-()]/g, '');
+  if (d.startsWith('+98')) d = '0' + d.slice(3);
+  else if (d.startsWith('0098')) d = '0' + d.slice(4);
+  else if (/^98\d{10}$/.test(d)) d = '0' + d.slice(2);
+  else if (/^9\d{9}$/.test(d)) d = '0' + d;
+  return /^09\d{9}$/.test(d) ? d : null;
 }
 
 function hashToken(token: string): string {
@@ -700,9 +718,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
       }
 
       const identifier = username.trim().toLowerCase();
+      const loginPhone = normalizeIranMobile(username);
       const rows = await rest<StoredUserRow>(
         'app_users',
-        `?or=(gmail.eq.${encodeURIComponent(identifier)},username.eq.${encodeURIComponent(identifier)})&limit=1`
+        loginPhone
+          ? `?or=(gmail.eq.${encodeURIComponent(identifier)},username.eq.${encodeURIComponent(identifier)},phone.eq.${encodeURIComponent(loginPhone)})&limit=1`
+          : `?or=(gmail.eq.${encodeURIComponent(identifier)},username.eq.${encodeURIComponent(identifier)})&limit=1`
       );
       const user = rows[0];
       if (user) {
@@ -748,7 +769,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
             body: JSON.stringify({
               token_hash: hashToken(token),
               username: user.username,
-              account_key: user.gmail,
+              account_key: user.gmail || user.phone || user.username,
               is_vip: Boolean(user.is_vip),
               created_at: now,
               expires_at: now + SESSION_TTL_MS,

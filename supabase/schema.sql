@@ -164,3 +164,34 @@ alter table public.user_projects enable row level security;
 grant select, insert, update, delete on public.user_projects to service_role;
 create index if not exists user_projects_account_idx
   on public.user_projects (account_key, updated_at desc);
+
+-- Email OTP sign-in codes. Only a peppered hash of the 6-digit code is
+-- stored; rows are consumed atomically through used_at.
+create table if not exists public.email_otp_codes (
+  id text primary key,
+  email text not null,
+  code_hash text not null,
+  expires_at bigint not null,
+  used_at bigint,
+  attempts int not null default 0,
+  created_at bigint not null,
+  ip_hash text
+);
+alter table public.email_otp_codes enable row level security;
+grant select, insert, update, delete on public.email_otp_codes to service_role;
+create index if not exists email_otp_codes_email_created_idx
+  on public.email_otp_codes (email, created_at desc);
+create index if not exists email_otp_codes_ip_created_idx
+  on public.email_otp_codes (ip_hash, created_at desc);
+create index if not exists email_otp_codes_expires_idx
+  on public.email_otp_codes (expires_at);
+
+-- One free 1-day VIP trial per normalized email, forever. Kept separate
+-- from app_users so deleting an account cannot reset the trial.
+create table if not exists public.email_trial_claims (
+  email_hash text primary key,
+  user_id text,
+  claimed_at bigint not null
+);
+alter table public.email_trial_claims enable row level security;
+grant select, insert, update, delete on public.email_trial_claims to service_role;

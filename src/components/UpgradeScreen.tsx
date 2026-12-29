@@ -132,7 +132,7 @@ export const UpgradeScreen: React.FC<UpgradeScreenProps> = ({
           </div>
         )}
 
-        {/* 7-day trial status / CTA */}
+        {/* 1-day trial status / CTA */}
         {!vipStatus.trialUsed && !isUnlocked && (
           <div className="rounded-lg bg-[#131922] border border-[#2B3644] p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
             <div className="space-y-0.5">

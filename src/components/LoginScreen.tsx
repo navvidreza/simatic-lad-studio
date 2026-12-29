@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -12,6 +12,7 @@ import {
   Lock,
   LogIn,
   Mail,
+  Phone,
   User,
   UserPlus,
 } from 'lucide-react';
@@ -21,7 +22,6 @@ import { API_CONFIGURED, apiUrl } from '../config';
 import {
   clearPendingSignup,
   loadPendingSignup,
-  registerLocalAccount,
   verifyLocalAccountLogin,
 } from '../engine/projectStorage';
 import { AuthBackdrop } from './AuthBackdrop';
@@ -36,7 +36,22 @@ interface LoginScreenProps {
 
 type AuthMode = 'signin' | 'signup';
 
-const GMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@gmail\.com$/i;
+// SMS service is not active yet (2026-12-27): phone sign-up / SMS reset stay
+// hidden from users until the service is enabled. Code is kept for re-enable.
+const SMS_SIGNUP_ENABLED = false;
+
+// Normalize an Iranian mobile to 09xxxxxxxxx (mirrors the server).
+function normalizeIranMobile(raw: string): string | null {
+  let d = raw.trim()
+    .replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c)))
+    .replace(/[٠-٩]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)))
+    .replace(/[\s\-()]/g, '');
+  if (d.startsWith('+98')) d = '0' + d.slice(3);
+  else if (d.startsWith('0098')) d = '0' + d.slice(4);
+  else if (/^98\d{10}$/.test(d)) d = '0' + d.slice(2);
+  else if (/^9\d{9}$/.test(d)) d = '0' + d;
+  return /^09\d{9}$/.test(d) ? d : null;
+}
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const { lang, isRtl, t } = useI18n();
@@ -55,11 +70,31 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loginMethod, setLoginMethod] = useState<'email' | 'password'>('email');
+  const [email, setEmail] = useState('');
+  const [emailCode, setEmailCode] = useState('');
+  const [emailCodeSent, setEmailCodeSent] = useState(false);
+  const [emailResendIn, setEmailResendIn] = useState(0);
+  const [emailNotice, setEmailNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (emailResendIn <= 0) return;
+    const timer = setTimeout(() => setEmailResendIn((v) => v - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [emailResendIn]);
 
   // Sign Up state
   const [fullName, setFullName] = useState('');
   const [signupUsername, setSignupUsername] = useState('');
-  const [gmail, setGmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [otpStep, setOtpStep] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const [resendIn, setResendIn] = useState(0);
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = setTimeout(() => setResendIn((v) => v - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
   const [signupPassword, setSignupPassword] = useState('');
   const [showSignupPassword, setShowSignupPassword] = useState(false);
   const [signupError, setSignupError] = useState<string | null>(null);
@@ -157,12 +192,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             username?: string;
             fullName?: string;
             gmail?: string | null;
+            phone?: string | null;
             isVip?: boolean;
             vipRequested?: boolean;
             vipRequestedAt?: number | null;
             status?: string;
             expiresAt?: number | null;
             isBuiltinAdmin?: boolean;
+            trialStartedAt?: number | null;
+            trialExpiresAt?: number | null;
+            effectiveVip?: boolean;
             profileChangeRequest?: AuthSession['profileChangeRequest'];
             error?: string;
             errorCode?: string;
@@ -181,6 +220,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             isVip: Boolean(data.isVip),
             fullName: typeof data.fullName === 'string' ? data.fullName : undefined,
             gmail: data.gmail !== undefined ? data.gmail : undefined,
+            phone: data.phone !== undefined ? data.phone : undefined,
             vipRequested:
               typeof data.vipRequested === 'boolean' ? data.vipRequested : undefined,
             vipRequestedAt:
@@ -189,6 +229,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             expiresAt: data.expiresAt !== undefined ? data.expiresAt : undefined,
             isBuiltinAdmin:
               typeof data.isBuiltinAdmin === 'boolean' ? data.isBuiltinAdmin : undefined,
+            trialStartedAt:
+              data.trialStartedAt !== undefined ? data.trialStartedAt : undefined,
+            trialExpiresAt:
+              data.trialExpiresAt !== undefined ? data.trialExpiresAt : undefined,
+            effectiveVip:
+              typeof data.effectiveVip === 'boolean' ? data.effectiveVip : undefined,
             profileChangeRequest:
               data.profileChangeRequest !== undefined ? data.profileChangeRequest : undefined,
           },
@@ -247,8 +293,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         }
       }
 
+      // A response without a server error message (e.g. 405/502 from a
+      // broken proxy) is a server problem, not a wrong password.
       setError(
-        data?.error ? translateServerMessage(data.error, lang) : t('auth.wrongCreds')
+        data?.error
+          ? translateServerMessage(data.error, lang)
+          : res.status === 401
+            ? t('auth.wrongCreds')
+            : t('auth.forgotNetworkFail')
       );
       setPassword('');
     } catch {
@@ -281,13 +333,118 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     }
   };
 
+
+  const normalizeEmail = (raw: string) => raw.trim().toLowerCase();
+
+  const emailErrorMessage = (status: number, data: any) => {
+    const code = data?.errorCode;
+    if (code === 'invalid_email') return t('auth.emailInvalid');
+    if (code === 'invalid_code' || code === 'invalid_code_format') {
+      return typeof data?.attemptsRemaining === 'number'
+        ? t('auth.emailCodeInvalidAttempts', { attempts: data.attemptsRemaining })
+        : t('auth.emailCodeInvalid');
+    }
+    if (code === 'too_many_attempts') return t('auth.emailTooManyAttempts');
+    if (status === 429 || code === 'rate_limited') {
+      const retry = Number(data?.retryAfter || data?.cooldownSeconds || 60);
+      if (Number.isFinite(retry) && retry > 0) setEmailResendIn(Math.ceil(retry));
+      return t('auth.emailRateLimited');
+    }
+    if (status === 403 || code === 'pending_approval') return t('auth.errPendingApproval');
+    if (code === 'rejected') return t('auth.errRejected');
+    if (code === 'suspended') return t('auth.errSuspended');
+    if (code === 'expired') return t('auth.errExpired');
+    if (status >= 500) return t('auth.emailServerFail');
+    return data?.error ? translateServerMessage(data.error, lang) : t('auth.errSignInGeneric');
+  };
+
+  const handleEmailSendCode = async () => {
+    if (isSubmitting || emailResendIn > 0) return;
+    const normalized = normalizeEmail(email);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalized)) {
+      setError(t('auth.emailInvalid'));
+      return;
+    }
+    setIsSubmitting(true); setError(null); setEmailNotice(null);
+    try {
+      const res = await fetch(apiUrl('/api/auth/email/send-code'), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: normalized }),
+      });
+      const data = await res.json().catch(() => null) as any;
+      if (!res.ok) { setError(emailErrorMessage(res.status, data)); return; }
+      setEmail(normalized); setEmailCode(''); setEmailCodeSent(true);
+      setEmailResendIn(Number(data?.cooldownSeconds) > 0 ? Number(data.cooldownSeconds) : 60);
+      setEmailNotice(t('auth.emailCodeSent', { email: normalized }));
+    } catch { setError(t('auth.forgotNetworkFail')); }
+    finally { setIsSubmitting(false); }
+  };
+
+  const handleEmailVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+    const normalized = normalizeEmail(email);
+    const code = emailCode.trim()
+      .replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c)))
+      .replace(/[٠-٩]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)));
+    if (!/^\d{6}$/.test(code)) { setError(t('auth.errOtpFormat')); return; }
+    setIsSubmitting(true); setError(null);
+    try {
+      const res = await fetch(apiUrl('/api/auth/email/verify'), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: normalized, code }),
+      });
+      const data = await res.json().catch(() => null) as any;
+      if (res.ok && data?.token && data?.username) {
+        clearPendingSignup(); setPendingSignup(null);
+        onLoginSuccess({
+          username: data.username,
+          accountKey: data.username.trim().toLowerCase(),
+          token: data.token,
+          isVip: Boolean(data.isVip),
+          fullName: typeof data.fullName === 'string' ? data.fullName : undefined,
+          gmail: data.gmail !== undefined ? data.gmail : normalized,
+          phone: data.phone !== undefined ? data.phone : undefined,
+          vipRequested: typeof data.vipRequested === 'boolean' ? data.vipRequested : undefined,
+          vipRequestedAt: data.vipRequestedAt !== undefined ? data.vipRequestedAt : undefined,
+          status: typeof data.status === 'string' ? data.status : undefined,
+          expiresAt: data.expiresAt !== undefined ? data.expiresAt : undefined,
+          isBuiltinAdmin: typeof data.isBuiltinAdmin === 'boolean' ? data.isBuiltinAdmin : undefined,
+          trialStartedAt: data.trialStartedAt !== undefined ? data.trialStartedAt : undefined,
+          trialExpiresAt: data.trialExpiresAt !== undefined ? data.trialExpiresAt : undefined,
+          effectiveVip: typeof data.effectiveVip === 'boolean' ? data.effectiveVip : undefined,
+          profileChangeRequest: data.profileChangeRequest !== undefined ? data.profileChangeRequest : undefined,
+        }, rememberMe);
+        return;
+      }
+      setError(emailErrorMessage(res.status, data));
+    } catch { setError(t('auth.forgotNetworkFail')); }
+    finally { setIsSubmitting(false); }
+  };
+
+  const sendSignupCode = async (normalizedPhone: string): Promise<boolean> => {
+    const res = await fetch(apiUrl('/api/auth/phone/send-code'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: normalizedPhone, purpose: 'signup' }),
+    });
+    const data = (await res.json().catch(() => null)) as { error?: string } | null;
+    if (!res.ok) {
+      setSignupError(
+        data?.error ? translateServerMessage(data.error, lang) : t('auth.errSignupHttp', { status: res.status })
+      );
+      return false;
+    }
+    return true;
+  };
+
   const handleSignUpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSigningUp) return;
 
     const trimmedName = fullName.trim();
     const trimmedUsername = signupUsername.trim().toLowerCase();
-    const trimmedGmail = gmail.trim().toLowerCase();
+    const normalizedPhone = normalizeIranMobile(phone);
 
     if (!trimmedName || trimmedName.length > 100) {
       setSignupError(t('auth.errFullName'));
@@ -297,99 +454,123 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       setSignupError(t('auth.errUsernameFormat'));
       return;
     }
-    if (!trimmedGmail || !GMAIL_REGEX.test(trimmedGmail)) {
-      setSignupError(t('auth.errGmailFormat'));
+    if (!normalizedPhone) {
+      setSignupError(t('auth.errPhoneFormat'));
       return;
     }
-    if (!signupPassword || signupPassword.length < 6 || signupPassword.length > 200) {
+    if (!signupPassword || signupPassword.length < 8 || signupPassword.length > 200) {
       setSignupError(t('auth.errPasswordLength'));
+      return;
+    }
+    if (!API_CONFIGURED) {
+      setSignupError(t('auth.errSmsNeedsServer'));
       return;
     }
 
     setSignupError(null);
-    setVerifyNotice(null);
-
-    // Live API configured: POST registration directly to the server as `pending`
-    // and surface the real HTTP status/error instead of silently saving locally.
-    if (API_CONFIGURED) {
-      setIsSigningUp(true);
-      try {
-        const res = await fetch(apiUrl('/api/auth/signup'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            fullName: trimmedName,
-            username: trimmedUsername,
-            gmail: trimmedGmail,
-            password: signupPassword,
-            isVip: false,
-          }),
-        });
-        const rawText = await res.text();
-        let data: { error?: string; message?: string; status?: string } | null = null;
-        try {
-          data = rawText
-            ? (JSON.parse(rawText) as { error?: string; message?: string; status?: string })
-            : null;
-        } catch {
-          data = null;
-        }
-        if (!res.ok) {
-          const rawDetail = data?.error || data?.message || rawText.slice(0, 140).trim();
-          const detail = rawDetail ? translateServerMessage(rawDetail, lang) : '';
-          setSignupError(
-            detail
-              ? `${detail} (HTTP ${res.status})`
-              : t('auth.errSignupHttp', { status: res.status })
-          );
-          return;
-        }
-        setPendingSignup({
-          fullName: trimmedName,
-          gmail: trimmedGmail,
-          isVip: false,
-          status: 'pending_approval',
-          createdAt: Date.now(),
-        });
-        setVerificationCode('');
-        return;
-      } catch (err) {
-        const detail =
-          err instanceof Error && err.message ? err.message : t('auth.networkOrCors');
-        setSignupError(t('auth.errSignupReach', { detail }));
-        return;
-      } finally {
-        setIsSigningUp(false);
+    setOtpError(null);
+    setIsSigningUp(true);
+    try {
+      if (await sendSignupCode(normalizedPhone)) {
+        setPhone(normalizedPhone);
+        setOtpCode('');
+        setOtpStep(true);
+        setResendIn(60);
       }
+    } catch {
+      setSignupError(t('auth.errSmsNeedsServer'));
+    } finally {
+      setIsSigningUp(false);
     }
-
-    const created = registerLocalAccount({
-      fullName: trimmedName,
-      gmail: trimmedGmail,
-      password: signupPassword,
-      isVip: false,
-    });
-    setPendingSignup({
-      fullName: created.fullName,
-      gmail: created.gmail,
-      isVip: false,
-      status: 'pending_verification',
-      createdAt: created.createdAt,
-    });
-    setVerificationCode('');
   };
 
-  const handleVerifyCodeSubmit = (e: React.FormEvent) => {
+  const handleResendCode = async () => {
+    if (resendIn > 0 || isSigningUp) return;
+    const normalizedPhone = normalizeIranMobile(phone);
+    if (!normalizedPhone) return;
+    setOtpError(null);
+    setIsSigningUp(true);
+    try {
+      if (await sendSignupCode(normalizedPhone)) setResendIn(60);
+      else setOtpError(signupError);
+    } catch {
+      setOtpError(t('auth.errSmsNeedsServer'));
+    } finally {
+      setIsSigningUp(false);
+    }
+  };
+
+  const handleVerifyCodeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const code = verificationCode.trim();
-    if (!code) {
-      setVerifyNotice(t('auth.verifyEnterPrompt'));
+    if (isSigningUp) return;
+    const normalizedPhone = normalizeIranMobile(phone);
+    const code = otpCode.trim()
+      .replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c)))
+      .replace(/[٠-٩]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)));
+    if (!normalizedPhone || !/^\d{6}$/.test(code)) {
+      setOtpError(t('auth.errOtpFormat'));
       return;
     }
-    setVerifyNotice(t('auth.verifyLocalNotice'));
+    setOtpError(null);
+    setIsSigningUp(true);
+    try {
+      const res = await fetch(apiUrl('/api/auth/phone/signup'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          username: signupUsername.trim().toLowerCase(),
+          phone: normalizedPhone,
+          code,
+          password: signupPassword,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as
+        | {
+            token?: string; username?: string; fullName?: string;
+            gmail?: string | null; phone?: string | null; isVip?: boolean;
+            status?: string; expiresAt?: number | null; isBuiltinAdmin?: boolean;
+            trialStartedAt?: number | null; trialExpiresAt?: number | null;
+            effectiveVip?: boolean; error?: string;
+          }
+        | null;
+      if (res.ok && data?.token && data?.username) {
+        clearPendingSignup();
+        setPendingSignup(null);
+        onLoginSuccess(
+          {
+            username: data.username,
+            accountKey: data.username.trim().toLowerCase(),
+            token: data.token,
+            isVip: Boolean(data.isVip),
+            fullName: typeof data.fullName === 'string' ? data.fullName : undefined,
+            gmail: data.gmail !== undefined ? data.gmail : undefined,
+            phone: data.phone !== undefined ? data.phone : normalizedPhone,
+            status: typeof data.status === 'string' ? data.status : undefined,
+            expiresAt: data.expiresAt !== undefined ? data.expiresAt : undefined,
+            isBuiltinAdmin: false,
+            trialStartedAt: data.trialStartedAt !== undefined ? data.trialStartedAt : undefined,
+            trialExpiresAt: data.trialExpiresAt !== undefined ? data.trialExpiresAt : undefined,
+            effectiveVip: typeof data.effectiveVip === 'boolean' ? data.effectiveVip : undefined,
+          },
+          rememberMe
+        );
+        return;
+      }
+      setOtpError(
+        data?.error ? translateServerMessage(data.error, lang) : t('auth.errSignupHttp', { status: res.status })
+      );
+    } catch {
+      setOtpError(t('auth.errSmsNeedsServer'));
+    } finally {
+      setIsSigningUp(false);
+    }
   };
 
   const handleEditSignUp = () => {
+    setOtpStep(false);
+    setOtpCode('');
+    setOtpError(null);
     clearPendingSignup();
     setPendingSignup(null);
     setVerificationCode('');
@@ -418,7 +599,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           <div
             role="tablist"
             aria-label={t('auth.modeAria')}
-            className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[#131922]/80 border border-[#2B3644]"
+            className={`grid ${SMS_SIGNUP_ENABLED ? 'grid-cols-2' : 'grid-cols-1'} gap-1 p-1 rounded-full bg-[#131922]/80 border border-[#2B3644]`}
           >
             <button
               type="button"
@@ -434,6 +615,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               <LogIn className="w-3.5 h-3.5 shrink-0" />
               <span>{t('auth.signIn')}</span>
             </button>
+            {SMS_SIGNUP_ENABLED && (
             <button
               type="button"
               role="tab"
@@ -448,16 +630,44 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               <UserPlus className="w-3.5 h-3.5 shrink-0" />
               <span>{t('auth.signUp')}</span>
             </button>
+            )}
           </div>
         </div>
 
         {mode === 'signin' ? (
           /* Glassmorphism Login Form */
-          <form onSubmit={handleSignInSubmit} className="px-6 pt-4 pb-6 space-y-4" noValidate>
+          <form onSubmit={loginMethod === 'email' ? (emailCodeSent ? handleEmailVerify : (e) => { e.preventDefault(); void handleEmailSendCode(); }) : handleSignInSubmit} className="px-6 pt-4 pb-6 space-y-4" noValidate>
             <h1 className="text-3xl font-bold tracking-tight text-white text-center pb-1">
               {t('auth.loginHeading')}
             </h1>
 
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[#131922]/80 border border-[#2B3644]" role="tablist" aria-label={t('auth.loginMethod')}>
+              <button type="button" role="tab" aria-selected={loginMethod === 'email'} onClick={() => { setLoginMethod('email'); setError(null); }} className={`min-h-[44px] rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${loginMethod === 'email' ? 'bg-[#2B3644] text-white border border-[#3D4C5E]' : 'text-[#A7B0BC] border border-transparent'}`}><Mail className="w-3.5 h-3.5" /><span>{t('auth.emailCodeLogin')}</span></button>
+              <button type="button" role="tab" aria-selected={loginMethod === 'password'} onClick={() => { setLoginMethod('password'); setError(null); }} className={`min-h-[44px] rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${loginMethod === 'password' ? 'bg-[#2B3644] text-white border border-[#3D4C5E]' : 'text-[#A7B0BC] border border-transparent'}`}><Lock className="w-3.5 h-3.5" /><span>{t('auth.passwordLogin')}</span></button>
+            </div>
+
+            {loginMethod === 'email' ? (
+            <div className="space-y-3">
+              <div>
+                <label htmlFor="login-email" className="sr-only">{t('auth.emailLabel')}</label>
+                <div className="relative flex items-center">
+                  <input id="login-email" name="email" type="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} dir="ltr" value={email} onChange={(e) => { setEmail(e.target.value); setEmailCodeSent(false); setEmailCode(''); setEmailNotice(null); if (error) setError(null); }} placeholder={t('auth.emailPlaceholder')} disabled={isSubmitting} className="w-full min-h-[48px] ps-11 pe-4 rounded-full bg-[#131922]/75 border border-[#3D4C5E] focus:border-[#E8EAED] focus:bg-[#131922]/90 focus:outline-none text-sm text-white placeholder:text-[#A7B0BC] transition-colors text-start" />
+                  <Mail className="w-4 h-4 text-[#E8EAED] absolute start-4 pointer-events-none" />
+                </div>
+              </div>
+              {emailCodeSent && (
+              <div>
+                <label htmlFor="login-email-code" className="sr-only">{t('auth.verificationCode')}</label>
+                <div className="relative flex items-center">
+                  <input id="login-email-code" name="emailCode" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} dir="ltr" value={emailCode} onChange={(e) => { setEmailCode(e.target.value); if (error) setError(null); }} placeholder={t('auth.enterCodePlaceholder')} disabled={isSubmitting} className="w-full min-h-[48px] ps-11 pe-4 rounded-full bg-[#131922]/75 border border-[#3D4C5E] focus:border-[#E8EAED] focus:bg-[#131922]/90 focus:outline-none text-sm text-white placeholder:text-[#A7B0BC] font-mono tracking-widest text-start" />
+                  <KeyRound className="w-4 h-4 text-[#E8EAED] absolute start-4 pointer-events-none" />
+                </div>
+                <button type="button" onClick={() => void handleEmailSendCode()} disabled={emailResendIn > 0 || isSubmitting} className="mt-2 min-h-[44px] px-3 rounded-full text-xs font-semibold text-[#E8EAED] hover:text-white disabled:opacity-50 cursor-pointer">{emailResendIn > 0 ? t('auth.resendIn', { seconds: emailResendIn }) : t('auth.resendCode')}</button>
+              </div>
+              )}
+              {emailNotice && <div role="status" className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-[#131922]/90 border border-[#22C55E]/50 text-xs font-medium text-white"><CheckCircle2 className="w-4 h-4 text-[#22C55E] shrink-0" /><span>{emailNotice}</span></div>}
+            </div>
+            ) : (
             <div className="space-y-3">
               <div>
                 <label htmlFor="login-username" className="sr-only">
@@ -477,7 +687,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                       setUsername(e.target.value);
                       if (error) setError(null);
                     }}
-                    placeholder={t('auth.usernameOrGmailPlaceholder')}
+                    placeholder={t('auth.identifierPlaceholder')}
                     disabled={isSubmitting}
                     className="w-full min-h-[48px] ps-11 pe-4 rounded-full bg-[#131922]/75 border border-[#3D4C5E] focus:border-[#E8EAED] focus:bg-[#131922]/90 focus:outline-none text-sm text-white placeholder:text-[#A7B0BC] transition-colors text-start"
                   />
@@ -516,6 +726,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 </div>
               </div>
             </div>
+            )}
 
             {/* Remember me & Forgot password? on one row */}
             <div className="flex items-center justify-between gap-2 text-xs">
@@ -533,7 +744,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 <span>{t('auth.rememberMe')}</span>
               </label>
 
-              <button
+              {loginMethod === 'password' && <button
                 type="button"
                 onClick={() => {
                   setShowForgotHelp((prev) => !prev);
@@ -543,7 +754,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 className="min-h-[44px] flex items-center text-[#E8EAED] hover:text-white hover:underline underline-offset-2 font-medium cursor-pointer whitespace-nowrap"
               >
                 {t('auth.forgotPassword')}
-              </button>
+              </button>}
             </div>
 
             {showForgotHelp && (
@@ -588,7 +799,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                         void handleForgotPasswordSubmit();
                       }
                     }}
-                    placeholder={t('auth.usernameOrGmailPlaceholder')}
+                    placeholder={t('auth.identifierPlaceholder')}
                     disabled={isSubmittingForgot}
                     className="w-full min-h-[44px] ps-10 pe-3.5 rounded-full bg-[#131922] border border-[#3D4C5E] focus:border-[#E8EAED] focus:outline-none text-xs text-white placeholder:text-[#A7B0BC] transition-colors text-start"
                   />
@@ -640,9 +851,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               disabled={isSubmitting}
               className="w-full min-h-[48px] px-6 rounded-full bg-[#2B3644] hover:bg-[#364455] disabled:opacity-60 text-white border border-[#3D4C5E] text-sm font-bold shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
             >
-              <span>{isSubmitting ? t('auth.signingIn') : t('auth.loginBtn')}</span>
+              <span>{isSubmitting ? t('auth.signingIn') : loginMethod === 'email' ? (emailCodeSent ? t('auth.verifyCodeBtn') : t('auth.sendCodeBtn')) : t('auth.loginBtn')}</span>
             </button>
 
+            {SMS_SIGNUP_ENABLED && (
             <p className="text-center text-xs text-[#A7B0BC] pt-1">
               {t('auth.noAccount')}{' '}
               <button
@@ -653,6 +865,75 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 {t('auth.registerLink')}
               </button>
             </p>
+            )}
+          </form>
+        ) : otpStep ? (
+          /* SMS verification-code step (phone sign-up) */
+          <form onSubmit={handleVerifyCodeSubmit} className="px-6 pt-4 pb-6 space-y-4" noValidate>
+            <h1 className="text-2xl font-bold tracking-tight text-white text-center">
+              {t('auth.otpTitle')}
+            </h1>
+            <div className="rounded-2xl bg-[#131922]/80 border border-[#2B3644] p-3.5">
+              <p className="text-xs text-[#E8EAED] leading-relaxed">
+                {t('auth.otpBody', { phone })}
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="signup-otp" className="block text-xs font-semibold tracking-wide text-[#E8EAED] ps-1">
+                {t('auth.verificationCode')}
+              </label>
+              <div className="relative flex items-center">
+                <KeyRound className="w-4 h-4 text-[#E8EAED] absolute start-4 pointer-events-none" />
+                <input
+                  id="signup-otp"
+                  name="otpCode"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  dir="ltr"
+                  value={otpCode}
+                  onChange={(e) => {
+                    setOtpCode(e.target.value);
+                    if (otpError) setOtpError(null);
+                  }}
+                  placeholder={t('auth.enterCodePlaceholder')}
+                  disabled={isSigningUp}
+                  className="w-full min-h-[48px] ps-11 pe-4 rounded-full bg-[#131922]/75 border border-[#3D4C5E] focus:border-[#E8EAED] focus:bg-[#131922]/90 focus:outline-none text-sm text-white placeholder:text-[#A7B0BC] font-mono tracking-widest text-start"
+                />
+              </div>
+            </div>
+            {otpError && (
+              <div role="alert" className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-[#131922]/90 border border-[#3D4C5E] text-xs font-medium text-white">
+                <AlertCircle className="w-4 h-4 text-[#E8EAED] shrink-0" />
+                <span>{otpError}</span>
+              </div>
+            )}
+            <button
+              type="submit"
+              disabled={isSigningUp}
+              className="w-full min-h-[48px] px-6 rounded-full bg-[#2B3644] hover:bg-[#364455] disabled:opacity-60 text-white border border-[#3D4C5E] text-sm font-bold shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+            >
+              <span>{isSigningUp ? t('auth.creatingAccount') : t('auth.verifyAndCreateBtn')}</span>
+            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => void handleResendCode()}
+                disabled={resendIn > 0 || isSigningUp}
+                className="min-h-[44px] px-3 rounded-full bg-[#2B3644] hover:bg-[#364455] disabled:opacity-50 text-[#E8EAED] border border-[#3D4C5E] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <span>{resendIn > 0 ? t('auth.resendIn', { seconds: resendIn }) : t('auth.resendCode')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleEditSignUp}
+                className="min-h-[44px] px-3 rounded-full bg-[#2B3644] hover:bg-[#364455] text-white border border-[#3D4C5E] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <BackIcon className="w-3.5 h-3.5 shrink-0" />
+                <span>{t('auth.changeNumber')}</span>
+              </button>
+            </div>
           </form>
         ) : pendingSignup ? (
           pendingSignup.status === 'pending_approval' ? (
@@ -684,7 +965,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             </div>
           ) : (
             /* Verification-code entry step (local-only sign-up, no server) */
-            <form onSubmit={handleVerifyCodeSubmit} className="px-6 pt-4 pb-6 space-y-4" noValidate>
+            <form onSubmit={(e) => { e.preventDefault(); setVerifyNotice(t('auth.verifyLocalNotice')); }} className="px-6 pt-4 pb-6 space-y-4" noValidate>
               <h1 className="text-2xl font-bold tracking-tight text-white text-center">
                 {t('auth.verifyGmailTitle')}
               </h1>
@@ -828,25 +1109,27 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               </div>
 
               <div>
-                <label htmlFor="signup-gmail" className="sr-only">
-                  {t('auth.gmailLabel')}
+                <label htmlFor="signup-phone" className="sr-only">
+                  {t('auth.phoneLabel')}
                 </label>
                 <div className="relative flex items-center">
-                  <Mail className="w-4 h-4 text-[#E8EAED] absolute start-4 pointer-events-none" />
+                  <Phone className="w-4 h-4 text-[#E8EAED] absolute start-4 pointer-events-none" />
                   <input
-                    id="signup-gmail"
-                    name="gmail"
-                    type="email"
-                    autoComplete="email"
+                    id="signup-phone"
+                    name="phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
-                    value={gmail}
+                    dir="ltr"
+                    value={phone}
                     onChange={(e) => {
-                      setGmail(e.target.value);
+                      setPhone(e.target.value);
                       if (signupError) setSignupError(null);
                     }}
-                    placeholder={t('auth.gmailPlaceholder')}
+                    placeholder={t('auth.phonePlaceholder')}
                     className="w-full min-h-[48px] ps-11 pe-4 rounded-full bg-[#131922]/75 border border-[#3D4C5E] focus:border-[#E8EAED] focus:bg-[#131922]/90 focus:outline-none text-sm text-white placeholder:text-[#A7B0BC] font-mono transition-colors text-start"
                   />
                 </div>
@@ -904,7 +1187,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               disabled={isSigningUp}
               className="w-full min-h-[48px] px-6 rounded-full bg-[#2B3644] hover:bg-[#364455] disabled:opacity-60 text-white border border-[#3D4C5E] text-sm font-bold shadow-lg shadow-black/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
             >
-              <span>{isSigningUp ? t('auth.creatingAccount') : t('auth.createAccountBtn')}</span>
+              <span>{isSigningUp ? t('auth.sendingCode') : t('auth.sendCodeBtn')}</span>
             </button>
 
             <p className="text-center text-xs text-[#A7B0BC] pt-0.5">

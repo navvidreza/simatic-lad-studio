@@ -14,6 +14,9 @@ import { INDUSTRIAL_TEMPLATES } from '../data/templates';
 import { UpgradeScreen } from './UpgradeScreen';
 import { EXPORTS_HELP, HelpButton } from './HelpSheet';
 import { useI18n } from '../i18n/LanguageContext';
+import type { AiConstraints } from '../engine/aiConstraints';
+import { VaraAiChat } from './VaraAiChat';
+import { saveTextFile } from '../utils/saveExportFile';
 import {
   getPresetCopy,
   getTemplateCopy,
@@ -26,12 +29,14 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   Check,
   CheckCircle2,
   Code2,
   Copy,
   Crown,
   Download,
+  ExternalLink,
   FileCode2,
   FileText,
   FolderOpen,
@@ -51,9 +56,12 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  CircuitBoard,
+  Sparkles,
 } from 'lucide-react';
 
 export type MenuSection =
+  | 'ai'
   | 'stl'
   | 'rules'
   | 'templates'
@@ -86,6 +94,7 @@ interface MenuDrawerProps {
   onExportPDF: () => void;
   onExportPNG: () => void;
   onExportAWL: () => void;
+  onExportTIA: (kind: 'stl' | 'scl' | 'lad') => void;
   simSpeed: SimSpeed;
   onChangeSimSpeed: (speed: SimSpeed) => void;
   onStepScan: () => void;
@@ -97,7 +106,15 @@ interface MenuDrawerProps {
   vipStatus: VipAccessStatus;
   onOpenUpgrade: (reason?: string) => void;
   onStartTrial: () => void;
+  /** Server check (GET /api/entitlement) run before the STL copy export. */
+  onVerifyVipExport: () => Promise<'ok' | 'denied' | 'offline'>;
+  onAiCircuit: (prompt: string, constraints?: AiConstraints, context?: any, requestId?: string) => Promise<{ ok: boolean; error?: string; circuit?: any; explanation?: string; answer?: string; provider?: string; requestHash?: string; remaining?: number | null; limit?: number | null; unlimited?: boolean }>;
+  onAiFeedback?: (payload: any) => Promise<{ ok: boolean; verified?: boolean }>;
+  onLoadAiVersion: (circuit: any) => void;
   onBackToProjects?: () => void;
+  /** ESP32 lives at the very bottom of the drawer (VIP-gated by parent). */
+  onOpenHardware?: () => void;
+  hardwareLocked?: boolean;
   /** 'drawer' = side option list; 'sheet' = selected section bottom sheet. */
   view: 'drawer' | 'sheet';
   onClose: () => void;
@@ -136,6 +153,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   onExportPDF,
   onExportPNG,
   onExportAWL,
+  onExportTIA,
   simSpeed,
   onChangeSimSpeed,
   onStepScan,
@@ -147,7 +165,13 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   vipStatus,
   onOpenUpgrade,
   onStartTrial,
+  onVerifyVipExport,
+  onAiCircuit,
+  onAiFeedback,
+  onLoadAiVersion,
   onBackToProjects,
+  onOpenHardware,
+  hardwareLocked,
   view,
   onClose,
   onOpenSection,
@@ -160,6 +184,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   };
   const [copied, setCopied] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
+  const [tiaChooserOpen, setTiaChooserOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [sheetDragY, setSheetDragY] = useState(0);
   const sheetDragStartRef = useRef<number | null>(null);
@@ -199,6 +224,16 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
       onOpenUpgrade(t('app.vipStlReason'));
       return;
     }
+    // Server-verified like every VIP export: local state is display only.
+    const gate = await onVerifyVipExport();
+    if (gate === 'offline') {
+      onOpenUpgrade(t('app.exportOfflineVerify'));
+      return;
+    }
+    if (gate !== 'ok') {
+      onOpenUpgrade(t('app.vipStlReason'));
+      return;
+    }
     try {
       await navigator.clipboard.writeText(stlCode);
       setCopied(true);
@@ -207,6 +242,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
       setCopied(false);
     }
   };
+
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -230,6 +266,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   };
 
   const sectionTitleMap: Record<MenuSection, string> = {
+    ai: t('menu.tab.ai'),
     stl: t('menu.tab.stl'),
     rules: t('menu.tab.rules'),
     templates: t('menu.tab.templates'),
@@ -243,6 +280,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
 
   const menuOptions = (
     [
+      { id: 'ai', label: t('menu.tab.ai'), icon: Sparkles, vipLocked: false },
       { id: 'exports', label: t('menu.tab.exports'), icon: FileText, vipLocked: !hasVipAccess },
       {
         id: 'rules',
@@ -322,8 +360,22 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
               );
             })}
           </nav>
+          {onOpenHardware && (
+            <div className="shrink-0 px-2 pb-1 pt-1 border-t border-[#2B3644]">
+              <button
+                type="button"
+                onClick={onOpenHardware}
+                className="w-full min-h-[52px] px-3 rounded-lg bg-[#1E2733] hover:bg-[#2B3644] active:bg-[#2B3644] border border-[#2B3644] text-start flex items-center gap-3 cursor-pointer transition-colors"
+              >
+                <CircuitBoard className="w-5 h-5 shrink-0 text-[#E8EAED]" />
+                <span className="flex-1 min-w-0 text-sm font-semibold text-white truncate">{t('nav.hardware')}</span>
+                {hardwareLocked && <Lock className="w-3.5 h-3.5 shrink-0 text-[#A7B0BC]" />}
+                <ForwardIcon className="w-4 h-4 shrink-0 text-[#A7B0BC]" />
+              </button>
+            </div>
+          )}
           {onBackToProjects && (
-            <div className="shrink-0 px-2 pb-3 pt-1 border-t border-[#2B3644]">
+            <div className="shrink-0 px-2 pb-3 pt-1">
               <button
                 type="button"
                 onClick={onBackToProjects}
@@ -348,7 +400,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
         className="menu-backdrop-animate absolute inset-0 w-full h-full bg-black/55 cursor-pointer"
       />
       <div
-        className="menu-sheet-animate absolute inset-x-0 bottom-0 mx-auto w-full max-w-6xl bg-[#19212C] border-t border-[#2B3644] rounded-t-2xl shadow-2xl max-h-[78dvh] flex flex-col pb-safe"
+        className={`menu-sheet-animate absolute inset-x-0 bottom-0 mx-auto w-full max-w-6xl bg-[#19212C] border-t border-[#2B3644] rounded-t-2xl shadow-2xl flex flex-col pb-safe ${section === 'ai' ? 'h-[92dvh]' : 'max-h-[78dvh]'}`}
         style={
           sheetDragY > 0
             ? { transform: `translateY(${sheetDragY}px)`, transition: 'none' }
@@ -377,6 +429,9 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
           </div>
         </div>
       {/* Scrollable body */}
+      {section === 'ai' ? (
+        <VaraAiChat key={username} username={username} onAiCircuit={onAiCircuit} onAiFeedback={onAiFeedback} onLoadCircuit={onLoadAiVersion} onOpenEditor={onClose} />
+      ) : (
       <div className="flex-1 overflow-y-auto tia-scroll">
         <div className="w-full max-w-6xl mx-auto px-3 pb-3 pt-1">
           {section === 'upgrade' && (
@@ -475,6 +530,24 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                 </span>
               </div>
 
+              <a
+                href="https://varaholding.ir/app#tutorials"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full min-h-[60px] px-3.5 py-3 rounded-lg bg-[#19212C] hover:bg-[#212B38] border border-cyan-500/60 hover:border-cyan-400/85 shadow-[0_0_16px_-4px_rgba(6,182,212,0.45)] text-start flex items-center justify-between gap-2.5 cursor-pointer transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-8 h-8 rounded-md bg-cyan-500/15 border border-cyan-400/35 flex items-center justify-center shrink-0">
+                    <BookOpen className="w-4 h-4 text-cyan-400 shrink-0" />
+                  </span>
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="text-xs font-bold text-white">{t('menu.exportsGuideTitle')}</div>
+                    <div className="text-[11px] text-[#A7B0BC] leading-snug break-words">{t('menu.exportsGuideDesc')}</div>
+                  </div>
+                </div>
+                <ExternalLink className="w-4 h-4 text-cyan-300/85 shrink-0" />
+              </a>
+
               {hasVipAccess && importError && (
                 <p className="text-xs text-[#E8EAED] bg-[#1E2733] border border-[#3D4C5E] rounded-lg px-2.5 py-1.5 font-medium">
                   {importError}
@@ -521,6 +594,92 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   {!hasVipAccess && <Lock className="w-4 h-4 text-blue-300/85 shrink-0" />}
                 </button>
               </div>
+
+              {/* Section 1b: TIA Portal — format chooser (Ladder / SCL / STL) */}
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex items-center gap-1.5 px-0.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-teal-400 shrink-0" />
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-teal-300">
+                    {t('menu.exportsSectionTia')}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    hasVipAccess
+                      ? setTiaChooserOpen(true)
+                      : onOpenUpgrade(t('app.vipTiaReason'))
+                  }
+                  className="w-full min-h-[60px] px-3.5 py-3 rounded-lg bg-[#19212C] hover:bg-[#212B38] border border-teal-500/60 hover:border-teal-400/85 shadow-[0_0_16px_-4px_rgba(20,184,166,0.45)] text-start flex items-center justify-between gap-2.5 cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-8 h-8 rounded-md bg-teal-500/15 border border-teal-400/35 flex items-center justify-center shrink-0">
+                      <FileCode2 className="w-4 h-4 text-teal-400 shrink-0" />
+                    </span>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center flex-wrap gap-1.5">
+                        <span className="text-xs font-bold text-white">
+                          {t('menu.exportTiaChooseTitle')}
+                        </span>
+                        <span dir="ltr" className="px-1.5 py-0.5 rounded bg-teal-500/15 border border-teal-400/35 text-[10px] font-mono font-bold text-teal-300 leading-none shrink-0">
+                          .xml / .scl / .awl
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#A7B0BC] leading-snug break-words">
+                        {t('menu.exportTiaChooseDesc')}
+                      </div>
+                    </div>
+                  </div>
+                  {!hasVipAccess && <Lock className="w-4 h-4 text-teal-300/85 shrink-0" />}
+                </button>
+              </div>
+
+              {tiaChooserOpen && (
+                <div
+                  className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/60 p-3"
+                  onClick={() => setTiaChooserOpen(false)}
+                >
+                  <div
+                    className="w-full max-w-md rounded-2xl bg-[#19212C] border border-teal-500/50 p-4 space-y-2.5 shadow-2xl"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="text-sm font-bold text-white">{t('menu.tiaChooserTitle')}</div>
+                    <div className="text-[11px] text-[#A7B0BC]">{t('menu.tiaChooserSubtitle')}</div>
+                    {(
+                      [
+                        { kind: 'lad' as const, badge: '.xml', title: t('menu.exportTiaLadTitle'), desc: t('menu.exportTiaLadDesc') },
+                        { kind: 'scl' as const, badge: '.scl', title: t('menu.exportTiaSclTitle'), desc: t('menu.exportTiaSclDesc') },
+                        { kind: 'stl' as const, badge: '.awl', title: t('menu.exportTiaTitle'), desc: t('menu.exportTiaDesc') },
+                      ]
+                    ).map((opt) => (
+                      <button
+                        key={opt.kind}
+                        type="button"
+                        onClick={() => {
+                          setTiaChooserOpen(false);
+                          onExportTIA(opt.kind);
+                        }}
+                        className="w-full min-h-[56px] px-3.5 py-3 rounded-lg bg-[#131922] hover:bg-[#212B38] border border-teal-500/50 hover:border-teal-400/85 text-start cursor-pointer transition-colors"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-white">{opt.title}</span>
+                          <span dir="ltr" className="px-1.5 py-0.5 rounded bg-teal-500/15 border border-teal-400/35 text-[10px] font-mono font-bold text-teal-300 leading-none">
+                            {opt.badge}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#A7B0BC] leading-snug mt-0.5">{opt.desc}</div>
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setTiaChooserOpen(false)}
+                      className="w-full min-h-[44px] rounded-lg bg-[#212B38] hover:bg-[#2B3644] text-xs font-bold text-white cursor-pointer transition-colors"
+                    >
+                      {t('menu.tiaChooserCancel')}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Section 2: Project Backup (JSON Export / Import) — Amber/Gold accent */}
               <div className="space-y-1.5 min-w-0">
@@ -1237,6 +1396,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
 
         </div>
       </div>
+      )}
       </div>
     </div>
   );

@@ -19,7 +19,7 @@ const AUTH_SESSION_KEY = 'vara_auth_session_v1';
 const VIP_TRIAL_PREFIX = 'vara_vip_trial_v1:';
 
 export const FREE_PROJECT_LIMIT = 3;
-export const TRIAL_DURATION_DAYS = 7;
+export const TRIAL_DURATION_DAYS = 1;
 export const TRIAL_DURATION_MS = TRIAL_DURATION_DAYS * 24 * 60 * 60 * 1000;
 
 export function normalizeAccountKey(accountKey: string): string {
@@ -762,29 +762,6 @@ export function cacheServerTrial(
   } catch {
     // Ignore storage quota issues
   }
-}
-
-export function startVipTrial(
-  accountKey: string,
-  now: number = Date.now()
-): VipTrialRecord | null {
-  const normalizedKey = normalizeAccountKey(accountKey);
-  if (!normalizedKey) return null;
-  const existing = loadVipTrial(normalizedKey);
-  if (existing) {
-    // Trial is strictly one-time per account and cannot be restarted.
-    return existing;
-  }
-  const record: VipTrialRecord = {
-    startedAt: now,
-    expiresAt: now + TRIAL_DURATION_MS,
-  };
-  try {
-    localStorage.setItem(getVipTrialStorageKey(normalizedKey), JSON.stringify(record));
-  } catch {
-    // Ignore storage quota issues
-  }
-  return record;
 }
 
 export function getVipAccessStatus(

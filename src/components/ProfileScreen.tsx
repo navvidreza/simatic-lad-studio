@@ -359,7 +359,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       });
       return;
     }
-    if (!newPassword || newPassword.length < 6 || newPassword.length > 200) {
+    if (!newPassword || newPassword.length < 8 || newPassword.length > 200) {
       setPasswordFeedback({
         kind: 'err',
         text: t('profile.errNewPwdLength'),

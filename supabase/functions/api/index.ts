@@ -11310,7 +11310,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
           attemptClaimed = true;
           break;
         }
-        const fresh = await rest<EmailOtpCodeRow>(
+        const fresh: EmailOtpCodeRow[] = await rest<EmailOtpCodeRow>(
           'email_otp_codes',
           `?id=eq.${encodeURIComponent(otpRow.id)}&limit=1`
         );

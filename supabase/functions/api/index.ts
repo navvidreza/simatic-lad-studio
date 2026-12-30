@@ -11345,6 +11345,19 @@ Deno.serve(async (req: Request): Promise<Response> => {
       });
     }
 
+    // Public Android update feed: the installed app compares versionCode
+    // with its own and offers the APK (installed over the existing app).
+    if (req.method === 'GET' && route === '/app/android/latest') {
+      return jsonResponse(req, 200, {
+        ok: true,
+        versionCode: 68,
+        versionName: '1.5.1',
+        apkUrl: 'https://varaholding.ir/app/SIMATIC-LAD-Studio-Mobile-v1.5.1.apk',
+        notesFa: 'ورود با کد ایمیل، آزمایش رایگان ۱ روزه و امکان گذاشتن رمز با کد ایمیل.',
+        notesEn: 'Email-code sign-in, 1-day free trial, and setting a password with an email code.',
+      }, noStore);
+    }
+
     if (req.method === 'POST' && route === '/auth/signup') {
       if (await rlDbBlocked(`signup:${getClientIp(req)}`, 10)) return jsonResponse(req,429,{error:'Too many sign-up attempts. Please try again later.'},noStore);
       await rlDbHit(`signup:${getClientIp(req)}`, 60*60*1000);
@@ -12414,8 +12427,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
       const body = await readJsonBody(req);
       const currentPassword = typeof body?.currentPassword === 'string' ? body.currentPassword : '';
+      const emailCodeRaw = typeof body?.emailCode === 'string' ? body.emailCode : '';
       const newPassword = typeof body?.newPassword === 'string' ? body.newPassword : '';
-      if (!currentPassword || currentPassword.length > 200) {
+      if ((!currentPassword && !emailCodeRaw) || currentPassword.length > 200) {
         return jsonResponse(req, 400, { error: 'Please enter your current password.' }, noStore);
       }
       if (!newPassword || newPassword.length < 8 || newPassword.length > 200) {
@@ -12428,6 +12442,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
           'builtin_admin_overrides',
           `?builtin_key=eq.${encodeURIComponent(builtinKey)}&limit=1`
         );
+        if (!currentPassword) {
+          return jsonResponse(req, 400, { error: 'Please enter your current password.' }, noStore);
+        }
         const resolved = resolveBuiltinAccount(builtinKey, overrides);
         const currentDerived = scryptHash(currentPassword, resolved.salt);
         const currentExpected = Buffer.from(resolved.hashHex, 'hex');
@@ -12481,18 +12498,133 @@ Deno.serve(async (req: Request): Promise<Response> => {
         return jsonResponse(req, 401, { error: 'Session expired' }, noStore);
       }
 
-      const currentDerived = scryptHash(currentPassword, user.salt);
-      const currentExpected = Buffer.from(user.hash_hex, 'hex');
-      if (
-        currentDerived.length !== currentExpected.length ||
-        !crypto.timingSafeEqual(currentDerived, currentExpected)
-      ) {
-        return jsonResponse(
-          req,
-          401,
-          { error: 'Current password is incorrect.', errorCode: 'wrong_password' },
-          noStore
+      if (emailCodeRaw) {
+        // Users who signed in with an email code may have no known password:
+        // a fresh code sent to the account email authorizes setting one.
+        const email = normalizeOtpEmail(user.gmail);
+        const code = normalizeOtpCode(emailCodeRaw);
+        if (!email || !code) {
+          return jsonResponse(
+            req,
+            400,
+            { ok: false, error: 'Please enter the 6-digit code.', errorCode: 'invalid_code_format' },
+            noStore
+          );
+        }
+        const now = Date.now();
+        const rows = await rest<EmailOtpCodeRow>(
+          'email_otp_codes',
+          `?email=eq.${encodeURIComponent(email)}&used_at=is.null&order=created_at.desc&limit=1`
         );
+        let otpRow: EmailOtpCodeRow | null = rows[0] ?? null;
+        if (!otpRow || Number(otpRow.expires_at) <= now) {
+          return jsonResponse(
+            req,
+            401,
+            { ok: false, error: 'That code is invalid or expired. Try again or request a new code.', errorCode: 'invalid_code' },
+            noStore
+          );
+        }
+        if (Number(otpRow.attempts || 0) >= EMAIL_OTP_MAX_ATTEMPTS) {
+          return jsonResponse(
+            req,
+            429,
+            { ok: false, error: 'Too many incorrect attempts. Please request a new code.', errorCode: 'too_many_attempts', attemptsRemaining: 0 },
+            noStore
+          );
+        }
+        let attemptClaimed = false;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          if (!otpRow) break;
+          const currentAttempts = Number(otpRow.attempts || 0);
+          if (currentAttempts >= EMAIL_OTP_MAX_ATTEMPTS || Number(otpRow.expires_at) <= now) break;
+          const patched = await rest<EmailOtpCodeRow>(
+            'email_otp_codes',
+            `?id=eq.${encodeURIComponent(otpRow.id)}&used_at=is.null&attempts=eq.${currentAttempts}&expires_at=gt.${now}`,
+            { method: 'PATCH', body: JSON.stringify({ attempts: currentAttempts + 1 }) }
+          );
+          if (patched[0]) {
+            otpRow = patched[0];
+            attemptClaimed = true;
+            break;
+          }
+          const fresh: EmailOtpCodeRow[] = await rest<EmailOtpCodeRow>(
+            'email_otp_codes',
+            `?id=eq.${encodeURIComponent(otpRow.id)}&limit=1`
+          );
+          if (!fresh[0] || fresh[0].used_at != null) {
+            otpRow = null;
+            break;
+          }
+          otpRow = fresh[0];
+        }
+        if (!attemptClaimed || !otpRow) {
+          return jsonResponse(
+            req,
+            401,
+            { ok: false, error: 'That code is invalid or expired. Try again or request a new code.', errorCode: 'invalid_code' },
+            noStore
+          );
+        }
+        const attemptsNow = Number(otpRow.attempts || 0);
+        const remainingAfterThis = Math.max(0, EMAIL_OTP_MAX_ATTEMPTS - attemptsNow);
+        const candidateHash = emailOtpHash(email, code, otpPepper());
+        if (!safeHexEqual(candidateHash, String(otpRow.code_hash || ''))) {
+          const exhausted = attemptsNow >= EMAIL_OTP_MAX_ATTEMPTS;
+          if (exhausted) {
+            try {
+              await rest('email_otp_codes', `?id=eq.${encodeURIComponent(otpRow.id)}&used_at=is.null`, {
+                method: 'PATCH',
+                headers: { Prefer: 'return=minimal' },
+                body: JSON.stringify({ used_at: now }),
+              });
+            } catch { /* best effort invalidation */ }
+            return jsonResponse(
+              req,
+              429,
+              { ok: false, error: 'Too many incorrect attempts. Please request a new code.', errorCode: 'too_many_attempts', attemptsRemaining: 0 },
+              noStore
+            );
+          }
+          return jsonResponse(
+            req,
+            401,
+            {
+              ok: false,
+              error: 'That code is invalid or expired. Try again or request a new code.',
+              errorCode: 'invalid_code',
+              attemptsRemaining: remainingAfterThis,
+            },
+            noStore
+          );
+        }
+        const consumed = await rest<EmailOtpCodeRow>(
+          'email_otp_codes',
+          `?id=eq.${encodeURIComponent(otpRow.id)}&used_at=is.null&attempts=lte.${EMAIL_OTP_MAX_ATTEMPTS}&expires_at=gt.${now}`,
+          { method: 'PATCH', body: JSON.stringify({ used_at: now }) }
+        );
+        if (!consumed[0]) {
+          return jsonResponse(
+            req,
+            401,
+            { ok: false, error: 'That code is invalid or expired. Try again or request a new code.', errorCode: 'invalid_code' },
+            noStore
+          );
+        }
+      } else {
+        const currentDerived = scryptHash(currentPassword, user.salt);
+        const currentExpected = Buffer.from(user.hash_hex, 'hex');
+        if (
+          currentDerived.length !== currentExpected.length ||
+          !crypto.timingSafeEqual(currentDerived, currentExpected)
+        ) {
+          return jsonResponse(
+            req,
+            401,
+            { error: 'Current password is incorrect.', errorCode: 'wrong_password' },
+            noStore
+          );
+        }
       }
 
       const newSalt = crypto.randomBytes(16).toString('hex');

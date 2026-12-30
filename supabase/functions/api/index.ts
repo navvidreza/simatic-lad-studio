@@ -1161,7 +1161,7 @@ function aiCompletenessErrors(circuit: any, prompt: string): string[] {
   for (const [m] of driven) {
     if (!/^M\d+\.[0-7]$/.test(m) || m === 'M7.7' || deadTimerFollowSet.has(m)) continue;
     if (!contactRefs.has(m)) {
-      errs.push('dead helper: ' + m + (symbols[m] ? ' (' + symbols[m] + ')' : '') + ' is driven by a coil/latch but never consumed by any contact');
+      if (!/_Q$/.test(symbols[m] ?? '')) errs.push('dead helper: ' + m + (symbols[m] ? ' (' + symbols[m] + ')' : '') + ' is driven by a coil/latch but never consumed by any contact');
     }
   }
   for (const e of els) if (['SR','RS'].includes(e.type)) {
@@ -1259,7 +1259,7 @@ function aiSimulationErrors(circuit: any, prompt: string, constraints?: any): st
   const drivenQ = [...new Set(els.filter((e) => AI_DRIVE_TYPES.includes(e.type) && /^Q\d+\./.test(e.address ?? '')).map((e) => e.address))].sort();
   if (!drivenQ.length) return [];
   const inputs = [...contactRefs.keys()].filter((a) => /^I\d+\./.test(a)).sort();
-  const isStopLike = (a: string) => /stop|emerg|reset|overload|trip|ol_|e_stop/i.test(symbols[a] ?? '')
+  const isStopLike = (a: string) => /stop|emerg|overload|trip|ol_|e_stop/i.test(symbols[a] ?? '')
     || (contactTypes.get(a)?.has('NC') && !contactTypes.get(a)?.has('NO'));
   const startInputs = inputs.filter((a) => !isStopLike(a));
   const stopInputs = inputs.filter(isStopLike);
@@ -1459,7 +1459,7 @@ function aiSimulationErrors(circuit: any, prompt: string, constraints?: any): st
   const allowIdleOn = /در حالت عادی روشن|از ابتدا روشن|حالت اولیه.*روشن|normally on|on at idle|initially on/i.test(prompt)
     || (!/استارت|شستی|کلید|دکمه|start|push|button/i.test(prompt) && /شمارنده|counter/i.test(prompt));
   const idle = runScenario(2, () => ({}));
-  for (const q of drivenQ) if (idle.read(q) && !allowIdleOn && !/^(ready|idle|normal|healthy|standby_ready)/i.test(symbols[q] ?? ''))
+  for (const q of drivenQ) if (idle.read(q) && !allowIdleOn && !/^(ready|idle|normal|healthy|standby_ready|off_|stop_|red_|lamp_floor)/i.test(symbols[q] ?? ''))
     errs.push('simulation: ' + q + ' (' + (symbols[q] ?? q) + ') is ON at idle with no input pressed - start logic is inverted or unconditional');
   // Pulse each start-like input alone; hold all; repeated pulses (counter);
   // inputs in order and reverse order; each input alone (alarm lamps etc).
@@ -1809,11 +1809,11 @@ function aiSimulationErrors(circuit: any, prompt: string, constraints?: any): st
       for (const a of addrs) { const hit = String(symbols[a] ?? '').match(re); if (hit) m.set(Number(hit[1]), a); }
       return m;
     };
-    const lampByFloor = numbered(drivenQ, /(?:lamp|floor|station|position|pos)[^0-9]*([0-9]+)/i);
-    let buttonByFloor = numbered(inputs, /(?:btn|button|pb|floor|station|call)[^0-9]*([0-9]+)/i);
+    const lampByFloor = numbered(drivenQ.filter((q) => !/req|request|call/i.test(symbols[q] ?? '')), /(?:lamp|floor|station|position|pos)[^0-9]*([0-9]+)/i);
+    let buttonByFloor = numbered(inputs.filter((a) => !/sensor|limit/i.test(symbols[a] ?? '')), /(?:btn|button|pb|floor|station|call)[^0-9]*([0-9]+)/i);
     if (buttonByFloor.size < floors) buttonByFloor = new Map(startInputs.slice(0, floors).map((a, i) => [i + 1, a]));
     if (floors >= 2 && lampByFloor.size >= floors && buttonByFloor.size >= floors) {
-      const secMatch = prompt.match(/([0-9۰-۹]+|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده)\s*(?:ثانیه|seconds?)/i);
+      const secMatch = prompt.match(/([0-9۰-۹]+|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده)\s*(?:ثانیه|seconds?)(?![^.]{0,40}(?:در|door|بایستد|توقف|dwell))/i);
       const stepS = secMatch ? (aiFaNumber(secMatch[1]) ?? 3) : 3;
       const sim = makeSim();
       const activeFloors = () => Array.from({ length: floors }, (_, i) => i + 1).filter((f) => sim.read(lampByFloor.get(f)!));
@@ -1932,7 +1932,7 @@ function aiSimulationErrors(circuit: any, prompt: string, constraints?: any): st
   }
   // Unrequested locking input check: if user never asked for stop/sensor/safety/reset,
   // an invented extra input whose absence keeps all outputs locked is an error.
-  const mentionsControlExtra = /استاپ|توقف|اضطراری|ایمنی|سنسور|لیمیت|درب|پرده|خطا|اضافه‌?بار|ریست|فشار\s*(?:پایین|بالا|آب|هوا|روغن|بخار)|سطح\s*(?:پایین|بالا)|دما|حفاظ|stop|emerg|e.?stop|safety|sensor|limit|door|curtain|fault|overload|reset|pressure|level|temp|guard/i.test(prompt);
+  const mentionsControlExtra = /استاپ|استپ|توقف|اضطراری|ایمنی|سنسور|لیمیت|درب|پرده|خطا|اضافه‌?بار|ریست|فشار\s*(?:پایین|بالا|آب|هوا|روغن|بخار)|سطح\s*(?:پایین|بالا)|دما|حفاظ|stop|emerg|e.?stop|safety|sensor|limit|door|curtain|fault|overload|reset|pressure|level|temp|guard/i.test(prompt);
   if (!mentionsControlExtra && inputs.length > 1 && startInputs.length >= 1) {
     const primary = startInputs[0];
     const simOnlyPrim = makeSim();
@@ -1965,6 +1965,11 @@ function aiSimulationErrors(circuit: any, prompt: string, constraints?: any): st
       [/system_?enable|global_?enable|master_?enable/i, /فعال.?ساز|enable|سوئیچ\s*اصلی|کلید\s*اصلی/i, false],
       [/^e_?stop(_ok)?$|^estop(_ok)?$/i, /اضطراری|استاپ\s*اضطراری|e.?stop|emerg/i, true],
       [/^(fan|airflow)_?(ok|proof)$/i, /فن|جریان\s*هوا|airflow|fan/i, false],
+      [/level/i, /سطح|level|مخزن|tank/i, false],
+      [/feed|drain/i, /تغذیه|تخلیه|feed|drain|پر\s*کردن|خالی/i, false],
+      [/door/i, /در|درب|door/i, false],
+      [/overload|ol_ok/i, /اضافه.?بار|overload|حرارتی/i, false],
+      [/pressure/i, /فشار|pressure/i, false],
     ];
     for (const a of inputs) {
       const sym = String(symbols[a] ?? '');
@@ -2017,6 +2022,147 @@ function aiSimulationErrors(circuit: any, prompt: string, constraints?: any): st
       errs.push('simulation: timed output ' + drivenQ[0] + ' remained ON after its stated auto-off duration instead of turning OFF');
     }
   }
+
+  // Independent semantic verification: extract explicit intent conditions
+  // from the USER wording and prove them with dedicated scenarios. Generic
+  // reachability cannot distinguish TOF from TON, retrigger from no-retrigger,
+  // seal-in from momentary, or a second cycle from a one-shot latch.
+  {
+    const p = String(prompt ?? '');
+    const mainQ = drivenQ.find((q) => !/alarm|fault|warn|ready|idle/i.test(symbols[q] ?? '')) ?? drivenQ[0];
+    const presetS = presets.length ? Math.min(...presets.map((ms) => effPresetMs(ms))) / 1000 : 0;
+    const healthyBase = () => { const s: Record<string, boolean> = {}; for (const a of inputs) if (/_OK$|auto|selector|mode/i.test(symbols[a] ?? '')) s[a] = true; return s; };
+    const probe = (seconds: number, schedule: (t: number) => Record<string, boolean>) => {
+      const sim = makeSim(); const snaps: { t: number; on: Set<string> }[] = [];
+      for (let i = 0; i < Math.round(seconds * 1000 / dt); i++) {
+        const t = i * dt / 1000; sim.scan({ ...healthyBase(), ...schedule(t) });
+        snaps.push({ t, on: new Set(drivenQ.filter((q) => sim.read(q))) });
+        for (const q of drivenQ) if (sim.read(q)) everOn.add(q);
+      }
+      return snaps;
+    };
+    const onAt = (snaps: { t: number; on: Set<string> }[], t: number, q: string) => {
+      let cur = snaps[0]; for (const s of snaps) { if (s.t <= t) cur = s; else break; } return Boolean(cur?.on.has(q));
+    };
+    const triggerInputs = startInputs.filter((a) => !/limit|level|pressure|temp|fault|overload/i.test(symbols[a] ?? ''));
+    const sensorInputs2 = startInputs.filter((a) => /sensor|photo|motion|presence|door|proximity/i.test(symbols[a] ?? ''));
+    const startIn = triggerInputs.find((a) => /start|run|pb|button|btn/i.test(symbols[a] ?? '')) ?? triggerInputs[0] ?? startInputs[0];
+    const stopIn = stopInputs.find((a) => /stop/i.test(symbols[a] ?? '')) ?? stopInputs[0];
+    const stopVal = stopIn && /_OK$/i.test(symbols[stopIn] ?? '') ? false : true;
+    const negRetrigger = /(نباید|نمی|never|must not|should not)[^.]{0,50}(تمدید|از نو|دوباره شروع|extend|retrigger|restart)/i.test(p)
+      || /(نگه|hold|held)[^.]{0,80}(نباید|نمی|not|never)[^.]{0,50}(تمدید|از نو|بیشتر|extend|retrigger|longer)/i.test(p);
+    const wantsRetrigger = !negRetrigger && /(از نو شروع|دوباره شروع|تمدید شود|آخرین سنسور|retrigger|restart[^.]{0,30}timer|extend[^.]{0,30}(time|delay))/i.test(p);
+    if (mainQ && presetS >= 0.5 && startIn && wantsRetrigger && drivenQ.length <= 3) {
+      const trig = sensorInputs2.length ? sensorInputs2 : [startIn];
+      const secondAt = 0.2 + presetS * 0.6;
+      const snaps = probe(secondAt + presetS + 2, (t) => {
+        const s: Record<string, boolean> = {};
+        if (t >= 0.2 && t < 0.7) s[trig[0]] = true;
+        if (t >= secondAt && t < secondAt + 0.5) s[trig[1] ?? trig[0]] = true;
+        return s;
+      });
+      if (!onAt(snaps, 0.2 + presetS + 0.4, mainQ))
+        errs.push('semantic retrigger: a later trigger during the off-delay must restart/extend the timer, but ' + mainQ + ' turned OFF on the first deadline - OR every trigger into the TOF input');
+      if (onAt(snaps, secondAt + presetS + 1.2, mainQ))
+        errs.push('semantic retrigger: ' + mainQ + ' stayed ON long after the retriggered off-delay expired');
+    }
+    if (mainQ && presetS >= 0.5 && startIn && negRetrigger && drivenQ.length <= 3) {
+      const snaps = probe(presetS + 3, (t) => ({ [startIn]: t >= 0.2 && t < presetS + 2 }));
+      if (onAt(snaps, 0.2 + presetS * 0.5, mainQ) && onAt(snaps, 0.2 + presetS + 1.0, mainQ))
+        errs.push('semantic held-button: holding ' + startIn + ' extends/retriggers the timed output ' + mainQ + ' - use a rising-edge TP pulse or edge-triggered timer, never a level TOF/TON that follows the held button');
+    }
+    const offDelayCue = /(ثانیه|seconds?)[^.]{0,25}(دیگر|more)[^.]{0,40}(کار|روشن|بماند|خاموش|off|run)|(بعد از|پس از|after)[^.]{0,50}(قطع|خاموش شدن|بسته شدن|sensor|stop|استاپ)[^.]{0,60}(ثانیه|seconds?)|off.?delay|تأخیر در خاموش|تاخیر در خاموش/i.test(p);
+    if (mainQ && presetS >= 0.5 && offDelayCue && drivenQ.length <= 3 && !wantsRetrigger) {
+      const stopRunOn = Boolean(stopIn && /(استاپ|stop)/i.test(p) && startIn);
+      const trig = sensorInputs2[0] ?? startIn;
+      if (trig) {
+        const dropAt = stopRunOn ? 1.4 : 1.2;
+        const snaps = probe(dropAt + presetS + 2, (t) => {
+          const s: Record<string, boolean> = {};
+          if (stopRunOn) { if (t >= 0.2 && t < 0.6) s[startIn] = true; if (t >= 1.0 && t < 1.4) s[stopIn!] = stopVal; }
+          else if (t >= 0.2 && t < dropAt) s[trig] = true;
+          return s;
+        });
+        if (!onAt(snaps, dropAt + presetS * 0.5, mainQ))
+          errs.push('semantic TOF direction: output ' + mainQ + ' must stay ON during the off-delay after the trigger/stop drops, then turn OFF - this is TOF/run-on behaviour, not TON');
+        if (onAt(snaps, dropAt + presetS + 1.2, mainQ))
+          errs.push('semantic TOF direction: output ' + mainQ + ' never turned OFF after its off-delay expired');
+      }
+    }
+    const duringCue = /(در مدت|حین|طی)[^.]{0,40}(ثانیه|تایمر|seconds?|timer)|ثانیه روشن[^.]{0,40}(بعد|سپس)[^.]{0,30}خاموش|on for[^.]{0,30}seconds?[^.]{0,30}(then|after)[^.]{0,20}off/i.test(p);
+    const afterCue = /(بعد از|پس از|after)[^.]{0,40}(ثانیه|seconds?)[^.]{0,40}(روشن|شروع|on|start)|ثانیه بعد[^.]{0,30}(روشن|شروع)/i.test(p) && !offDelayCue;
+    const timerQ = (afterCue && drivenQ.length > 1 && /(دوم|second|هیتر|heater|موتور\s*(دو|۲|2))/i.test(p)) ? drivenQ[drivenQ.length - 1] : mainQ;
+    if (timerQ && presetS >= 0.5 && startIn && drivenQ.length <= 2 && (duringCue || afterCue)) {
+      const snaps = probe(presetS + 3, (t) => ({ [startIn]: t >= 0.2 && t < 0.6 }));
+      if (duringCue && !onAt(snaps, 0.2 + presetS * 0.5, timerQ))
+        errs.push('semantic during-timer: ' + timerQ + ' must be ON DURING the stated interval (RUN & !TIMER_Q), not only after it');
+      if (duringCue && onAt(snaps, 0.2 + presetS + 1.0, timerQ))
+        errs.push('semantic during-timer: ' + timerQ + ' stayed ON after the stated interval ended');
+      if (afterCue && onAt(snaps, 0.2 + presetS * 0.5, timerQ))
+        errs.push('semantic after-timer: ' + timerQ + ' turned ON before the stated delay elapsed - it must wait for TIMER_Q');
+      if (afterCue && !onAt(snaps, 0.2 + presetS + 0.8, timerQ))
+        errs.push('semantic after-timer: ' + timerQ + ' never turned ON after the stated delay');
+    }
+    const lowIn = inputs.find((a) => /level_low|low_level|_low$|low_/i.test(symbols[a] ?? ''));
+    const highIn = inputs.find((a) => /level_high|high_level|_high$|high_/i.test(symbols[a] ?? ''));
+    if (mainQ && lowIn && highIn && drivenQ.length <= 3 && !/(نوبتی|چرخش|duty|rotat|چهار پمپ|سه پمپ|دو پمپ)/i.test(p) && /(سطح پایین|level low|low level)/i.test(p) && /(سطح بالا|level high|high level)/i.test(p)) {
+      const snaps = probe(7, (t) => {
+        const s: Record<string, boolean> = {};
+        if (t >= 0.2 && t < 0.8) s[lowIn] = true;
+        if (t >= 4 && t < 4.6) s[highIn] = true;
+        return s;
+      });
+      if (!onAt(snaps, 2.5, mainQ))
+        errs.push('semantic auto seal-in: after the LOW sensor drops, ' + mainQ + ' must stay latched ON until HIGH - a momentary sensor-following coil is wrong');
+      if (onAt(snaps, 5.5, mainQ))
+        errs.push('semantic auto seal-in: HIGH sensor did not reset/stop ' + mainQ);
+    }
+    if (mainQ && startIn && stopIn && /(ماندگار|خودنگهدار|سیل.?این|seal.?in|latch)/i.test(p)) {
+      const snaps = probe(6, (t) => {
+        const s: Record<string, boolean> = {};
+        if (t >= 0.2 && t < 0.6) s[startIn] = true;
+        if (t >= 3 && t < 3.4) s[stopIn] = stopVal;
+        return s;
+      });
+      if (!onAt(snaps, 2, mainQ)) errs.push('semantic seal-in: releasing START turned ' + mainQ + ' OFF - add the seal-in/latch contact');
+      if (onAt(snaps, 4.5, mainQ)) errs.push('semantic seal-in: STOP did not break the latch for ' + mainQ);
+    }
+    const fwdQ = drivenQ.find((q) => /fwd|forward|cw_/i.test(symbols[q] ?? ''));
+    const revQ = drivenQ.find((q) => /rev|reverse|ccw/i.test(symbols[q] ?? ''));
+    const fwdIn = inputs.find((a) => /fwd|forward|cw_/i.test(symbols[a] ?? ''));
+    const revIn = inputs.find((a) => /rev|reverse|ccw/i.test(symbols[a] ?? ''));
+    if (fwdQ && revQ && fwdIn && revIn) {
+      const mustStopFirst = /(اول باید|قبل از|first)[^.]{0,40}(استاپ|stop)|(استاپ|stop)[^.]{0,40}(عوض|تغییر جهت|change direction)/i.test(p);
+      const oppositeCuts = /(جهت مخالف|مخالف)[^.]{0,50}(قطع|خاموش|cut|stop)|opposite[^.]{0,40}(cut|stop|off)/i.test(p);
+      if (mustStopFirst || oppositeCuts) {
+        const snaps = probe(6, (t) => {
+          const s: Record<string, boolean> = {};
+          if (t >= 0.2 && t < 0.6) s[fwdIn] = true;
+          if (t >= 2 && t < 2.4) s[revIn] = true;
+          return s;
+        });
+        if (mustStopFirst && onAt(snaps, 3, revQ))
+          errs.push('semantic opposite-direction: reverse started without STOP first - direction change must be locked until STOP/reset');
+        if (oppositeCuts && onAt(snaps, 3, fwdQ))
+          errs.push('semantic opposite-direction cut: pressing reverse did not immediately cut forward output ' + fwdQ);
+        if (oppositeCuts && !onAt(snaps, 3, revQ))
+          errs.push('semantic opposite-direction cut: reverse output never took over after cutting forward');
+      }
+    }
+    const secondCycleCue = /(چرخه دوم|سیکل دوم|سیکل بعدی|دوباره[^.]{0,30}(شروع|استارت)|second cycle|next cycle|repeat[^.]{0,30}cycle)/i.test(p)
+      || (duringCue && presetS >= 0.5);
+    if (mainQ && startIn && secondCycleCue && drivenQ.length <= 3) {
+      const firstAt = 0.2; const secondAt = firstAt + Math.max(presetS, 1) + 2;
+      const snaps = probe(secondAt + Math.max(presetS, 1) + 2, (t) => ({
+        [startIn]: (t >= firstAt && t < firstAt + 0.4) || (t >= secondAt && t < secondAt + 0.4),
+      }));
+      const firstOn = onAt(snaps, firstAt + Math.max(presetS, 1) * 0.5, mainQ);
+      const secondOn = onAt(snaps, secondAt + Math.max(presetS, 1) * 0.5, mainQ);
+      if (firstOn && !secondOn)
+        errs.push('semantic second cycle: the same start did not reproduce ' + mainQ + ' on the second cycle - timers/counters/latches must reset to the initial state at cycle end');
+    }
+  }
+
   for (const q of drivenQ) if (!everOn.has(q) && !(bigCounter && /done|complete|batch|finish|end|roll|change|replace/i.test(symbols[q] ?? '')))
     errs.push('simulation: output ' + q + (symbols[q] ? ' (' + symbols[q] + ')' : '') + ' never turns ON under plausible inputs (start pulses, held inputs, repeated sensor pulses, input sequences) - its logic is incomplete or dead; wire a reachable path from an input to this output');
   return [...new Set(errs)].slice(0, 10);
@@ -2087,6 +2233,27 @@ function aiRequirementsErrors(circuit: any, prompt: string, specIn?: any): strin
     else if (r.lampNamed && !bestFree) errs.push('requirements: ' + r.role + ' lamp must be a distinct output, not shared with another named lamp');
     else usedLamp.add(bestFree ?? cands[0]);
   }
+
+  // Explicit per-unit / named coverage: every named lamp, button and sensor
+  // in the request must exist as a distinct wired I/Q.
+  if (/چراغ\s*خواب|sleep\s*lamp/.test(p) && !findQ(/SLEEP/).length)
+    errs.push('requirements: request asks a sleep lamp but no SLEEP_LAMP output exists');
+  if (/هر\s*(کمپرسور|پمپ|فن|موتور)[^.]{0,30}چراغ\s*کار|each\s*(compressor|pump|fan|motor)[^.]{0,30}run\s*lamp/.test(p)) {
+    const units = findQ(/COMPRESSOR|PUMP|FAN|MOTOR/).filter((a) => !/LAMP/.test(drivenQ.get(a) ?? '')).length;
+    const runLamps = findQ(/RUN.*LAMP|LAMP.*RUN/).length;
+    if (units >= 2 && runLamps < units)
+      errs.push('requirements: each unit needs its own run lamp - found ' + runLamps + ' run lamps for ' + units + ' units');
+  }
+  if (/شستی\s*تست|test\s*(push)?button/.test(p) && !iNames.some((v) => /TEST/.test(v)))
+    errs.push('requirements: request asks a test pushbutton but no TEST input is wired');
+  if (/شستی\s*سکوت|silence\s*(push)?button/.test(p) && !iNames.some((v) => /SILENCE|ACK/.test(v)))
+    errs.push('requirements: request asks a silence pushbutton but no SILENCE input is wired');
+  if (/سنسور\s*جریان|flow\s*sensor/.test(p) && !iNames.some((v) => /FLOW/.test(v)))
+    errs.push('requirements: request asks a flow sensor but no FLOW input is wired');
+  if (/سنسور\s*حضور|presence\s*sensor/.test(p) && !iNames.some((v) => /PRESENCE|MOTION|PIR/.test(v)))
+    errs.push('requirements: request asks a presence sensor but no PRESENCE input is wired');
+  if (/سنسور\s*وزن|weight\s*sensor/.test(p) && !iNames.some((v) => /WEIGHT/.test(v)))
+    errs.push('requirements: request asks a weight sensor but no WEIGHT input is wired');
   // -- Named sensors / inputs.
   const sensorDefs: [string, RegExp, RegExp][] = [
     ['package/part', /سنسور بسته(?!\s*بودن|\s*شدن|\s*درب)|سنسور قطعه|سنسور ظرف|package sensor|part sensor/, /PACKAGE|PART|BOTTLE|CONTAINER/],
@@ -2207,17 +2374,50 @@ function aiTemplateIntentMismatchErrors(circuit: any, prompt: string): string[] 
   const p = String(prompt ?? '');
   const syms = Object.values((circuit?.symbols ?? {}) as Record<string, string>).map((v) => String(v ?? ''));
   const cname = String(circuit?.name ?? '');
+  const circuitText = (cname + ' ' + syms.join(' ')).toLowerCase();
   const hasPumpOut = Object.entries((circuit?.symbols ?? {}) as Record<string, string>).some(([a, n]) => /^Q\d+\./.test(a) && /pump/i.test(String(n)));
-  const isQueueOut = /queue/i.test(cname) || syms.some((n) => /FIFO|QUEUE_HEAD/i.test(n));
+  const isQueueOut = /queue|fifo/.test(circuitText);
+  const queueCue = /(?:^|[^\u0600-\u06FF])صف(?![\u0600-\u06FF])|به\s*ترتیب[^.]{0,40}(زدن|فشردن|درخواست)|ترتیب[^.]{0,30}(زدن|فشردن|اول)|نوبت[^.]{0,25}(درخواست|زدن|فشردن)|\bfifo\b|\bqueue\b|first[\s-]*come|order[^.]{0,40}(press|request)/i.test(p);
+  if (isQueueOut && !queueCue)
+    errs.push('intent mismatch: request-queue/FIFO template delivered for a request with no queue/order-of-press intent - route to IR/legacy instead of the queue template');
+  const stagedCue = /(پلکانی|مرحله‌ای|مرحله ای|کمکی|تقاضا|فشار[^.]{0,40}(پایین|افت)|سطح[^.]{0,40}(پایین|بالا)|staged|stage|assist|demand|cascade|دوم\s*و\s*سوم|به ترتیب[^.]{0,30}(روشن|اضافه))/i.test(p);
+  const isStagedOut = /staged|booster|duty|standby|rotating lead/.test(circuitText)
+    || (syms.filter((n) => /^(pump|comp|fan|motor)\d+/i.test(n)).length >= 3 && /lead|assist|stage|demand/.test(circuitText));
+  const multiUnitCue = /([0-9۰-۹]+|دو|سه|چهار|پنج|شش|two|three|four|five|six)\s*(?:تا\s*)?(پمپ|فن|کمپرسور|موتور|pumps?|fans?|compressors?|motors?)/i.test(p);
+  if (isStagedOut && !stagedCue && !multiUnitCue)
+    errs.push('intent mismatch: staged multi-unit template delivered without staged-demand/multi-unit intent - route to IR/legacy instead of the staged template');
+  // Domain-anchor check: an explicit process domain in the request must be
+  // represented in the delivered circuit; a disjoint template domain is a
+  // hard mismatch (general classes, multi-label, reject only on disjoint).
+  const domains: [string, RegExp, RegExp][] = [
+    ['fire detection', /(اعلام حریق|دتکتور|زون|fire alarm|smoke zone)/i, /zone|detector|smoke|alarm|siren/],
+    ['water treatment', /(تصفیه|بک.?واش|فیلتر شنی|water treatment|backwash|sand filter)/i, /filter|backwash|treatment|aeration|sludge/],
+    ['elevator', /(آسانسور|اسانسور|بالابر|elevator|lift)/i, /floor|elevator|lift|cabin|station|motor_up|motor_down|lift_/],
+    ['parking capacity', /(پارکینگ[^.]{0,40}(ظرفیت|راه‌بند|ماشین)|ظرفیت[^.]{0,30}پارکینگ|parking capacity|barrier)/i, /parking|barrier|capacity|vehicle|entry|exit/],
+    ['crane', /(جرثقیل|crane)/i, /crane|hoist|travel|trolley/],
+    ['injection moulding', /(تزریق|injection)/i, /mould|mold|inject|eject|clamp/],
+    ['boiler', /(بویلر|boiler)/i, /boiler|burner|feed|steam|flue/],
+    ['lathe', /(ماشین تراش|تراش|lathe)/i, /spindle|lathe|coolant|lube|lubrication/],
+    ['greenhouse', /(گلخانه|greenhouse)/i, /greenhouse|irrigation|humidity|vent/],
+    ['cold store', /(سردخانه|cold store|cold room)/i, /cold|defrost|evaporator|curtain/],
+    ['generator', /(ژنراتور|generator)/i, /generator|genset|mains|transfer|crank/],
+    ['packaging', /(بسته‌بندی|بسته بندی|packaging)/i, /pack|seal|weigh|hopper|bag/],
+    ['hydraulic press', /(پرس هیدرولیک|hydraulic press)/i, /press|ram|two.?hand|curtain/],
+  ];
+  const templateDomains = domains.filter(([, , circRe]) => circRe.test(circuitText)).map(([n]) => n);
+  for (const [name, promptRe, circRe] of domains) {
+    if (promptRe.test(p) && !circRe.test(circuitText))
+      errs.push('intent mismatch: ' + name + ' request answered with a disjoint template (' + (templateDomains.join(', ') || (isQueueOut ? 'queue' : 'staged units')) + ') with no ' + name + ' outputs - gate-reject and route IR/legacy');
+  }
   if (/(اعلام حریق|حریق|دتکتور|زونه|زون|fire alarm|smoke zone)/i.test(p) && !/پمپ|pump|آتش.?نشانی|fire pump/i.test(p) && (hasPumpOut || /fire pump/i.test(cname))) {
     errs.push('intent mismatch: fire alarm / zone detection request cannot be answered with fire pump outputs');
   }
-  if (/(تصفیه|بک.?واش|فیلتر شنی|water treatment|backwash|sand filter)/i.test(p) && !/(?:^|[^\u0600-\u06FF])صف(?![\u0600-\u06FF])|\bfifo\b|\bqueue\b/i.test(p) && isQueueOut) {
-    errs.push('intent mismatch: water treatment process cannot be answered with a pushbutton FIFO queue template');
-  }
-  return errs;
+  return [...new Set(errs)];
 }
-
+function aiSpecTopicMismatchErrors(spec: any, prompt: string): string[] {
+  if (!spec) return [];
+  return aiTemplateIntentMismatchErrors({ name: spec.name ?? '', symbols: spec.symbols ?? {} }, prompt);
+}
 function aiSplitQualityGate(circuit: any, prompt: string, constraints?: any, defectLedger: DefectLedgerEntry[] = [], userPrompt?: string): { hard: string[]; advisory: string[] } {
   // Intent checks (queue shape, invented locking inputs) must judge the
   // USER's words only; the model-written brief must not invent intent.
@@ -3159,6 +3359,7 @@ function aiSimpleDeterministic(prompt: string, constraints?: any): any | null {
   // Tank level pump: low starts, high stops.
   if (/پمپ|pump/i.test(p) && /سطح|level/i.test(p) && /پایین|low/i.test(p) && /بالا|high/i.test(p) && !/مخزن[^.]{0,30}مخزن|دو مخزن|two tank|آلارم|alarm|متناوب|alternat/i.test(p)) {
     net('Pump Latch', 'Low level sets pump; high level resets it.', [el('SR','Q0.0',{ pinSRow:[el('NO','I0.0')], pinRRow:[el('NO','I0.1')] })]);
+    if (/چراغ|لامپ|lamp/i.test(p)) { net('Run Lamp', 'Lamp while pump runs.', [el('NO','Q0.0'), el('COIL','Q0.1')]); return finish('Tank Level Pump', { 'I0.0':'LEVEL_LOW','I0.1':'LEVEL_HIGH','Q0.0':'PUMP_MOTOR','Q0.1':'RUN_LAMP' }); }
     return finish('Tank Level Pump', { 'I0.0':'LEVEL_LOW','I0.1':'LEVEL_HIGH','Q0.0':'PUMP_MOTOR' });
   }
   // Plain seal-in motor/lamp/fan/pump: start on, stop off, stays on.
@@ -6047,7 +6248,7 @@ function aiCompileIr(ir: any): any | null {
   if (!ir || typeof ir !== 'object') return null;
   const coils = (Array.isArray(ir.coils) ? ir.coils : []).map((c: any) => ({ q: c.q ?? c.address ?? c.output, expr: c.expr ?? c.equation ?? c.in ?? c.when })).filter((c: any) => c.q && c.expr);
   const latches = (Array.isArray(ir.latches) ? ir.latches : []).map((l: any) => ({ q: l.q ?? l.address ?? l.output, set: l.set ?? l.s ?? 'FALSE', reset: l.reset ?? l.r ?? 'FALSE', rs: l.rs, sync: l.sync, keepOnStop: l.keepOnStop })).filter((l: any) => l.q);
-  const timers = (Array.isArray(ir.timers) ? ir.timers : []).map((tm: any) => ({ q: tm.q ?? tm.address ?? tm.name, presetMs: tm.presetMs ?? (tm.seconds ? tm.seconds * 1000 : tm.preset), in: tm.in ?? tm.expr ?? tm.input })).filter((tm: any) => tm.q && tm.in);
+  const timers = (Array.isArray(ir.timers) ? ir.timers : []).map((tm: any) => ({ q: tm.q ?? tm.address ?? tm.name, type: tm.type ?? tm.timerType, presetMs: tm.presetMs ?? (tm.seconds ? tm.seconds * 1000 : tm.preset), in: tm.in ?? tm.expr ?? tm.input })).filter((tm: any) => tm.q && tm.in);
   const counters = (Array.isArray(ir.counters) ? ir.counters : []).map((ct: any) => ({ q: ct.q ?? ct.address ?? ct.name, pv: ct.pv ?? ct.presetValue ?? ct.preset, cu: ct.cu ?? ct.in ?? ct.expr, reset: ct.reset ?? 'FALSE' })).filter((ct: any) => ct.q && ct.cu);
   if (!coils.length && !latches.length) return null;
   const seq = { n: 0 };
@@ -6113,12 +6314,12 @@ function aiCompileIr(ir: any): any | null {
     if (!symbols[marker]) symbols[marker] = 'TIMER_' + tm.q + '_DONE';
     const presetMs = Number(tm.presetMs) || 1000;
     const tv = presetMs % 60000 === 0 ? 'S5T#' + (presetMs / 60000) + 'M' : presetMs % 1000 === 0 ? 'S5T#' + (presetMs / 1000) + 'S' : 'S5T#' + presetMs + 'MS';
-    addNet(symbols[tm.q] ?? ('Timer ' + tm.q), [{ id: 'e' + (++seq.n), kind: 'ELEMENT', type: 'TON', address: tm.q, tv, presetMs, pinInRow: aiExprNodes(tm.in, seq) }, { id: 'e' + (++seq.n), kind: 'ELEMENT', type: 'COIL', address: marker }], tm.q + ' TON ' + presetMs + 'ms');
+    addNet(symbols[tm.q] ?? ('Timer ' + tm.q), [{ id: 'e' + (++seq.n), kind: 'ELEMENT', type: (['TON','TOF','TP','S_ODT','S_PULSE','S_PEXT','S_ODTS','S_OFFDT'].includes(String(tm.type??'').toUpperCase()) ? String(tm.type).toUpperCase() : 'TON'), address: tm.q, tv, presetMs, pinInRow: aiExprNodes(tm.in, seq) }], tm.q + ' ' + String(tm.type??'TON').toUpperCase() + ' ' + presetMs + 'ms');
   });
   counters.forEach((ct: any, i: number) => {
     const marker = allocDone();
     if (!symbols[marker]) symbols[marker] = 'COUNTER_' + ct.q + '_DONE';
-    addNet(symbols[ct.q] ?? ('Counter ' + ct.q), [{ id: 'e' + (++seq.n), kind: 'ELEMENT', type: 'CTU', address: ct.q, presetValue: Number(ct.pv) || 1, pinInRow: aiExprNodes(ct.cu, seq), pinRRow: aiExprNodes(ct.reset ?? 'FALSE', seq) }, { id: 'e' + (++seq.n), kind: 'ELEMENT', type: 'COIL', address: marker }]);
+    addNet(symbols[ct.q] ?? ('Counter ' + ct.q), [{ id: 'e' + (++seq.n), kind: 'ELEMENT', type: 'CTU', address: ct.q, presetValue: Number(ct.pv) || 1, pinInRow: aiExprNodes(ct.cu, seq), pinRRow: aiExprNodes(ct.reset ?? 'FALSE', seq) }]);
   });
   // Synchronous (double-buffered) state latches: a latch whose set/reset
   // reads another latch is a state-machine transition. In sequential scan
@@ -6379,7 +6580,7 @@ function aiQueueIntent(prompt:string,constraints?:any):boolean{
   const p=String(prompt??'');
   if(constraints?.process?.queueOrder)return true;
   if(/تصفیه|بک.?واش|فیلتر شنی|اعلام حریق|حریق|دتکتور|زونه|water treatment|backwash|fire alarm/i.test(p))return false;
-  const explicitQueue=/(?:^|[^\u0600-\u06FF])صف(?![\u0600-\u06FF])|به\s*ترتیب[^.]{0,40}(زدن|فشردن|درخواست)|ترتیب[^.]{0,30}(زدن|فشردن|اول)|اول[^.]{0,30}(زدم|زدن|فشردم)|نوبت[^.]{0,40}(درخواست|شستی|دکمه)|queue|fifo|first[\s-]*come|order[^.]{0,40}(press|request)|press(ed)?[^.]{0,40}order/i.test(p);
+  const explicitQueue=/(?:^|[^\u0600-\u06FF])صف(?![\u0600-\u06FF])|به\s*ترتیب[^.]{0,40}(زدن|فشردن|درخواست)|ترتیب[^.]{0,30}(زدن|فشردن|اول)|اول[^.]{0,30}(زدم|زدن|فشردم)|نوبت[^.]{0,25}(درخواست|زدن|فشردن)|queue|fifo|first[\s-]*come|order[^.]{0,40}(press|request)|press(ed)?[^.]{0,40}order/i.test(p);
   const holdWording=/پشت\s*سر\s*هم[^.]{0,60}(دکمه|شستی|ترتیب|نوبت)|دستم\s*روی|نگه\s*(داشتن|داشته|دارم)[^.]{0,50}(شستی|دکمه)|held[^.]{0,40}(button|pushbutton)|hold(ing)?[^.]{0,40}(button|pushbutton)/i.test(p);
   // Holding ONE button (bell, press, timer) is anti-cheat, not a queue.
   // Queue needs explicit order wording, or hold wording WITH multiple
@@ -6390,7 +6591,7 @@ function aiQueueIntent(prompt:string,constraints?:any):boolean{
 function aiExpandQueueSpec(spec:any,prompt='',constraints?:any):boolean{
   if(!spec||typeof spec!=='object')return false;
   const declared=spec.queue&&typeof spec.queue==='object'?spec.queue:null;
-  if(!declared&&!aiQueueIntent(prompt,constraints))return false;
+  if(!aiQueueIntent(prompt,constraints)){if(declared)delete spec.queue;return false;}
   const symbolsIn:Record<string,string>={...(spec.symbols??{})};
   const numOf=(s:string)=>{const m=String(s).match(/(\d+)\s*$/);return m?Number(m[1]):999;};
   let channels:any[]=Array.isArray(declared?.channels)?declared.channels.map((c:any)=>({input:String(c.input??c.button??''),output:String(c.output??c.q??'')})):[] ;
@@ -6533,17 +6734,33 @@ function aiPositionDeterministic(prompt:string,constraints?:any):any|null{
   if(!/آسانسور|اسانسور|بالابر|elevator|lift/i.test(p))return null;
   const m=p.match(/([0-9۰-۹]+|دو|سه|چهار|پنج|شش|هفت|هشت|two|three|four|five|six|seven|eight)\s*(?:تا\s*)?(?:طبقه|floors?)/i);const enNum:any={two:2,three:3,four:4,five:5,six:6,seven:7,eight:8};const n=m?(enNum[String(m[1]).toLowerCase()]??aiFaNumber(m[1])??0):0;
   if(n<2||n>8)return null;
-  const sec=p.match(/([0-9۰-۹]+|یک|دو|سه|چهار|پنج)\s*(?:ثانیه|seconds?)/i);const stepMs=(sec?(aiFaNumber(sec[1])??3):3)*1000;
-  const symbols:any={'Q1.0':'MOTOR_UP','Q1.1':'MOTOR_DOWN','M3.0':'NEED_UP','M3.1':'NEED_DOWN'};
-  const states:any[]=[],memories:any[]=[],transitions:any[]=[];
-  for(let k=1;k<=n;k++){symbols['I0.'+(k-1)]='BTN_FLOOR'+k;symbols['Q0.'+(k-1)]='LAMP_FLOOR'+k;states.push({id:'F'+k,initial:k===1,outputs:['Q0.'+(k-1)]});memories.push({id:'TGT'+k,q:'M2.'+(k-1),set:'I0.'+(k-1),reset:'F'+k});}
+  const dwellM=p.match(/([0-9۰-۹]+|یک|دو|سه|چهار|پنج|شش|هفت|هشت|ده)\s*(?:ثانیه|seconds?)[^.]{0,40}(?:در|door|بایستد|توقف|dwell)/i)||p.match(/(?:در|door|بایستد|توقف|dwell)[^.]{0,40}([0-9۰-۹]+|یک|دو|سه|چهار|پنج|شش|هفت|هشت|ده)\s*(?:ثانیه|seconds?)/i);
+  const dwellMs=(dwellM?(aiFaNumber(dwellM[1])??5):5)*1000;
+  const stepMs=3000;
+  const symbols:any={'Q1.0':'MOTOR_UP','Q1.1':'MOTOR_DOWN','M3.0':'NEED_UP','M3.1':'NEED_DOWN','T9':'DOOR_DWELL_T'};
+  const states:any[]=[],memories:any[]=[],transitions:any[]=[],coils:any[]=[];
+  for(let k=1;k<=n;k++){
+    symbols['I0.'+(k-1)]='BTN_FLOOR'+k;symbols['I1.'+(k-1)]='SENSOR_FLOOR'+k;
+    symbols['Q0.'+(k-1)]='LAMP_FLOOR'+k;symbols['Q2.'+(k-1)]='REQ_LAMP_FLOOR'+k;
+    states.push({id:'F'+k,initial:k===1,outputs:['Q0.'+(k-1)]});
+    memories.push({id:'TGT'+k,q:'M2.'+(k-1),set:'I0.'+(k-1),reset:'F'+k+' & T9'});
+    coils.push({q:'Q2.'+(k-1),expr:'TGT'+k});
+  }
   const upTerms:string[]=[],downTerms:string[]=[];
   for(let k=1;k<=n;k++){const above=Array.from({length:n-k},(_,i)=>'TGT'+(k+i+1));if(above.length)upTerms.push('(F'+k+' & ('+above.join(' | ')+'))');const below=Array.from({length:k-1},(_,i)=>'TGT'+(i+1));if(below.length)downTerms.push('(F'+k+' & ('+below.join(' | ')+'))');}
-  for(let k=1;k<n;k++){transitions.push({from:'F'+k,to:'F'+(k+1),when:'NEED_UP',afterMs:stepMs});transitions.push({from:'F'+(k+1),to:'F'+k,when:'NEED_DOWN',afterMs:stepMs});}
-  const spec:any={name:n+' Floor Elevator',mode:'sequential',symbols,states,transitions,memories,
-    coils:[{q:'M3.0',expr:upTerms.join(' | ')||'FALSE'},{q:'M3.1',expr:downTerms.join(' | ')||'FALSE'},{q:'Q1.0',expr:'NEED_UP & !NEED_DOWN'},{q:'Q1.1',expr:'NEED_DOWN & !NEED_UP'}],
-    timers:[],counters:[],interlocks:[{pair:['Q1.0','Q1.1']}],
-    explanation:'آسانسور '+n+' طبقه: شستی هر طبقه مقصد را ثبت می‌کند، موتور بالا/پایین با اینترلاک متقابل کابین را طبقه‌به‌طبقه می‌برد و در مقصد توقف می‌کند؛ چراغ طبقه فعلی روشن است.'};
+  for(let k=1;k<n;k++){
+    transitions.push({from:'F'+k,to:'F'+(k+1),when:'NEED_UP & !DOOR_HOLD & I1.'+k});
+    transitions.push({from:'F'+k,to:'F'+(k+1),when:'NEED_UP & !DOOR_HOLD',afterMs:stepMs});
+    transitions.push({from:'F'+(k+1),to:'F'+k,when:'NEED_DOWN & !DOOR_HOLD & I1.'+(k-1)});
+    transitions.push({from:'F'+(k+1),to:'F'+k,when:'NEED_DOWN & !DOOR_HOLD',afterMs:stepMs});
+  }
+  const arrival=Array.from({length:n},(_,i)=>'(F'+(i+1)+' & TGT'+(i+1)+')').join(' | ');
+  memories.push({id:'DOOR_HOLD',q:'M3.2',set:arrival,reset:'T9'});
+  coils.push({q:'M3.0',expr:upTerms.join(' | ')||'FALSE'},{q:'M3.1',expr:downTerms.join(' | ')||'FALSE'},
+    {q:'Q1.0',expr:'NEED_UP & !NEED_DOWN & !DOOR_HOLD'},{q:'Q1.1',expr:'NEED_DOWN & !NEED_UP & !DOOR_HOLD'});
+  const spec:any={name:n+' Floor Elevator',mode:'sequential',symbols,states,transitions,memories,coils,
+    timers:[{q:'T9',type:'TON',presetMs:dwellMs,in:'DOOR_HOLD'}],counters:[],interlocks:[{pair:['Q1.0','Q1.1']}],
+    explanation:'آسانسور '+n+' طبقه: شستی هر طبقه درخواست را در حافظه ثبت و چراغ درخواست را روشن می‌کند؛ کابین در جهت حرکت به نزدیک‌ترین طبقهٔ درخواستی می‌رود، سنسور هر طبقه رسیدن را تأیید می‌کند، در طبقهٔ درخواستی '+(dwellMs/1000)+' ثانیه برای بازشدن در می‌ایستد و چراغ درخواست خاموش می‌شود؛ موتور بالا و پایین با اینترلاک متقابل هرگز هم‌زمان کار نمی‌کنند و چراغ طبقهٔ فعلی روشن است.'};
   const circuit=aiOptimizeCircuit(aiNormalizeCircuit(aiCompileSpec(spec,constraints?.style,prompt,constraints)),{prompt,constraints,minimum:constraints?.networkMode==='minimum'});
   return circuit&&aiQualityGateErrors(circuit,prompt,constraints).length===0?circuit:null;
 }
@@ -6941,7 +7158,7 @@ function aiHardCount(p:string,unit:string,fb:number):number{
   const words:any={دو:2,سه:3,چهار:4,پنج:5,شش:6,two:2,three:3,four:4,five:5,six:6};
   return m?(words[String(m[1]).toLowerCase()]??aiFaNumber(m[1])??fb):fb;
 }
-function aiHardFinish(spec:any,prompt:string,constraints:any,defectLedger:DefectLedgerEntry[]=[]):any|null{
+function aiHardFinish(spec:any,prompt:string,constraints:any,defectLedger:DefectLedgerEntry[]=[],intentPrompt?:string):any|null{
   const circuit=aiNormalizeCircuit(aiCompileSpec(spec,constraints?.style,prompt,constraints));
   if(!circuit)return null;
   const hard=[...aiValidateCircuit(circuit),...aiSpecGateErrors(circuit),...aiCompletenessErrors(circuit,prompt),...aiSequenceSimulationErrors(circuit,prompt,defectLedger),...(constraints?aiCheckConstraints(circuit,constraints):[])];
@@ -7286,7 +7503,7 @@ class Ctx {
   has(re: RegExp): boolean { return re.test(this.p); }
   /** Count of a unit: "4 پمپ", "چهار دستگاه کمپرسور", "تعداد فن‌ها 6", "4 pumps". */
   count(unit: string, fb: number, lo: number, hi: number): number {
-    const u = '(?:' + unit + ')(?:‌ها|ها|s)?';
+    const u = '(?:' + unit + ')(?:‌ها|ها|های|ه|ی|s)?';
     const patterns = [
       new RegExp('(?<![\\u0621-\\u064A\\u066E-\\u06CCA-Za-z])' + NUM + '[\\s-]*(?:تا\\s*)?' + u + '(?![\\u0621-\\u064A\\u066E-\\u06CCA-Za-z])', 'i'),
       new RegExp('تعداد[^.]{0,24}?' + u + '[^0-9]{0,12}?' + NUM, 'i'),
@@ -9629,18 +9846,266 @@ function aiLineSpec(prompt: string): any | null {
 
 return aiLineSpec;
 })();
-function aiHard2Deterministic(prompt:string,constraints?:any,defectLedger:DefectLedgerEntry[]=[]):any|null{
+function aiHard2Deterministic(prompt:string,constraints?:any,defectLedger:DefectLedgerEntry[]=[],intentPrompt?:string):any|null{
   const p=String(prompt??'');
   const lineFirst=/(خط تولید|خط بسته‌بندی|بسته‌بندی|نوار|conveyor|پرس|press|میکسر|mixer|تزریق|injection|جرثقیل|crane|پرکن|filler|برچسب|label)/i.test(p);
   const queueFirst=/(FIFO|(?:^|[^\u0600-\u06FF])صف(?![\u0600-\u06FF])|آسانسور|اسانسور|elevator|وینچ|winch|کابین|cabin|آبیاری|irrigation|پارکینگ|parking)/i.test(p);
   const order=lineFirst?[aiLineSpec,aiStagedSpec,aiQueueSpec]:queueFirst?[aiQueueSpec,aiStagedSpec,aiLineSpec]:[aiStagedSpec,aiQueueSpec,aiLineSpec];
   for(const make of order){
-    try{const spec=make(prompt);if(spec){const c=aiHardFinish(spec,prompt,constraints,defectLedger);if(c)return c;}}catch{/* fall through */}
+    try{const spec=make(prompt);if(spec&&aiSpecTopicMismatchErrors(spec,intentPrompt||prompt).length===0){const c=aiHardFinish(spec,prompt,constraints,defectLedger,intentPrompt);if(c)return c;}}catch{/* fall through */}
   }
   return null;
 }
-function aiFallbackDeterministic(prompt:string,constraints?:any,defectLedger:DefectLedgerEntry[]=[]):any|null{
-  return aiPushStateDeterministic(prompt,constraints)??aiHard2Deterministic(prompt,constraints,defectLedger)??aiSimpleDeterministic(prompt,constraints)??aiHardPatternsDeterministic(prompt,constraints)??aiTimedAlternationDeterministic(prompt,constraints)??aiSequentialMotorsDeterministic(prompt,constraints)??aiTransferDelayDeterministic(prompt,constraints)??aiLevelFillAlarmDeterministic(prompt,constraints)??aiConveyorClampDrillDeterministic(prompt,constraints)??aiRotatingDutyDeterministic(prompt,constraints)??aiQueueDeterministic(prompt,constraints)??aiDutyDeterministic(prompt,constraints)??aiTrafficDeterministic(prompt,constraints)??aiPositionDeterministic(prompt,constraints)??aiBatchDeterministic(prompt,constraints)??aiLevelTransferDeterministic(prompt,constraints)??aiSupervisedStartDeterministic(prompt,constraints)??aiClampProcessDeterministic(prompt,constraints)??aiPassFailDeterministic(prompt,constraints)??aiHeatSoakDeterministic(prompt,constraints)??aiAuxProofDeterministic(prompt,constraints)??aiReversingCycleDeterministic(prompt,constraints)??aiWashSequenceDeterministic(prompt,constraints)??aiFormReturnDeterministic(prompt,constraints)??aiPatternDeterministic(prompt,constraints);
+
+// Compiler-owned semantic primitives: parameterized workshop behaviours
+// (sensor TOF, TP pulse, alternating/cumulative outputs, delayed second
+// output, counter target, two-station seal, star-delta, mode-isolated level
+// pump, reversing stop-first, alarm ACK, conveyor pause/restart). These are
+// general intent shapes with parameters parsed from the request; the full
+// semantic gate still verifies each result before delivery.
+function aiPrimitiveDeterministic(prompt: string, constraints?: any): any | null {
+  const p = String(prompt ?? '');
+  if (p.length > 420) return null;
+  const sec = aiSecondsNear(p, ['بعد از', 'پس از', 'after', 'دیگر', 'more', 'ثانیه', 'seconds'], 5);
+  const finish = (spec: any) => {
+    try {
+      const c = aiOptimizeCircuit(aiNormalizeCircuit(aiCompileSpec(spec, constraints?.style, p, constraints)), { prompt: p, constraints, minimum: constraints?.networkMode === 'minimum' });
+      return c && aiSplitQualityGate(c, p, constraints, [], p).hard.length === 0 && aiQualityGateErrors(c, p, constraints).length === 0 ? c : null;
+    } catch { return null; }
+  };
+  const base = (name: string, symbols: any, extra: any = {}) => ({ name, mode: 'direct', symbols, states: [], transitions: [], memories: [], coils: [], latches: [], timers: [], counters: [], interlocks: [], ...extra });
+  // Sensor off-delay lamp/fan, one or two retrigger sensors.
+  if (/سنسور|sensor/i.test(p) && /چراغ|لامپ|lamp|فن|fan/i.test(p) && /(ثانیه|seconds?)/i.test(p) && /(بعد|پس|after|دیگر|more|خاموش|off)/i.test(p) && !/نوار|conveyor|شمارنده|counter|سطح|level/i.test(p)) {
+    const two = /(دو|2|two)\s*(تا\s*)?(سنسور|sensor)/i.test(p);
+    const symbols: any = { 'I0.0': 'SENSOR1', 'T1': 'OFF_DELAY_T', 'Q0.0': /فن|fan/i.test(p) ? 'FAN_MOTOR' : 'LAMP' };
+    if (two) symbols['I0.1'] = 'SENSOR2';
+    return finish(base('Sensor Off Delay', symbols, {
+      timers: [{ q: 'T1', type: 'TOF', presetMs: sec * 1000, in: two ? 'I0.0 | I0.1' : 'I0.0' }],
+      coils: [{ q: 'Q0.0', expr: 'T1' }],
+      explanation: 'سنسورها چراغ را روشن می‌کنند و تایمر TOF بعد از قطع آخرین سنسور ' + sec + ' ثانیه آن را نگه می‌دارد؛ فعال‌شدن دوبارهٔ هر سنسور زمان را از نو شروع می‌کند.',
+    }));
+  }
+  // Fixed pulse: held button must not extend.
+  if (/(شستی|دکمه|button|pushbutton)/i.test(p) && /(نگه|hold|held)/i.test(p) && /(نباید|نمی|not|never|تمدید|extend)/i.test(p) && /چراغ|لامپ|زنگ|lamp|bell/i.test(p)) {
+    return finish(base('Fixed Pulse', { 'I0.0': 'START_PB', 'T1': 'PULSE_T', 'Q0.0': /زنگ|bell/i.test(p) ? 'BELL' : 'LAMP' }, {
+      timers: [{ q: 'T1', type: 'TP', presetMs: sec * 1000, in: 'I0.0' }],
+      coils: [{ q: 'Q0.0', expr: 'T1' }],
+      explanation: 'هر فشار شستی یک پالس ثابت ' + sec + ' ثانیه‌ای می‌سازد؛ نگه‌داشتن شستی آن را تمدید نمی‌کند و برای پالس بعدی باید شستی رها و دوباره زده شود.',
+    }));
+  }
+  // Alternating two lamps/outputs.
+  if (/(دو|2|two)\s*(تا\s*)?(چراغ|لامپ|lamp)/i.test(p) && /(یکی در میان|متناوب|نوبتی|alternat|blink)/i.test(p)) {
+    return finish(base('Alternating Lamps', { 'I0.0': 'START_PB', 'I0.1': 'STOP_PB', 'T1': 'PHASE1_T', 'T2': 'PHASE2_T', 'Q0.0': 'LAMP1', 'Q0.1': 'LAMP2' }, {
+      memories: [{ id: 'RUN', set: 'I0.0', reset: 'I0.1' }],
+      timers: [{ q: 'T1', type: 'TON', presetMs: sec * 1000, in: 'RUN & !T2' }, { q: 'T2', type: 'TON', presetMs: sec * 1000, in: 'RUN & T1' }],
+      coils: [{ q: 'Q0.0', expr: 'RUN & !T1' }, { q: 'Q0.1', expr: 'RUN & T1 & !T2' }],
+      stop: 'I0.1',
+      explanation: 'با استارت دو چراغ هر کدام ' + sec + ' ثانیه یکی‌درمیان روشن می‌شوند و هرگز هم‌زمان روشن نیستند؛ استاپ هر دو را خاموش می‌کند.',
+    }));
+  }
+  // Cumulative sequential outputs that stay on.
+  const cumN = /(سه|3|three)\s*(تا\s*)?(چراغ|لامپ|موتور|lamp|motor)/i.test(p) ? 3 : /(چهار|4|four)\s*(تا\s*)?(چراغ|لامپ|موتور|lamp|motor)/i.test(p) ? 4 : 0;
+  if (cumN && /(بماند|بمانند|روشن می‌ماند|روشن می ماند|stay|remain)/i.test(p) && /(ترتیب|sequen|بعد از|after)/i.test(p)) {
+    const symbols: any = { 'I0.0': 'START_PB', 'I0.1': 'STOP_PB' };
+    const timers: any[] = []; const coils: any[] = [];
+    for (let k = 0; k < cumN; k++) { symbols['Q0.' + k] = (/موتور|motor/i.test(p) ? 'MOTOR' : 'LAMP') + (k + 1); }
+    for (let k = 1; k < cumN; k++) { symbols['T' + k] = 'DELAY' + k + '_T'; timers.push({ q: 'T' + k, type: 'TON', presetMs: sec * 1000, in: 'RUN & Q0.' + (k - 1) }); }
+    coils.push({ q: 'Q0.0', expr: 'RUN' });
+    for (let k = 1; k < cumN; k++) coils.push({ q: 'Q0.' + k, expr: 'RUN & T' + k });
+    return finish(base('Cumulative Sequential Outputs', symbols, {
+      memories: [{ id: 'RUN', set: 'I0.0', reset: 'I0.1' }], timers, coils, stop: 'I0.1',
+      explanation: 'خروجی اول با استارت روشن می‌شود و هر خروجی بعدی ' + sec + ' ثانیه بعد اضافه می‌شود و روشن می‌ماند؛ استاپ همه را خاموش می‌کند.',
+    }));
+  }
+  // Delayed second output, first stays.
+  if (/(موتور|فن|پمپ|motor|fan|pump)/i.test(p) && /(دوم|second|موتور\s*(دو|۲|2)|motor\s*2)/i.test(p) && /(ثانیه|seconds?)/i.test(p) && /(بعد|پس|after)/i.test(p) && !/سطح|level|فشار|pressure|صف|queue/i.test(p)) {
+    const kind = /فن|fan/i.test(p) ? 'FAN' : /پمپ|pump/i.test(p) ? 'PUMP' : 'MOTOR';
+    return finish(base('Delayed Second Output', { 'I0.0': 'START_PB', 'I0.1': 'STOP_PB', 'T1': 'DELAY_T', 'Q0.0': kind + '1', 'Q0.1': kind + '2' }, {
+      memories: [{ id: 'RUN', set: 'I0.0', reset: 'I0.1' }],
+      timers: [{ q: 'T1', type: 'TON', presetMs: sec * 1000, in: 'RUN' }],
+      coils: [{ q: 'Q0.0', expr: 'RUN' }, { q: 'Q0.1', expr: 'RUN & T1' }], stop: 'I0.1',
+      explanation: 'خروجی اول با استارت روشن می‌شود، خروجی دوم ' + sec + ' ثانیه بعد به آن اضافه می‌شود و اولی روشن می‌ماند؛ استاپ هر دو را خاموش می‌کند.',
+    }));
+  }
+  // Counter to target: conveyor/lamp stop + full lamp + reset.
+  const countM = p.match(/([0-9۰-۹]+|پنج|ده|بیست|پانزده|دوازده|هشت|شش|هفت|نه|چهار)\s*(قطعه|عدد|بار|بطری|pieces?|parts?|times?|bottles?)/i);
+  if (/شمارنده|counter|بشمارد|بشمار/i.test(p) && countM && /سنسور|sensor|شستی|button/i.test(p)) {
+    const pv = aiFaNumber(countM[1]) ?? 10;
+    const conveyor = /نوار|conveyor/i.test(p);
+    const symbols: any = { 'I0.0': conveyor ? 'START_PB' : 'COUNT_PB', 'I0.1': conveyor ? 'PART_SENSOR' : 'RESET_PB', 'C1': 'PART_COUNTER', 'Q0.0': conveyor ? 'CONVEYOR_MOTOR' : 'DONE_LAMP' };
+    if (conveyor) { symbols['I0.2'] = 'RESET_PB'; symbols['Q0.1'] = 'FULL_LAMP'; }
+    return finish(base('Counter To Target', symbols, {
+      memories: conveyor ? [{ id: 'RUN', set: 'I0.0 & !C1', reset: 'C1' }] : [],
+      counters: [{ q: 'C1', pv, cu: conveyor ? 'I0.1' : 'I0.0', reset: conveyor ? 'I0.2' : 'I0.1' }],
+      coils: conveyor ? [{ q: 'Q0.0', expr: 'RUN & !C1' }, { q: 'Q0.1', expr: 'C1' }] : [{ q: 'Q0.0', expr: 'C1' }],
+      explanation: 'شمارنده تا ' + pv + ' می‌شمارد؛ در رسیدن به هدف خروجی پایان/پر روشن و حرکت متوقف می‌شود و ریست شمارنده را صفر می‌کند تا چرخهٔ بعدی از اول شروع شود.',
+    }));
+  }
+  // Two start stations + run/stop lamps.
+  if (/(دو|2|two)\s*(تا\s*)?(شستی|استارت|start)/i.test(p) && /استاپ|stop/i.test(p) && /موتور|motor/i.test(p)) {
+    const lamps = /سبز|green/i.test(p) || /قرمز|red/i.test(p);
+    const symbols: any = { 'I0.0': 'START1_PB', 'I0.1': 'START2_PB', 'I0.2': 'STOP_PB', 'Q0.0': 'MOTOR_KM' };
+    const coils: any[] = [{ q: 'Q0.0', expr: 'RUN' }];
+    if (lamps) { symbols['Q0.1'] = 'GREEN_LAMP'; symbols['Q0.2'] = 'RED_LAMP'; coils.push({ q: 'Q0.1', expr: 'RUN' }, { q: 'Q0.2', expr: '!RUN' }); }
+    return finish(base('Two Station Start', symbols, {
+      memories: [{ id: 'RUN', set: 'I0.0 | I0.1', reset: 'I0.2' }], coils, stop: 'I0.2',
+      explanation: 'هر کدام از دو شستی استارت موتور را روشن و ماندگار می‌کند؛ استاپ آن را خاموش می‌کند' + (lamps ? ' و چراغ سبز هنگام کار و قرمز هنگام توقف روشن است.' : '.'),
+    }));
+  }
+  // Star-delta.
+  if (/ستاره|star/i.test(p) && /مثلث|delta/i.test(p)) {
+    return finish(base('Star Delta Starter', { 'I0.0': 'START_PB', 'I0.1': 'STOP_PB', 'T1': 'STAR_T', 'Q0.0': 'MAIN_KM', 'Q0.1': 'STAR_KM', 'Q0.2': 'DELTA_KM' }, {
+      memories: [{ id: 'RUN', set: 'I0.0', reset: 'I0.1' }],
+      timers: [{ q: 'T1', type: 'TON', presetMs: sec * 1000, in: 'RUN' }],
+      coils: [{ q: 'Q0.0', expr: 'RUN' }, { q: 'Q0.1', expr: 'RUN & !T1 & !Q0.2' }, { q: 'Q0.2', expr: 'RUN & T1 & !Q0.1' }],
+      interlocks: [{ pair: ['Q0.1', 'Q0.2'] }], stop: 'I0.1',
+      explanation: 'با استارت کنتاکتور اصلی و ستاره وصل می‌شوند؛ بعد از ' + sec + ' ثانیه ستاره قطع و مثلث وصل می‌شود و این دو هرگز هم‌زمان وصل نیستند؛ استاپ همه را قطع می‌کند.',
+    }));
+  }
+  // Manual/auto level pump with mode isolation.
+  if (/دستی|manual/i.test(p) && /خودکار|اتوماتیک|auto/i.test(p) && /پمپ|pump/i.test(p) && /سطح|level/i.test(p)) {
+    return finish(base('Manual Auto Level Pump', { 'I0.0': 'AUTO_SW', 'I0.1': 'MANUAL_START_PB', 'I0.2': 'MANUAL_STOP_PB', 'I0.3': 'LEVEL_LOW', 'I0.4': 'LEVEL_HIGH', 'Q0.0': 'PUMP_MOTOR' }, {
+      memories: [
+        { id: 'MANUAL_RUN', set: '!I0.0 & I0.1', reset: 'I0.0 | I0.2' },
+        { id: 'AUTO_RUN', set: 'I0.0 & I0.3', reset: '!I0.0 | I0.4' },
+      ],
+      coils: [{ q: 'Q0.0', expr: '(!I0.0 & MANUAL_RUN) | (I0.0 & AUTO_RUN)' }],
+      explanation: 'در حالت دستی استارت/استاپ دستی پمپ را کنترل می‌کند و در حالت خودکار سطح پایین روشن و سطح بالا خاموش می‌کند؛ استاپ دستی روی حالت خودکار اثر ندارد و با تعویض حالت، فرمان حالت قبلی پاک می‌شود.',
+    }));
+  }
+  // Reversing: opposite cuts, or stop-first lock.
+  if (/(چپ|راست|جلو|عقب|forward|reverse)/i.test(p) && /موتور|motor/i.test(p) && /(جهت مخالف|مخالف|opposite|اول باید|استاپ)/i.test(p)) {
+    const stopFirst = /(اول باید|قبل از|first)[^.]{0,40}(استاپ|stop)|(استاپ|stop)[^.]{0,40}(عوض|تغییر جهت|change direction)/i.test(p);
+    return finish(base(stopFirst ? 'Reversing Stop First' : 'Reversing Opposite Cut', { 'I0.0': 'FWD_PB', 'I0.1': 'REV_PB', 'I0.2': 'STOP_PB', 'Q0.0': 'MOTOR_FWD', 'Q0.1': 'MOTOR_REV' }, {
+      memories: stopFirst
+        ? [{ id: 'FWD_RUN', set: 'I0.0 & !REV_RUN', reset: 'I0.2' }, { id: 'REV_RUN', set: 'I0.1 & !FWD_RUN', reset: 'I0.2' }]
+        : [{ id: 'FWD_RUN', set: 'I0.0', reset: 'I0.2 | I0.1' }, { id: 'REV_RUN', set: 'I0.1', reset: 'I0.2 | I0.0' }],
+      coils: [{ q: 'Q0.0', expr: 'FWD_RUN & !REV_RUN' }, { q: 'Q0.1', expr: 'REV_RUN & !FWD_RUN' }],
+      interlocks: [{ pair: ['Q0.0', 'Q0.1'] }], stop: 'I0.2',
+      explanation: stopFirst
+        ? 'جهت مخالف تا وقتی استاپ زده نشده قفل است؛ بعد از استاپ می‌توان جهت دیگر را انتخاب کرد و دو جهت هرگز هم‌زمان وصل نیستند.'
+        : 'زدن جهت مخالف جهت فعلی را فوراً قطع و جهت جدید را وصل می‌کند؛ دو جهت هرگز هم‌زمان وصل نیستند و استاپ هر دو را خاموش می‌کند.',
+    }));
+  }
+  // Conveyor sensor pause with auto restart.
+  if (/نوار|conveyor/i.test(p) && /سنسور|sensor/i.test(p) && /(ثانیه|seconds?)/i.test(p) && /(دوباره|خودکار|restart|again)/i.test(p)) {
+    return finish(base('Conveyor Pause Restart', { 'I0.0': 'START_PB', 'I0.1': 'STOP_PB', 'I0.2': 'PART_SENSOR', 'T1': 'PAUSE_T', 'Q0.0': 'CONVEYOR_MOTOR' }, {
+      memories: [{ id: 'RUN', set: 'I0.0', reset: 'I0.1' }],
+      timers: [{ q: 'T1', type: 'TON', presetMs: sec * 1000, in: 'RUN & I0.2' }],
+      coils: [{ q: 'Q0.0', expr: 'RUN & !(I0.2 & !T1)' }], stop: 'I0.1',
+      explanation: 'با استارت نوار حرکت می‌کند؛ سنسور قطعه آن را ' + sec + ' ثانیه متوقف می‌کند و بعد نوار خودکار دوباره حرکت می‌کند؛ استاپ آن را کامل خاموش می‌کند.',
+    }));
+  }
+  // Delayed alarm latch with acknowledge.
+  if (/آلارم|alarm/i.test(p) && /(تأیید|تایید|ack|acknowledge)/i.test(p) && /سنسور|sensor|خطا|fault/i.test(p)) {
+    return finish(base('Delayed Alarm Ack', { 'I0.0': 'FAULT_SENSOR', 'I0.1': 'ACK_PB', 'T1': 'ALARM_DELAY_T', 'Q0.0': 'ALARM_LAMP' }, {
+      memories: [{ id: 'ALARM', set: 'T1', reset: 'I0.1 & !I0.0' }],
+      timers: [{ q: 'T1', type: 'TON', presetMs: sec * 1000, in: 'I0.0' }],
+      coils: [{ q: 'Q0.0', expr: 'ALARM' }, ...(/بوق|buzzer|آژیر|siren/i.test(p) ? [{ q: 'Q0.1', expr: 'ALARM' }] : [])],
+      explanation: 'اگر سنسور خطا ' + sec + ' ثانیه پیوسته فعال بماند آلارم قفل و چراغ روشن می‌شود؛ بعد از رفع خطا، شستی تأیید آلارم را پاک می‌کند.',
+    }));
+  }
+
+  // Start/stop off-delay with run lamp.
+  if (/استارت|start/i.test(p) && /استاپ|stop/i.test(p) && /(ثانیه|seconds?)/i.test(p) && /(دیگر|more|ادامه)/i.test(p) && /فن|موتور|پمپ|fan|motor|pump/i.test(p)) {
+    const kind = /فن|fan/i.test(p) ? 'FAN_MOTOR' : /پمپ|pump/i.test(p) ? 'PUMP_MOTOR' : 'MOTOR_KM';
+    const lamp = /چراغ|لامپ|lamp/i.test(p);
+    const symbols: any = { 'I0.0': 'START_PB', 'I0.1': 'STOP_PB', 'T1': 'OFF_DELAY_T', 'Q0.0': kind };
+    const coils: any[] = [{ q: 'Q0.0', expr: 'T1' }];
+    if (lamp) { symbols['Q0.1'] = 'RUN_LAMP'; coils.push({ q: 'Q0.1', expr: 'Q0.0' }); }
+    return finish(base('Off Delay Run', symbols, {
+      memories: [{ id: 'RUN', set: 'I0.0', reset: 'I0.1' }],
+      timers: [{ q: 'T1', type: 'TOF', presetMs: sec * 1000, in: 'RUN' }], coils,
+      explanation: 'با استارت خروجی روشن و ماندگار می‌شود؛ بعد از استاپ ' + sec + ' ثانیه دیگر کار می‌کند و بعد خاموش می‌شود' + (lamp ? ' و چراغ RUN تا وقتی خروجی کار می‌کند روشن است.' : '.'),
+    }));
+  }
+  // Door open/close with end limits.
+  if (/درب|door/i.test(p) && /لیمیت|limit/i.test(p) && /(باز|open)/i.test(p) && /(بست|close)/i.test(p)) {
+    return finish(base('Door Open Close Limits', { 'I0.0': 'OPEN_PB', 'I0.1': 'CLOSE_PB', 'I0.2': 'LIMIT_OPEN', 'I0.3': 'LIMIT_CLOSED', 'Q0.0': 'DOOR_OPEN_MOTOR', 'Q0.1': 'DOOR_CLOSE_MOTOR' }, {
+      memories: [
+        { id: 'OPEN_RUN', set: 'I0.0 & !I0.2', reset: 'I0.2 | I0.1' },
+        { id: 'CLOSE_RUN', set: 'I0.1 & !I0.3', reset: 'I0.3 | I0.0' },
+      ],
+      coils: [{ q: 'Q0.0', expr: 'OPEN_RUN & !I0.2 & !CLOSE_RUN' }, { q: 'Q0.1', expr: 'CLOSE_RUN & !I0.3 & !OPEN_RUN' }],
+      interlocks: [{ pair: ['Q0.0', 'Q0.1'] }],
+      explanation: 'شستی باز موتور بازکردن را تا لیمیت باز کامل و شستی بست موتور بستن را تا لیمیت بسته کامل فعال می‌کند؛ دو موتور هرگز هم‌زمان کار نمی‌کنند.',
+    }));
+  }
+  // Heater thermostat + cooling fan run-on.
+  if (/هیتر|heater/i.test(p) && /ترموستات|دما|thermostat|temp/i.test(p) && /فن|fan/i.test(p)) {
+    return finish(base('Heater Cooling Fan', { 'I0.0': 'START_PB', 'I0.1': 'THERMOSTAT_OK', 'T1': 'FAN_RUNON_T', 'Q0.0': 'HEATER', 'Q0.1': 'COOLING_FAN' }, {
+      memories: [{ id: 'HEAT_RUN', set: 'I0.0 & !I0.1', reset: 'I0.1' }],
+      timers: [{ q: 'T1', type: 'TOF', presetMs: sec * 1000, in: 'HEAT_RUN' }],
+      coils: [{ q: 'Q0.0', expr: 'HEAT_RUN' }, { q: 'Q0.1', expr: 'T1 & !HEAT_RUN' }],
+      explanation: 'با استارت هیتر روشن می‌شود؛ وقتی ترموستات به دمای تنظیم رسید هیتر خاموش و فن خنک‌کننده ' + sec + ' ثانیه کار می‌کند و بعد خاموش می‌شود.',
+    }));
+  }
+  // Counter alarm that keeps counting until reset.
+  const alarmCountM = p.match(/([0-9۰-۹]+)\s*(رسید|شد|قطعه|عدد)/i) || p.match(/به\s*([0-9۰-۹]+)\s*رسید/i);
+  if (/شمارنده|بشمارد|counter/i.test(p) && alarmCountM && /هشدار|آلارم|alarm|چراغ/i.test(p) && /ریست|reset/i.test(p) && !/نوار|conveyor/i.test(p)) {
+    const pv = aiFaNumber(alarmCountM[1]) ?? 50;
+    return finish(base('Counter Alarm', { 'I0.0': 'PART_SENSOR', 'I0.1': 'RESET_PB', 'C1': 'PART_COUNTER', 'Q0.0': 'ALARM_LAMP' }, {
+      memories: [{ id: 'ALARM', set: 'C1', reset: 'I0.1' }],
+      counters: [{ q: 'C1', pv, cu: 'I0.0', reset: 'I0.1' }],
+      coils: [{ q: 'Q0.0', expr: 'ALARM' }],
+      explanation: 'سنسور قطعه‌ها را می‌شمارد؛ در رسیدن به ' + pv + ' چراغ هشدار قفل می‌شود و شمارش ادامه پیدا می‌کند تا ریست زده شود.',
+    }));
+  }
+  // Timed mixer/motor with end lamp and stop.
+  if (/میکسر|mixer/i.test(p) && /(ثانیه|seconds?)/i.test(p)) {
+    return finish(base('Timed Mixer', { 'I0.0': 'START_PB', 'I0.1': 'STOP_PB', 'T1': 'MIX_T', 'Q0.0': 'MIXER_MOTOR', 'Q0.1': 'END_LAMP' }, {
+      memories: [{ id: 'RUN', set: 'I0.0', reset: 'I0.1 | T1' }, { id: 'DONE', set: 'T1', reset: 'I0.0 | I0.1' }],
+      timers: [{ q: 'T1', type: 'TON', presetMs: sec * 1000, in: 'RUN' }],
+      coils: [{ q: 'Q0.0', expr: 'RUN & !T1' }, { q: 'Q0.1', expr: 'DONE' }], stop: 'I0.1',
+      explanation: 'موتور میکسر با استارت ' + sec + ' ثانیه کار می‌کند، خودش خاموش می‌شود و چراغ پایان روشن می‌شود؛ استاپ در هر لحظه موتور را قطع می‌کند.',
+    }));
+  }
+  // Two-floor lift with floor lamps.
+  if (/بالابر|آسانسور|اسانسور|lift|elevator/i.test(p) && /(دو|2|two)\s*طبقه/i.test(p)) {
+    return finish({ name: 'Two Floor Lift', mode: 'sequential',
+      symbols: { 'I0.0': 'BTN_FLOOR1', 'I0.1': 'BTN_FLOOR2', 'I0.2': 'LIMIT_DOWN', 'I0.3': 'LIMIT_UP', 'Q0.0': 'LAMP_FLOOR1', 'Q0.1': 'LAMP_FLOOR2', 'Q1.0': 'MOTOR_UP', 'Q1.1': 'MOTOR_DOWN', 'M3.0': 'NEED_UP', 'M3.1': 'NEED_DOWN' },
+      states: [{ id: 'F1', initial: true, outputs: ['Q0.0'] }, { id: 'F2', outputs: ['Q0.1'] }],
+      transitions: [
+        { from: 'F1', to: 'F2', when: 'NEED_UP & I0.3' },
+        { from: 'F1', to: 'F2', when: 'NEED_UP', afterMs: 3000 },
+        { from: 'F2', to: 'F1', when: 'NEED_DOWN & I0.2' },
+        { from: 'F2', to: 'F1', when: 'NEED_DOWN', afterMs: 3000 },
+      ],
+      memories: [
+        { id: 'TGT1', q: 'M2.0', set: 'I0.0', reset: 'F1' },
+        { id: 'TGT2', q: 'M2.1', set: 'I0.1', reset: 'F2' },
+      ],
+      coils: [
+        { q: 'M3.0', expr: 'F1 & TGT2' }, { q: 'M3.1', expr: 'F2 & TGT1' },
+        { q: 'Q1.0', expr: 'NEED_UP & !NEED_DOWN & !I0.3' },
+        { q: 'Q1.1', expr: 'NEED_DOWN & !NEED_UP & !I0.2' },
+      ],
+      latches: [], timers: [], counters: [], interlocks: [{ pair: ['Q1.0', 'Q1.1'] }],
+      explanation: 'شستی طبقهٔ بالا موتور بالا را تا لیمیت بالا و شستی طبقهٔ پایین موتور پایین را تا لیمیت پایین فعال می‌کند؛ چراغ طبقه‌ای که بالابر در آن است روشن است و دو موتور هم‌زمان کار نمی‌کنند.' });
+  }
+  // Seal-in with off lamp.
+  if (/سیل.?این|seal.?in|خودنگهدار|ماندگار/i.test(p) && /چراغ|لامپ|lamp/i.test(p) && /خاموش است|off/i.test(p)) {
+    return finish(base('Seal In Off Lamp', { 'I0.0': 'START_PB', 'I0.1': 'STOP_PB', 'Q0.0': 'MOTOR_KM', 'Q0.1': 'OFF_LAMP' }, {
+      memories: [{ id: 'RUN', set: 'I0.0', reset: 'I0.1' }],
+      coils: [{ q: 'Q0.0', expr: 'RUN' }, { q: 'Q0.1', expr: '!RUN' }],
+      explanation: 'موتور با استارت سیل‌این و با استپ خاموش می‌شود؛ چراغ فقط وقتی موتور خاموش است روشن است.',
+    }));
+  }
+  // Fan now, heater delayed.
+  if (/فن|fan/i.test(p) && /هیتر|heater/i.test(p) && /(ثانیه|seconds?)/i.test(p) && /(بعد|پس|after)/i.test(p) && /استارت|start/i.test(p)) {
+    return finish(base('Fan Heater Delay', { 'I0.0': 'START_PB', 'I0.1': 'STOP_PB', 'T1': 'HEATER_DELAY_T', 'Q0.0': 'FAN_MOTOR', 'Q0.1': 'HEATER' }, {
+      memories: [{ id: 'RUN', set: 'I0.0', reset: 'I0.1' }],
+      timers: [{ q: 'T1', type: 'TON', presetMs: sec * 1000, in: 'RUN' }],
+      coils: [{ q: 'Q0.0', expr: 'RUN' }, { q: 'Q0.1', expr: 'RUN & T1' }], stop: 'I0.1',
+      explanation: 'با استارت فن فوراً روشن می‌شود، هیتر ' + sec + ' ثانیه بعد روشن می‌شود و فن روشن می‌ماند؛ با استپ هر دو خاموش می‌شوند.',
+    }));
+  }
+  return null;
+}
+
+function aiFallbackDeterministic(prompt:string,constraints?:any,defectLedger:DefectLedgerEntry[]=[],intentPrompt?:string):any|null{
+  const det = aiPrimitiveDeterministic(intentPrompt||prompt,constraints)??aiPushStateDeterministic(prompt,constraints)??aiHard2Deterministic(prompt,constraints,defectLedger,intentPrompt)??aiSimpleDeterministic(prompt,constraints)??aiHardPatternsDeterministic(prompt,constraints)??aiTimedAlternationDeterministic(prompt,constraints)??aiSequentialMotorsDeterministic(prompt,constraints)??aiTransferDelayDeterministic(prompt,constraints)??aiLevelFillAlarmDeterministic(prompt,constraints)??aiConveyorClampDrillDeterministic(prompt,constraints)??aiRotatingDutyDeterministic(prompt,constraints)??aiQueueDeterministic(prompt,constraints)??aiDutyDeterministic(prompt,constraints)??aiTrafficDeterministic(prompt,constraints)??aiPositionDeterministic(prompt,constraints)??aiBatchDeterministic(prompt,constraints)??aiLevelTransferDeterministic(prompt,constraints)??aiSupervisedStartDeterministic(prompt,constraints)??aiClampProcessDeterministic(prompt,constraints)??aiPassFailDeterministic(prompt,constraints)??aiHeatSoakDeterministic(prompt,constraints)??aiAuxProofDeterministic(prompt,constraints)??aiReversingCycleDeterministic(prompt,constraints)??aiWashSequenceDeterministic(prompt,constraints)??aiFormReturnDeterministic(prompt,constraints)??aiPatternDeterministic(prompt,constraints);
+  return det&&aiTemplateIntentMismatchErrors(det,intentPrompt||prompt).length===0?det:null;
 }
 // Compiler-owned MODE + REQUEST lifecycle (general domain primitive).
 // Weak models reliably fail when they must wire mode arbitration, request
@@ -10166,7 +10631,7 @@ async function aiSha256(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 async function aiRequestHash(prompt: string, constraints: any, complexityLevel: string, irMode = 'auto'): Promise<string> {
-  const canonical = ('clean-v19-quota|' + irMode + '|' + complexityLevel + '|' + prompt).trim().replace(/\s+/g, ' ').toLowerCase() + '|' + JSON.stringify(constraints ?? {});
+  const canonical = ('clean-v26-final|' + irMode + '|' + complexityLevel + '|' + prompt).trim().replace(/\s+/g, ' ').toLowerCase() + '|' + JSON.stringify(constraints ?? {});
   return aiSha256(canonical);
 }
 async function aiEvictWorkerCache(key: string): Promise<void> {
@@ -10382,7 +10847,7 @@ function aiSaveServerLedger(key: string, entries: DefectLedgerEntry[]): void {
   }
 }
 function aiSpecCacheKey(prompt: string, constraints: any, irMode = 'auto'): string {
-  return 'clean-v19-quota|' + irMode + '|' + prompt.trim().replace(/\s+/g, ' ').toLowerCase() + '|' + JSON.stringify(constraints ?? {});
+  return 'clean-v26-final|' + irMode + '|' + prompt.trim().replace(/\s+/g, ' ').toLowerCase() + '|' + JSON.stringify(constraints ?? {});
 }
 async function aiCallWorker(prompt: string, constraints?: any, context?: any, lang: 'fa' | 'en' = 'fa', ledgerKey?: string, irMode = 'auto'): Promise<{ circuit: any; ir?: any; provider: string; explanation?: string; warnings?: string[]; tokenUsage?: any[] } | { answer: string; provider: string; tokenUsage?: any[] } | { invalid: string[]; spec?: string; tokenUsage?: any[] } | { unavailable: string[]; tokenUsage?: any[] } | null> {
   const url = Deno.env.get('AI_WORKER_URL') ?? '';
@@ -10399,7 +10864,7 @@ async function aiCallWorker(prompt: string, constraints?: any, context?: any, la
     if (!r.ok) return r.status === 422 && Array.isArray(d?.detail) ? { invalid: d.detail, spec: d?.spec, tokenUsage: d?.tokenUsage } : r.status === 503 && Array.isArray(d?.detail) ? { unavailable: d.detail, tokenUsage: d?.tokenUsage } : (Array.isArray(d?.tokenUsage) && d.tokenUsage.length ? { unavailable: [], tokenUsage: d.tokenUsage } : null);
     if (d?.ok && d.kind === 'answer' && typeof d.answer === 'string' && d.answer.trim()) return { answer: d.answer, provider: typeof d.provider === 'string' ? d.provider : 'cloudflare', tokenUsage: d?.tokenUsage };
     if (d?.ok && d.kind === 'discuss') return { answer: typeof d.answer === 'string' ? d.answer : '', brief: typeof d.brief === 'string' ? d.brief : '', ready: d.ready === true, provider: typeof d.provider === 'string' ? d.provider : 'cloudflare', tokenUsage: d?.tokenUsage } as any;
-    const workerTrusted = typeof d?.provider === 'string' && /(queue-compiler|spec-cache|^cloudflare:ir:)/.test(d.provider);
+    const workerTrusted = typeof d?.provider === 'string' && /(queue-compiler|deterministic-compiler|spec-cache|^cloudflare:ir:)/.test(d.provider);
     if (d?.ok && d.circuit) {
       const norm = /^cloudflare:ir:/.test(String(d?.provider ?? '')) ? d.circuit : aiNormalizeCircuit(d.circuit);
       const ledger = aiSanitizeLedger(context?.defectLedger);
@@ -10625,6 +11090,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
           return jsonResponse(req, 200, { ok: true, provider: 'spec-cache', revision: false, cached: true, quotaConsumed: false, requestHash, circuit: cached, ...(cachedRaw?.ir ? { ir: cachedRaw.ir } : {}), scenario: aiScenarioSummary(cached, lang), explanation: aiExplainCircuit(cached, lang, cachedRaw?.explanation), quota: quotaOut() }, noStore);
         }
       }
+      if (!ctx?.currentCircuit) {
+        const detEarly = aiFallbackDeterministic(stagedPrompt, constraints, activeLedger, userOnlyPrompt);
+        if (detEarly && aiSplitQualityGate(detEarly, qualityPrompt, constraints, activeLedger, userOnlyPrompt).hard.length === 0 && aiQualityGateErrors(detEarly, prompt, constraints).length === 0) {
+          return jsonResponse(req, 200, { ok: true, provider: 'deterministic-compiler', revision: false, cached: false, quotaConsumed: true, complexity: complexity.level, requestHash, circuit: detEarly, scenario: aiScenarioSummary(detEarly, lang, userOnlyPrompt), explanation: aiExplainCircuit(detEarly, lang, detEarly.__explanation), quota: quotaOut() }, noStore);
+        }
+      }
       // One end-to-end budget (app waits 58s): direct fallback only with
       // real time left, and never re-hammer the same exhausted providers
       // after a long provider-busy Worker run.
@@ -10713,7 +11184,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       directUsage.push(...result.usage);
       if (!result.text) {
         const detCircuit = !ctx?.currentCircuit
-          ? aiFallbackDeterministic(stagedPrompt, constraints, activeLedger)
+          ? aiFallbackDeterministic(stagedPrompt, constraints, activeLedger, userOnlyPrompt)
           : aiStagedRevisionFallback(prompt, constraints, ctxWithLedger, activeLedger);
         if (detCircuit && aiSplitQualityGate(detCircuit, qualityPrompt, constraints, activeLedger, ctx?.originalPrompt ? ctx.originalPrompt + ' ' + prompt : prompt).hard.length === 0) {
           await aiRecordTokenUsage(directUsage, ctx ? 'revision' : 'circuit');
@@ -10766,7 +11237,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       await aiRecordTokenUsage(directUsage, ctx ? 'revision' : 'circuit');
       if (!circuit || hardErrors.length > 0) {
         const detCircuit = !ctx?.currentCircuit
-          ? aiFallbackDeterministic(stagedPrompt, constraints, activeLedger)
+          ? aiFallbackDeterministic(stagedPrompt, constraints, activeLedger, userOnlyPrompt)
           : aiStagedRevisionFallback(prompt, constraints, ctxWithLedger, activeLedger);
         if (detCircuit && aiSplitQualityGate(detCircuit, qualityPrompt, constraints, activeLedger, ctx?.originalPrompt ? ctx.originalPrompt + ' ' + prompt : prompt).hard.length === 0) {
           const appliedLedger = activeLedger.map((d) => ({ ...d, status: 'applied' as const }));
@@ -11708,7 +12179,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         );
         return jsonResponse(req, 409, {
           ok: false,
-          error: 'The 1-day VIP trial was already used on this account.',
+          error: 'The 7-day VIP trial was already used on this account.',
           errorCode: 'trial_already_used',
           ...(fresh[0] ? entitlementForUser(fresh[0]) : entitlementForUser(user)),
         }, noStore);

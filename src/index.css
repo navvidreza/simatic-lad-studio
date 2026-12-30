@@ -638,3 +638,36 @@ html[data-app-theme="light"] [class~="text-orange-300"] { color: #C2410C !import
     animation: none;
   }
 }
+
+/* Vara AI chatbot (Navid 2026-12-17): real chatbot feel — bubbles slide
+   in, typing dots bounce, streaming caret blinks. */
+@keyframes varaAiMsgIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.vara-ai-msg { animation: varaAiMsgIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes varaAiDot {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.35; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+.vara-ai-typing { display: inline-flex; gap: 4px; align-items: center; }
+.vara-ai-typing span {
+  width: 7px; height: 7px; border-radius: 9999px; background: #22C55E;
+  animation: varaAiDot 1.1s ease-in-out infinite;
+}
+.vara-ai-typing span:nth-child(2) { animation-delay: 0.15s; }
+.vara-ai-typing span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes varaAiCaretBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+.vara-ai-caret {
+  display: inline-block; width: 8px; height: 1em; margin-inline-start: 2px;
+  vertical-align: text-bottom; border-radius: 2px; background: #22C55E;
+  animation: varaAiCaretBlink 0.8s step-end infinite;
+}
+@keyframes varaAiAvatarPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.35); }
+  50% { box-shadow: 0 0 0 5px rgba(34, 197, 94, 0); }
+}
+.vara-ai-avatar { animation: varaAiAvatarPulse 2.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .vara-ai-msg, .vara-ai-typing span, .vara-ai-caret, .vara-ai-avatar { animation: none; }
+}

@@ -28,6 +28,7 @@ import {
   isMultiPinBoxType,
 } from '../engine/plcEngine';
 import type { ProgramValidationSummary } from '../engine/siemensRules';
+import { splitTerminalCoil } from '../engine/ladderLayout';
 import { AlertCircle, AlertTriangle, CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import { useI18n } from '../i18n/LanguageContext';
 import { localizeNetworkTitle, translateBranchShortLabel } from '../i18n/translations';
@@ -667,7 +668,7 @@ const ElementTile: React.FC<ElementTileProps> = ({
       </svg>
 
       <span
-        className={`text-[9px] font-mono leading-none mt-0.5 truncate max-w-[74px] h-[11px] ${
+        className={`text-[9px] font-mono leading-none mt-0.5 truncate max-w-[74px] h-[13px] ${
           theme === 'dark' ? 'text-[#A7B0BC]' : 'text-[#4A5A6D]'
         }`}
       >
@@ -1667,23 +1668,71 @@ export const LadderView: React.FC<LadderViewProps> = ({
                       <span dir={isRtl ? 'rtl' : 'ltr'}>{t('ladder.tapToInsert')}</span>
                     </button>
                   ) : (
-                    <div className="flex items-center flex-1 min-w-max">
-                      <SeriesRenderer
-                        nodes={net.nodes}
-                        networkId={net.id}
-                        symbols={symbols}
-                        evaluation={evaluation}
-                        isRunning={isRunning}
-                        selection={selection}
-                        theme={theme}
-                        onSelect={onSelect}
-                        onAddParallelLeg={onAddParallelLeg}
-                      />
-                      <div
-                        className="flex-1 min-w-[16px] h-[2.5px]"
-                        style={{ backgroundColor: netOutOn ? wireOn : wireOff }}
-                      />
-                    </div>
+                    (() => {
+                      // SIMATIC/TIA style: a terminal coil sits at the very end
+                      // of the network (against the right rail) and everything
+                      // before it keeps its normal size; wire fills the gap.
+                      const { before, coil } = splitTerminalCoil(net.nodes, isCoilType);
+                      if (!coil) {
+                        return (
+                          <div className="flex items-center flex-1 min-w-max">
+                            <SeriesRenderer
+                              nodes={net.nodes}
+                              networkId={net.id}
+                              symbols={symbols}
+                              evaluation={evaluation}
+                              isRunning={isRunning}
+                              selection={selection}
+                              theme={theme}
+                              onSelect={onSelect}
+                              onAddParallelLeg={onAddParallelLeg}
+                            />
+                            <div
+                              className="flex-1 min-w-[16px] h-[2.5px]"
+                              style={{ backgroundColor: netOutOn ? wireOn : wireOff }}
+                            />
+                          </div>
+                        );
+                      }
+                      const coilInOn =
+                        isRunning && Boolean(evaluation.nodePower[coil.id]?.powerIn);
+                      return (
+                        <div className="flex items-center flex-1 min-w-0">
+                          <SeriesRenderer
+                            nodes={before}
+                            networkId={net.id}
+                            symbols={symbols}
+                            evaluation={evaluation}
+                            isRunning={isRunning}
+                            selection={selection}
+                            theme={theme}
+                            onSelect={onSelect}
+                            onAddParallelLeg={onAddParallelLeg}
+                          />
+                          {/* Filler wire only between elements: from the last
+                              pre-coil element to the terminal coil. No wire
+                              is drawn behind/through any element. */}
+                          <div
+                            aria-hidden
+                            className="flex-1 min-w-[16px] h-[2.5px]"
+                            style={{ backgroundColor: coilInOn ? wireOn : wireOff }}
+                          />
+                          <div className="shrink-0">
+                            <SeriesRenderer
+                              nodes={[coil]}
+                              networkId={net.id}
+                              symbols={symbols}
+                              evaluation={evaluation}
+                              isRunning={isRunning}
+                              selection={selection}
+                              theme={theme}
+                              onSelect={onSelect}
+                              onAddParallelLeg={onAddParallelLeg}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })()
                   )}
 
                   <div

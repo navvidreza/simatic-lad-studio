@@ -56,15 +56,27 @@ export const TopBar: React.FC<TopBarProps> = ({
   const totalBlockingIssues = blockingErrorCount + blockingWarningCount;
   const isRunBlocked = !isRunning && totalBlockingIssues > 0;
   const hasBlockingErrors = blockingErrorCount > 0;
+  const profileButton = onOpenProfile ? (
+    <button
+      type="button"
+      onClick={onOpenProfile}
+      aria-label={t('projects.openProfileAria')}
+      title={t('projects.profileTitle')}
+      className={`w-9 h-9 rounded-full bg-[#2B3644] hover:bg-[#364455] text-xs font-bold text-white border border-[#3D4C5E] flex items-center justify-center shrink-0 cursor-pointer transition-colors ${hasVipAccess ? 'vip-avatar-ring' : ''}`}
+    >
+      <span>{avatarInitial}</span>
+    </button>
+  ) : null;
 
   return (
     <header className="pt-safe w-full shrink-0 bg-[#19212C] border-b border-[#2B3644] select-none z-30">
       <div className="w-full max-w-6xl mx-auto px-2.5 sm:px-4 pt-1.5 pb-1.5 flex flex-col md:flex-row md:items-center md:justify-between gap-1.5 md:gap-4">
-        {/* Brand line: Menu top-left (drawer opens from left), profile top-right.
-            Physical order is fixed LTR in both languages; text inside buttons
-            keeps its own direction. */}
+        {/* Brand line: English/LTR places Profile on the far left before Menu and Projects.
+            Persian/RTL keeps the original layout (Menu top-left, Profile top-right).
+            Text inside buttons keeps its own direction. */}
         <div dir="ltr" className="flex items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-2 min-w-0 flex-1">
+            {!isRtl && profileButton}
             {onOpenMenu && (
               <button
                 type="button"
@@ -96,24 +108,14 @@ export const TopBar: React.FC<TopBarProps> = ({
               {projectName || 'SIMATIC LAD Studio Mobile'}
             </h1>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className={isRtl ? 'flex items-center gap-2 shrink-0' : 'flex items-center gap-2 shrink-0 md:hidden'}>
             <span
               dir={isRtl ? 'rtl' : 'ltr'}
               className="md:hidden text-[11px] font-mono tabular-nums text-[#A7B0BC] whitespace-nowrap shrink-0"
             >
               <span dir="ltr">OB1</span> · {isRunning ? t('topbar.run') : t('topbar.stop')}
             </span>
-            {onOpenProfile && (
-              <button
-                type="button"
-                onClick={onOpenProfile}
-                aria-label={t('projects.openProfileAria')}
-                title={t('projects.profileTitle')}
-                className={`w-9 h-9 rounded-full bg-[#2B3644] hover:bg-[#364455] text-xs font-bold text-white border border-[#3D4C5E] flex items-center justify-center shrink-0 cursor-pointer transition-colors ${hasVipAccess ? 'vip-avatar-ring' : ''}`}
-              >
-                <span>{avatarInitial}</span>
-              </button>
-            )}
+            {isRtl && profileButton}
           </div>
         </div>
 

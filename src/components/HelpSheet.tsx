@@ -131,8 +131,8 @@ export const ESP32_HELP: HelpContent = {
 };
 
 export const EXPORTS_HELP: HelpContent = {
-  titleFa: 'راهنمای خروجی‌ها: JSON و OB1',
-  titleEn: 'Exports guide: JSON and OB1',
+  titleFa: 'راهنمای خروجی‌ها: JSON، OB1 و TIA Portal',
+  titleEn: 'Exports guide: JSON, OB1 and TIA Portal',
   steps: [
     {
       fa: 'خروجی JSON: «خروجی JSON» را بزن تا کل پروژه (لدر و سمبل‌ها) در یک فایل .json ذخیره شود؛ برای پشتیبان و فرستادن برای دیگران.',
@@ -153,6 +153,22 @@ export const EXPORTS_HELP: HelpContent = {
     {
       fa: 'روی سورس راست‌کلیک و Compile را بزن تا OB1 ساخته شود؛ بعد سخت‌افزار (HW Config) را با آدرس‌های I/Q برنامه یکی کن و دانلود کن. خروجی‌های PDF و PNG و STL هم برای گزارش و چاپ در همین بخش‌اند.',
       en: 'Right-click the source and Compile to build OB1; then match HW Config I/Q addresses to the program and download. PDF, PNG and STL exports for reports are in this section too.',
+    },
+    {
+      fa: 'خروجی TIA Portal: دکمه «خروجی برای TIA Portal» را بزن؛ اپ می‌پرسد کدام فرمت را می‌خواهی: لدر، SCL یا STL.',
+      en: 'TIA Portal export: tap “Export for TIA Portal”; the app asks which format you want: Ladder, SCL or STL.',
+    },
+    {
+      fa: 'لدر (.xml): برنامه در TIA به شکل لدر باز می‌شود، ولی وارد کردن این فایل ابزار Openness می‌خواهد و کشیدن آن داخل پنجره TIA ممکن است کار نکند. قبل از وارد کردن، از پروژه TIA پشتیبان بگیر چون Main/OB1 بازنویسی می‌شود؛ دیتابلوک‌های نمونه تایمر/کانتر (IEC_Timer_…_DB) و تگ‌های آدرس‌های مطلق ممکن است لازم باشد اول داخل TIA ساخته شوند — اسم‌هایشان داخل فایل و پیام هشدار آمده است.',
+      en: 'Ladder (.xml): the program opens as ladder in TIA, but importing this file needs an Openness import tool and dragging it into the TIA window may not work. Back up the TIA project first because Main/OB1 is overwritten; timer/counter instance DBs (IEC_Timer_…_DB) and absolute-address tags may need to be created in TIA first — their names are in the file and the warning message.',
+    },
+    {
+      fa: 'SCL (.scl) برای S7-1200/1500: در TIA زیر PLC روی External source files دوبار کلیک کن (Add new external file)، فایل .scl را انتخاب کن، بعد روی سورس راست‌کلیک و Generate blocks from source را بزن تا LAD_Program و Main ساخته شوند. Main قبلی بازنویسی می‌شود، پس قبلش پشتیبان بگیر. بعد Compile کن و آدرس‌های I/Q سخت‌افزار را با برنامه یکی کن.',
+      en: 'SCL (.scl) for S7-1200/1500: in TIA double-click External source files under the PLC (Add new external file), select the .scl file, then right-click the source and choose Generate blocks from source to build LAD_Program and Main. The existing Main is overwritten, so back up first. Then compile and match hardware I/Q addresses to the program.',
+    },
+    {
+      fa: 'STL (.awl) فقط برای S7-300/400/1500 است؛ S7-1200 زبان STL ندارد. مسیر وارد کردن مثل SCL است: External source files ← Add new external file ← Generate blocks from source و OB1 قبلی بازنویسی می‌شود.',
+      en: 'STL (.awl) works only for S7-300/400/1500; S7-1200 has no STL. Import path is the same as SCL: External source files → Add new external file → Generate blocks from source, and the existing OB1 is overwritten.',
     },
   ],
 };

@@ -19,7 +19,7 @@ const AUTH_SESSION_KEY = 'vara_auth_session_v1';
 const VIP_TRIAL_PREFIX = 'vara_vip_trial_v1:';
 
 export const FREE_PROJECT_LIMIT = 3;
-export const TRIAL_DURATION_DAYS = 7;
+export const TRIAL_DURATION_DAYS = 1;
 export const TRIAL_DURATION_MS = TRIAL_DURATION_DAYS * 24 * 60 * 60 * 1000;
 
 export function normalizeAccountKey(accountKey: string): string {
@@ -28,6 +28,42 @@ export function normalizeAccountKey(accountKey: string): string {
 
 export function getProjectsStorageKey(accountKey: string): string {
   return `${PROJECTS_STORAGE_PREFIX}${normalizeAccountKey(accountKey)}`;
+}
+
+export function getProjectsBackupKey(accountKey: string): string {
+  return `${getProjectsStorageKey(accountKey)}:backup`;
+}
+
+export const STORAGE_ERROR_EVENT = 'simatic-storage-error';
+
+function reportStorageError(): void {
+  try {
+    window.dispatchEvent(new CustomEvent(STORAGE_ERROR_EVENT));
+  } catch {
+    // Non-browser environment: nothing to notify.
+  }
+}
+
+// Quarantine unreadable raw data under a separate key so it is never lost,
+// even if no valid backup exists to restore from.
+function quarantineCorruptProjects(accountKey: string, raw: string): void {
+  try {
+    const quarantineKey = `${getProjectsStorageKey(accountKey)}:corrupt:${Date.now()}`;
+    if (localStorage.getItem(quarantineKey) === null) {
+      localStorage.setItem(quarantineKey, raw);
+    }
+  } catch {
+    // Quarantine is best-effort; the main key is still left untouched.
+  }
+}
+
+function tryParseProjects(raw: string | null): SavedProjectRecord[] | null {
+  if (raw === null) return null;
+  try {
+    return sanitizeProjectsList(JSON.parse(raw));
+  } catch {
+    return null;
+  }
 }
 
 export function buildStarterSnapshot(): ProjectSnapshot {
@@ -92,16 +128,37 @@ export function loadSavedProjects(accountKey: string): SavedProjectRecord[] {
 
   const storageKey = getProjectsStorageKey(normalizedKey);
 
+  let existingRaw: string | null = null;
   try {
-    const raw = localStorage.getItem(storageKey);
-    if (raw !== null) {
-      const sanitized = sanitizeProjectsList(JSON.parse(raw));
-      if (sanitized !== null) {
-        return sanitized;
-      }
-    }
+    existingRaw = localStorage.getItem(storageKey);
   } catch {
-    // Ignore storage read issues and initialize account defaults
+    existingRaw = null;
+  }
+  if (existingRaw !== null) {
+    const sanitized = tryParseProjects(existingRaw);
+    if (sanitized !== null) {
+      return sanitized;
+    }
+    // Corrupt data must never be overwritten with defaults or an empty list:
+    // quarantine the raw bytes and restore the last known-good backup.
+    quarantineCorruptProjects(normalizedKey, existingRaw);
+    let backupRaw: string | null = null;
+    try {
+      backupRaw = localStorage.getItem(getProjectsBackupKey(normalizedKey));
+    } catch {
+      backupRaw = null;
+    }
+    const restored = tryParseProjects(backupRaw);
+    if (restored !== null) {
+      try {
+        localStorage.setItem(storageKey, backupRaw as string);
+      } catch {
+        reportStorageError();
+      }
+      return restored;
+    }
+    // No usable backup: keep the corrupt key untouched for manual recovery.
+    return [];
   }
 
   // Only navid owns the default 'Main Motor Starter' project and any legacy pre-isolation data.
@@ -164,13 +221,26 @@ export function loadSavedProjects(accountKey: string): SavedProjectRecord[] {
 export function saveProjectsList(
   accountKey: string,
   projects: SavedProjectRecord[]
-): void {
+): boolean {
   const normalizedKey = normalizeAccountKey(accountKey);
-  if (!normalizedKey) return;
+  if (!normalizedKey) return false;
+  const storageKey = getProjectsStorageKey(normalizedKey);
   try {
-    localStorage.setItem(getProjectsStorageKey(normalizedKey), JSON.stringify(projects));
+    // Keep the previous known-good value as a local backup before overwriting.
+    const previousRaw = localStorage.getItem(storageKey);
+    if (previousRaw !== null && tryParseProjects(previousRaw) !== null) {
+      try {
+        localStorage.setItem(getProjectsBackupKey(normalizedKey), previousRaw);
+      } catch {
+        // Backup is best-effort; the main save below still proceeds.
+      }
+    }
+    localStorage.setItem(storageKey, JSON.stringify(projects));
+    return true;
   } catch {
-    // Ignore localStorage quota issues
+    // Quota or storage failure must surface to the user, never fail silently.
+    reportStorageError();
+    return false;
   }
 }
 
@@ -587,10 +657,36 @@ export function migrateAccountStorageKey(oldAccountKey: string, newAccountKey: s
     const newProjKey = getProjectsStorageKey(newKey);
     const oldProjectsRaw = localStorage.getItem(oldProjKey);
     if (oldProjectsRaw !== null) {
-      if (localStorage.getItem(newProjKey) === null) {
+      const newProjectsRaw = localStorage.getItem(newProjKey);
+      if (newProjectsRaw === null) {
         localStorage.setItem(newProjKey, oldProjectsRaw);
+        localStorage.removeItem(oldProjKey);
+      } else {
+        // Both keys exist: merge by project id (newer copy wins) instead of
+        // deleting the old account's projects.
+        const oldList = tryParseProjects(oldProjectsRaw);
+        const newList = tryParseProjects(newProjectsRaw);
+        if (oldList !== null && newList !== null) {
+          const byId = new Map<string, SavedProjectRecord>();
+          for (const project of [...oldList, ...newList]) {
+            const existing = byId.get(project.id);
+            if (!existing || (project.updatedAt || 0) >= (existing.updatedAt || 0)) {
+              byId.set(project.id, project);
+            }
+          }
+          const merged = [...byId.values()].sort(
+            (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)
+          );
+          if (saveProjectsList(newKey, merged)) {
+            localStorage.removeItem(oldProjKey);
+          }
+        } else {
+          // One side is unreadable: preserve the old raw data under the new
+          // account's backup key and keep the old key for manual recovery.
+          quarantineCorruptProjects(newKey, oldProjectsRaw);
+          reportStorageError();
+        }
       }
-      localStorage.removeItem(oldProjKey);
     }
   } catch {
     // Ignore storage migration issues
@@ -640,35 +736,44 @@ export function loadVipTrial(accountKey: string): VipTrialRecord | null {
   return null;
 }
 
-export function startVipTrial(
+/**
+ * Caches the SERVER trial record locally for display/offline only.
+ * The server (app_users.trial_started_at/trial_expires_at) is the only
+ * authority: starting a trial goes through POST /api/trial/start and VIP
+ * exports re-verify GET /api/entitlement, so editing this cache grants
+ * nothing. Passing null clears a stale local-only trial once the server
+ * has answered.
+ */
+export function cacheServerTrial(
   accountKey: string,
-  now: number = Date.now()
-): VipTrialRecord | null {
+  trial: VipTrialRecord | null
+): void {
   const normalizedKey = normalizeAccountKey(accountKey);
-  if (!normalizedKey) return null;
-  const existing = loadVipTrial(normalizedKey);
-  if (existing) {
-    // Trial is strictly one-time per account and cannot be restarted.
-    return existing;
-  }
-  const record: VipTrialRecord = {
-    startedAt: now,
-    expiresAt: now + TRIAL_DURATION_MS,
-  };
+  if (!normalizedKey) return;
   try {
-    localStorage.setItem(getVipTrialStorageKey(normalizedKey), JSON.stringify(record));
+    if (trial) {
+      localStorage.setItem(
+        getVipTrialStorageKey(normalizedKey),
+        JSON.stringify(trial)
+      );
+    } else {
+      localStorage.removeItem(getVipTrialStorageKey(normalizedKey));
+    }
   } catch {
     // Ignore storage quota issues
   }
-  return record;
 }
 
 export function getVipAccessStatus(
   accountKey: string,
   accountIsVip: boolean,
-  now: number = Date.now()
+  now: number = Date.now(),
+  // When the server entitlement is known, pass its trial record (or null)
+  // so display follows the server, not the local cache. Undefined = the
+  // server has not answered yet; fall back to the display cache.
+  serverTrial?: VipTrialRecord | null
 ): VipAccessStatus {
-  const trial = loadVipTrial(accountKey);
+  const trial = serverTrial !== undefined ? serverTrial : loadVipTrial(accountKey);
   if (accountIsVip) {
     return {
       effectiveVip: true,

@@ -79,6 +79,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordEmailCode, setPasswordEmailCode] = useState('');
+  const [sendingPasswordCode, setSendingPasswordCode] = useState(false);
   const [passwordFeedback, setPasswordFeedback] = useState<{
     kind: 'ok' | 'err';
     text: string;
@@ -341,6 +343,41 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     }
   };
 
+  const handleSendPasswordCode = async () => {
+    if (sendingPasswordCode || savingPassword) return;
+    if (isLocalOnlyToken || !session.gmail) {
+      setPasswordFeedback({ kind: 'err', text: t('profile.errOfflinePwd') });
+      return;
+    }
+    setSendingPasswordCode(true);
+    setPasswordFeedback(null);
+    try {
+      const res = await fetch(apiUrl('/api/auth/email/send-code'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: session.gmail }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+      } | null;
+      if (!res.ok) {
+        setPasswordFeedback({
+          kind: 'err',
+          text: data?.error
+            ? translateServerMessage(data.error, lang)
+            : t('profile.errSendPwdCode'),
+        });
+        return;
+      }
+      setPasswordFeedback({ kind: 'ok', text: t('profile.pwdCodeSent') });
+    } catch {
+      setPasswordFeedback({ kind: 'err', text: t('profile.errServerReach') });
+    } finally {
+      setSendingPasswordCode(false);
+    }
+  };
+
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (savingPassword) return;
@@ -352,14 +389,22 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       return;
     }
 
-    if (!currentPassword) {
+    const emailCode = passwordEmailCode.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[^0-9]/g, '');
+    if (!currentPassword && !emailCode) {
       setPasswordFeedback({
         kind: 'err',
-        text: t('profile.errEnterCurrentPwd'),
+        text: t('profile.errEnterPwdCode'),
       });
       return;
     }
-    if (!newPassword || newPassword.length < 6 || newPassword.length > 200) {
+    if (!currentPassword && emailCode.length !== 6) {
+      setPasswordFeedback({
+        kind: 'err',
+        text: t('profile.errEnterPwdCode'),
+      });
+      return;
+    }
+    if (!newPassword || newPassword.length < 8 || newPassword.length > 200) {
       setPasswordFeedback({
         kind: 'err',
         text: t('profile.errNewPwdLength'),
@@ -390,7 +435,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           'Content-Type': 'application/json',
           Authorization: `Bearer ${session.token}`,
         },
-        body: JSON.stringify({ currentPassword, newPassword }),
+        body: JSON.stringify(currentPassword ? { currentPassword, newPassword } : { emailCode, newPassword }),
       });
       const data = (await res.json().catch(() => null)) as {
         ok?: boolean;
@@ -409,6 +454,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       }
 
       setCurrentPassword('');
+      setPasswordEmailCode('');
       setNewPassword('');
       setConfirmNewPassword('');
       setPasswordFeedback({
@@ -1157,6 +1203,44 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                         )}
                       </button>
                     </div>
+
+                    {!isBuiltinAdmin && session.gmail && (
+                      <div className="space-y-2 rounded-lg border border-[#2B3644] bg-[#19212C] p-2.5">
+                        <p className="text-[11px] leading-5 text-[#A7B0BC]">
+                          {t('profile.pwdEmailCodeHint')}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={handleSendPasswordCode}
+                          disabled={sendingPasswordCode || savingPassword}
+                          className="w-full min-h-[44px] px-4 rounded-lg bg-[#2B3644] hover:bg-[#364455] disabled:opacity-60 text-white border border-[#3D4C5E] text-xs font-semibold cursor-pointer"
+                        >
+                          {sendingPasswordCode
+                            ? t('profile.sendingPwdCode')
+                            : t('profile.sendPwdCodeBtn')}
+                        </button>
+                        <label
+                          htmlFor="profile-password-email-code"
+                          className="block text-[11px] font-semibold text-[#A7B0BC]"
+                        >
+                          {t('profile.pwdCodeLabel')}
+                        </label>
+                        <input
+                          id="profile-password-email-code"
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          value={passwordEmailCode}
+                          onChange={(e) => {
+                            setPasswordEmailCode(e.target.value);
+                            if (passwordFeedback) setPasswordFeedback(null);
+                          }}
+                          placeholder={t('profile.pwdCodePlaceholder')}
+                          disabled={savingPassword}
+                          className="w-full min-h-[44px] px-3 rounded-lg bg-[#1E2733] border border-[#2B3644] focus:border-[#E8EAED] focus:outline-none text-sm text-white placeholder:text-[#A7B0BC] text-start"
+                        />
+                      </div>
+                    )}
 
                     <label
                       htmlFor="profile-new-password"

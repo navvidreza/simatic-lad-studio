@@ -14,6 +14,12 @@ import { INDUSTRIAL_TEMPLATES } from '../data/templates';
 import { UpgradeScreen } from './UpgradeScreen';
 import { EXPORTS_HELP, HelpButton } from './HelpSheet';
 import { useI18n } from '../i18n/LanguageContext';
+import type { AiConstraints } from '../engine/aiConstraints';
+import { VaraAiChat } from './VaraAiChat';
+import { saveTextFile } from '../utils/saveExportFile';
+import sampleAll74JsonText from '../data/simatic-all-74-pieces.json?raw';
+import { HmiPanel } from '../hmi/HmiPanel';
+import type { HmiProject } from '../hmi/hmiTypes';
 import {
   getPresetCopy,
   getTemplateCopy,
@@ -26,12 +32,14 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   Check,
   CheckCircle2,
   Code2,
   Copy,
   Crown,
   Download,
+  ExternalLink,
   FileCode2,
   FileText,
   FolderOpen,
@@ -51,9 +59,13 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  CircuitBoard,
+  Gauge,
+  Sparkles,
 } from 'lucide-react';
 
 export type MenuSection =
+  | 'ai'
   | 'stl'
   | 'rules'
   | 'templates'
@@ -62,9 +74,11 @@ export type MenuSection =
   | 'presets'
   | 'symbols'
   | 'system'
+  | 'hmi'
   | 'upgrade';
 
 interface MenuDrawerProps {
+  projectId: string;
   projectName: string;
   networks: Network[];
   symbols: Record<string, string>;
@@ -86,6 +100,13 @@ interface MenuDrawerProps {
   onExportPDF: () => void;
   onExportPNG: () => void;
   onExportAWL: () => void;
+  onExportTIA: (kind: 'stl' | 'scl' | 'lad') => void;
+  /** HMI operator panel (VIP section in the drawer). */
+  hmiProject: HmiProject;
+  onChangeHmiProject: (h: HmiProject) => void;
+  hmiTagValues: Record<string, number | boolean>;
+  onHmiTagWrite: (tag: string, value: number | boolean) => void;
+  isRunning: boolean;
   simSpeed: SimSpeed;
   onChangeSimSpeed: (speed: SimSpeed) => void;
   onStepScan: () => void;
@@ -94,10 +115,20 @@ interface MenuDrawerProps {
   onClearIoHistory: () => void;
   username: string;
   isVip: boolean;
+  /** Permanent VIP/admin only (free + trial locked out of Vara AI). */
+  canUseAi: boolean;
   vipStatus: VipAccessStatus;
   onOpenUpgrade: (reason?: string) => void;
   onStartTrial: () => void;
+  /** Server check (GET /api/entitlement) run before the STL copy export. */
+  onVerifyVipExport: () => Promise<'ok' | 'denied' | 'offline'>;
+  onAiCircuit: (prompt: string, constraints?: AiConstraints, context?: any, requestId?: string) => Promise<{ ok: boolean; error?: string; circuit?: any; explanation?: string; scenario?: string; suggestions?: string[]; warnings?: string[]; ledgerUpdates?: Array<{ id: string; status: string }>; escalated?: boolean; answer?: string; provider?: string; requestHash?: string; remaining?: number | null; limit?: number | null; unlimited?: boolean }>;
+  onAiFeedback?: (payload: any) => Promise<{ ok: boolean; verified?: boolean }>;
+  onLoadAiVersion: (circuit: any) => void;
   onBackToProjects?: () => void;
+  /** ESP32 lives at the very bottom of the drawer (VIP-gated by parent). */
+  onOpenHardware?: () => void;
+  hardwareLocked?: boolean;
   /** 'drawer' = side option list; 'sheet' = selected section bottom sheet. */
   view: 'drawer' | 'sheet';
   onClose: () => void;
@@ -115,6 +146,7 @@ const COMMON_SYMBOL_ADDRS = [
 const SIM_SPEEDS: SimSpeed[] = [0.25, 0.5, 1, 2];
 
 export const MenuDrawer: React.FC<MenuDrawerProps> = ({
+  projectId,
   projectName,
   networks,
   symbols,
@@ -136,6 +168,12 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   onExportPDF,
   onExportPNG,
   onExportAWL,
+  onExportTIA,
+  hmiProject,
+  onChangeHmiProject,
+  hmiTagValues,
+  onHmiTagWrite,
+  isRunning,
   simSpeed,
   onChangeSimSpeed,
   onStepScan,
@@ -144,10 +182,17 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   onClearIoHistory,
   username,
   isVip,
+  canUseAi,
   vipStatus,
   onOpenUpgrade,
   onStartTrial,
+  onVerifyVipExport,
+  onAiCircuit,
+  onAiFeedback,
+  onLoadAiVersion,
   onBackToProjects,
+  onOpenHardware,
+  hardwareLocked,
   view,
   onClose,
   onOpenSection,
@@ -159,6 +204,8 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
     onChangeSection?.(next);
   };
   const [copied, setCopied] = useState(false);
+  const [sampleDownloadError, setSampleDownloadError] = useState<string | null>(null);
+  const [tiaChooserOpen, setTiaChooserOpen] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [sheetDragY, setSheetDragY] = useState(0);
@@ -199,6 +246,16 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
       onOpenUpgrade(t('app.vipStlReason'));
       return;
     }
+    // Server-verified like every VIP export: local state is display only.
+    const gate = await onVerifyVipExport();
+    if (gate === 'offline') {
+      onOpenUpgrade(t('app.exportOfflineVerify'));
+      return;
+    }
+    if (gate !== 'ok') {
+      onOpenUpgrade(t('app.vipStlReason'));
+      return;
+    }
     try {
       await navigator.clipboard.writeText(stlCode);
       setCopied(true);
@@ -229,7 +286,37 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
     e.target.value = '';
   };
 
+  const handleDownloadSample74 = async () => {
+    if (!hasVipAccess) {
+      onOpenUpgrade(t('app.vipJsonReason'));
+      return;
+    }
+    // Server-verified like every VIP export: local state is display only.
+    const gate = await onVerifyVipExport();
+    if (gate === 'offline') {
+      onOpenUpgrade(t('app.exportOfflineVerify'));
+      return;
+    }
+    if (gate !== 'ok') {
+      onOpenUpgrade(t('app.vipJsonReason'));
+      return;
+    }
+    try {
+      setSampleDownloadError(null);
+      await saveTextFile({
+        filename: 'simatic-all-74-pieces.json',
+        content: sampleAll74JsonText,
+        mimeType: 'application/json',
+        shareTitle: 'simatic-all-74-pieces.json',
+        shareText: 'simatic-all-74-pieces.json',
+      });
+    } catch {
+      setSampleDownloadError(t('menu.exportSample74Failed'));
+    }
+  };
+
   const sectionTitleMap: Record<MenuSection, string> = {
+    ai: t('menu.tab.ai'),
     stl: t('menu.tab.stl'),
     rules: t('menu.tab.rules'),
     templates: t('menu.tab.templates'),
@@ -238,11 +325,13 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
     presets: t('menu.tab.presets'),
     symbols: t('menu.tab.symbols'),
     system: t('menu.tab.plc'),
+    hmi: t('menu.tab.hmi'),
     upgrade: t('menu.tab.upgrade'),
   };
 
   const menuOptions = (
     [
+      { id: 'ai', label: t('menu.tab.ai'), icon: Sparkles, vipLocked: !canUseAi },
       { id: 'exports', label: t('menu.tab.exports'), icon: FileText, vipLocked: !hasVipAccess },
       {
         id: 'rules',
@@ -259,6 +348,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
       { id: 'presets', label: t('menu.tab.presets'), icon: FolderOpen, vipLocked: false },
       { id: 'symbols', label: t('menu.tab.symbols'), icon: Tag, vipLocked: false },
       { id: 'system', label: t('menu.tab.plc'), icon: RotateCcw, vipLocked: false },
+      { id: 'hmi', label: t('menu.tab.hmi'), icon: Gauge, vipLocked: !hasVipAccess },
       { id: 'upgrade', label: t('menu.tab.upgrade'), icon: Crown, vipLocked: false },
     ] as const
   );
@@ -298,7 +388,17 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => onOpenSection(item.id)}
+                  onClick={() => {
+                    if (item.id === 'ai' && !canUseAi) {
+                      onOpenUpgrade(t('vip.aiLockReason'));
+                      return;
+                    }
+                    if (item.id === 'hmi' && !hasVipAccess) {
+                      onOpenUpgrade(t('app.vipHmiReason'));
+                      return;
+                    }
+                    onOpenSection(item.id);
+                  }}
                   className="w-full min-h-[52px] px-3 rounded-lg bg-[#1E2733] hover:bg-[#2B3644] active:bg-[#2B3644] border border-[#2B3644] text-start flex items-center gap-3 cursor-pointer transition-colors"
                 >
                   <Icon className="w-5 h-5 shrink-0 text-[#E8EAED]" />
@@ -322,8 +422,22 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
               );
             })}
           </nav>
+          {onOpenHardware && (
+            <div className="shrink-0 px-2 pb-1 pt-1 border-t border-[#2B3644]">
+              <button
+                type="button"
+                onClick={onOpenHardware}
+                className="w-full min-h-[52px] px-3 rounded-lg bg-[#1E2733] hover:bg-[#2B3644] active:bg-[#2B3644] border border-[#2B3644] text-start flex items-center gap-3 cursor-pointer transition-colors"
+              >
+                <CircuitBoard className="w-5 h-5 shrink-0 text-[#E8EAED]" />
+                <span className="flex-1 min-w-0 text-sm font-semibold text-white truncate">{t('nav.hardware')}</span>
+                {hardwareLocked && <Lock className="w-3.5 h-3.5 shrink-0 text-[#A7B0BC]" />}
+                <ForwardIcon className="w-4 h-4 shrink-0 text-[#A7B0BC]" />
+              </button>
+            </div>
+          )}
           {onBackToProjects && (
-            <div className="shrink-0 px-2 pb-3 pt-1 border-t border-[#2B3644]">
+            <div className="shrink-0 px-2 pb-3 pt-1">
               <button
                 type="button"
                 onClick={onBackToProjects}
@@ -348,7 +462,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
         className="menu-backdrop-animate absolute inset-0 w-full h-full bg-black/55 cursor-pointer"
       />
       <div
-        className="menu-sheet-animate absolute inset-x-0 bottom-0 mx-auto w-full max-w-6xl bg-[#19212C] border-t border-[#2B3644] rounded-t-2xl shadow-2xl max-h-[78dvh] flex flex-col pb-safe"
+        className={`menu-sheet-animate absolute inset-x-0 bottom-0 mx-auto w-full max-w-6xl bg-[#19212C] border-t border-[#2B3644] rounded-t-2xl shadow-2xl flex flex-col pb-safe ${section === 'ai' ? 'h-[92dvh]' : 'max-h-[78dvh]'}`}
         style={
           sheetDragY > 0
             ? { transform: `translateY(${sheetDragY}px)`, transition: 'none' }
@@ -377,8 +491,28 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
           </div>
         </div>
       {/* Scrollable body */}
+      {section === 'ai' ? (
+        <VaraAiChat key={username + ':' + projectId} username={username} projectId={projectId} canUseAi={canUseAi} onLocked={() => onOpenUpgrade(t('vip.aiLockReason'))} onAiCircuit={onAiCircuit} onAiFeedback={onAiFeedback} onLoadCircuit={onLoadAiVersion} onOpenEditor={onClose} />
+      ) : (
       <div className="flex-1 overflow-y-auto tia-scroll">
         <div className="w-full max-w-6xl mx-auto px-3 pb-3 pt-1">
+          {section === 'hmi' && (
+            hasVipAccess ? (
+              <HmiPanel
+                lang={lang}
+                hmi={hmiProject}
+                onChange={onChangeHmiProject}
+                tagValues={hmiTagValues}
+                onTagWrite={onHmiTagWrite}
+                isRunning={isRunning}
+                networks={networks}
+                symbols={symbols}
+              />
+            ) : (
+              <p className="text-xs text-[#A7B0BC]">{t('app.vipHmiReason')}</p>
+            )
+          )}
+
           {section === 'upgrade' && (
             <UpgradeScreen
               username={username}
@@ -475,6 +609,24 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                 </span>
               </div>
 
+              <a
+                href="https://varaholding.ir/app#tutorials"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full min-h-[60px] px-3.5 py-3 rounded-lg bg-[#19212C] hover:bg-[#212B38] border border-cyan-500/60 hover:border-cyan-400/85 shadow-[0_0_16px_-4px_rgba(6,182,212,0.45)] text-start flex items-center justify-between gap-2.5 cursor-pointer transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-8 h-8 rounded-md bg-cyan-500/15 border border-cyan-400/35 flex items-center justify-center shrink-0">
+                    <BookOpen className="w-4 h-4 text-cyan-400 shrink-0" />
+                  </span>
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="text-xs font-bold text-white">{t('menu.exportsGuideTitle')}</div>
+                    <div className="text-[11px] text-[#A7B0BC] leading-snug break-words">{t('menu.exportsGuideDesc')}</div>
+                  </div>
+                </div>
+                <ExternalLink className="w-4 h-4 text-cyan-300/85 shrink-0" />
+              </a>
+
               {hasVipAccess && importError && (
                 <p className="text-xs text-[#E8EAED] bg-[#1E2733] border border-[#3D4C5E] rounded-lg px-2.5 py-1.5 font-medium">
                   {importError}
@@ -521,6 +673,95 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   {!hasVipAccess && <Lock className="w-4 h-4 text-blue-300/85 shrink-0" />}
                 </button>
               </div>
+
+              <p className="text-[11px] leading-snug rounded-lg bg-amber-500/10 border border-amber-400/40 text-amber-200 px-2.5 py-2">{t('menu.exportBlockWarn')}</p>
+
+              {/* Section 1b: TIA Portal — format chooser (Ladder / SCL / STL) */}
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex items-center gap-1.5 px-0.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-teal-400 shrink-0" />
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-teal-300">
+                    {t('menu.exportsSectionTia')}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    hasVipAccess
+                      ? setTiaChooserOpen(true)
+                      : onOpenUpgrade(t('app.vipTiaReason'))
+                  }
+                  className="w-full min-h-[60px] px-3.5 py-3 rounded-lg bg-[#19212C] hover:bg-[#212B38] border border-teal-500/60 hover:border-teal-400/85 shadow-[0_0_16px_-4px_rgba(20,184,166,0.45)] text-start flex items-center justify-between gap-2.5 cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-8 h-8 rounded-md bg-teal-500/15 border border-teal-400/35 flex items-center justify-center shrink-0">
+                      <FileCode2 className="w-4 h-4 text-teal-400 shrink-0" />
+                    </span>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center flex-wrap gap-1.5">
+                        <span className="text-xs font-bold text-white">
+                          {t('menu.exportTiaChooseTitle')}
+                        </span>
+                        <span dir="ltr" className="px-1.5 py-0.5 rounded bg-teal-500/15 border border-teal-400/35 text-[10px] font-mono font-bold text-teal-300 leading-none shrink-0">
+                          .xml / .scl / .awl
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#A7B0BC] leading-snug break-words">
+                        {t('menu.exportTiaChooseDesc')}
+                      </div>
+                    </div>
+                  </div>
+                  {!hasVipAccess && <Lock className="w-4 h-4 text-teal-300/85 shrink-0" />}
+                </button>
+              </div>
+
+              {tiaChooserOpen && (
+                <div
+                  className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/60 p-3"
+                  onClick={() => setTiaChooserOpen(false)}
+                >
+                  <div
+                    className="w-full max-w-md rounded-2xl bg-[#19212C] border border-teal-500/50 p-4 space-y-2.5 shadow-2xl"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="text-sm font-bold text-white">{t('menu.tiaChooserTitle')}</div>
+                    <div className="text-[11px] text-[#A7B0BC]">{t('menu.tiaChooserSubtitle')}</div>
+                    <div className="text-[11px] leading-snug rounded-lg bg-amber-500/10 border border-amber-400/40 text-amber-200 px-2.5 py-2">{t('menu.exportBlockWarn')}</div>
+                    {(
+                      [
+                        { kind: 'lad' as const, badge: '.xml', title: t('menu.exportTiaLadTitle'), desc: t('menu.exportTiaLadDesc') },
+                        { kind: 'scl' as const, badge: '.scl', title: t('menu.exportTiaSclTitle'), desc: t('menu.exportTiaSclDesc') },
+                        { kind: 'stl' as const, badge: '.awl', title: t('menu.exportTiaTitle'), desc: t('menu.exportTiaDesc') },
+                      ]
+                    ).map((opt) => (
+                      <button
+                        key={opt.kind}
+                        type="button"
+                        onClick={() => {
+                          setTiaChooserOpen(false);
+                          onExportTIA(opt.kind);
+                        }}
+                        className="w-full min-h-[56px] px-3.5 py-3 rounded-lg bg-[#131922] hover:bg-[#212B38] border border-teal-500/50 hover:border-teal-400/85 text-start cursor-pointer transition-colors"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-white">{opt.title}</span>
+                          <span dir="ltr" className="px-1.5 py-0.5 rounded bg-teal-500/15 border border-teal-400/35 text-[10px] font-mono font-bold text-teal-300 leading-none">
+                            {opt.badge}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#A7B0BC] leading-snug mt-0.5">{opt.desc}</div>
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setTiaChooserOpen(false)}
+                      className="w-full min-h-[44px] rounded-lg bg-[#212B38] hover:bg-[#2B3644] text-xs font-bold text-white cursor-pointer transition-colors"
+                    >
+                      {t('menu.tiaChooserCancel')}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Section 2: Project Backup (JSON Export / Import) — Amber/Gold accent */}
               <div className="space-y-1.5 min-w-0">
@@ -599,6 +840,49 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                     {!hasVipAccess && <Lock className="w-4 h-4 text-amber-300/85 shrink-0" />}
                   </button>
                 </div>
+              </div>
+
+              {/* Section 2b: Ready-made training sample (all 74 pieces) — Emerald accent */}
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex items-center gap-1.5 px-0.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                    {t('menu.exportsSectionSample')}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadSample74()}
+                  className="w-full min-h-[60px] px-3.5 py-3 rounded-lg bg-[#19212C] hover:bg-[#212B38] border border-emerald-500/60 hover:border-emerald-400/85 shadow-[0_0_16px_-4px_rgba(16,185,129,0.45)] text-start flex items-center justify-between gap-2.5 cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-8 h-8 rounded-md bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center shrink-0">
+                      <Download className="w-4 h-4 text-emerald-400 shrink-0" />
+                    </span>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center flex-wrap gap-1.5">
+                        <span className="text-xs font-bold text-white">
+                          {t('menu.exportSample74Title')}
+                        </span>
+                        <span
+                          dir="ltr"
+                          className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-mono font-bold text-emerald-300 leading-none shrink-0"
+                        >
+                          .json
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#A7B0BC] leading-snug break-words">
+                        {t('menu.exportSample74Desc')}
+                      </div>
+                    </div>
+                  </div>
+                  {!hasVipAccess && <Lock className="w-4 h-4 text-emerald-300/85 shrink-0" />}
+                </button>
+                {sampleDownloadError && (
+                  <p className="text-xs text-[#E8EAED] bg-[#1E2733] border border-[#3D4C5E] rounded-lg px-2.5 py-1.5 font-medium">
+                    {sampleDownloadError}
+                  </p>
+                )}
               </div>
 
               {/* Section 3: Documents, Image & STL — Neutral styling */}
@@ -1237,6 +1521,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
 
         </div>
       </div>
+      )}
       </div>
     </div>
   );

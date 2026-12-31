@@ -19,6 +19,8 @@ export const BACK_PRIORITY = {
   panel: 50, // Instructions / I/O / Edit / Menu bottom panels (minimize)
   inlineForm: 45, // I/O add form, login forgot-password help
   collapsible: 40, // templates library
+  hmiSheet: 46, // HMI element editor sheet
+  hmiRuntime: 44, // HMI runtime mode (back returns to edit)
 } as const;
 
 interface BackLayer {

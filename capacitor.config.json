@@ -1,5 +1,8 @@
 {
   "appId": "com.navvidreza.simaticlad",
   "appName": "SIMATIC LAD Studio",
-  "webDir": "dist"
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
 }

@@ -1,0 +1,2238 @@
+{
+  "networks": [
+    {
+      "id": "net1",
+      "title": "1 - کنتاکت‌ها و NOT",
+      "comment": "NO و NC و NOT",
+      "nodes": [
+        {
+          "id": "el1",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I0.0"
+        },
+        {
+          "id": "el2",
+          "kind": "ELEMENT",
+          "type": "NC",
+          "address": "I0.1"
+        },
+        {
+          "id": "el3",
+          "kind": "ELEMENT",
+          "type": "NOT",
+          "address": ""
+        },
+        {
+          "id": "el4",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q0.0"
+        }
+      ]
+    },
+    {
+      "id": "net2",
+      "title": "2 - لبه‌ها P و N",
+      "comment": "تشخیص لبه بالا و پایین",
+      "nodes": [
+        {
+          "id": "el5",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I0.2"
+        },
+        {
+          "id": "el6",
+          "kind": "ELEMENT",
+          "type": "P",
+          "address": "M10.0",
+          "edgeBit": "M10.0"
+        },
+        {
+          "id": "el7",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q0.1"
+        }
+      ]
+    },
+    {
+      "id": "net3",
+      "title": "3 - لبه پایین N",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el8",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I0.3"
+        },
+        {
+          "id": "el9",
+          "kind": "ELEMENT",
+          "type": "N",
+          "address": "M10.1",
+          "edgeBit": "M10.1"
+        },
+        {
+          "id": "el10",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q0.2"
+        }
+      ]
+    },
+    {
+      "id": "net4",
+      "title": "4 - کویل معکوس NCOIL",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el11",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I0.4"
+        },
+        {
+          "id": "el12",
+          "kind": "ELEMENT",
+          "type": "NCOIL",
+          "address": "Q0.3"
+        }
+      ]
+    },
+    {
+      "id": "net5",
+      "title": "5 - SET و RESET",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el13",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I0.5"
+        },
+        {
+          "id": "el14",
+          "kind": "ELEMENT",
+          "type": "SET",
+          "address": "M0.0"
+        }
+      ]
+    },
+    {
+      "id": "net6",
+      "title": "6 - RESET",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el15",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I0.6"
+        },
+        {
+          "id": "el16",
+          "kind": "ELEMENT",
+          "type": "RESET",
+          "address": "M0.0"
+        }
+      ]
+    },
+    {
+      "id": "net7",
+      "title": "7 - MID و SAVE",
+      "comment": "خروجی میانی و ذخیره BR",
+      "nodes": [
+        {
+          "id": "el17",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I0.7"
+        },
+        {
+          "id": "el18",
+          "kind": "ELEMENT",
+          "type": "MID",
+          "address": "M0.1"
+        },
+        {
+          "id": "el19",
+          "kind": "ELEMENT",
+          "type": "SAVE",
+          "address": "BR"
+        },
+        {
+          "id": "el20",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q0.4"
+        }
+      ]
+    },
+    {
+      "id": "net8",
+      "title": "8 - POS_COIL و NEG_COIL",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el21",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I1.0"
+        },
+        {
+          "id": "el22",
+          "kind": "ELEMENT",
+          "type": "POS_COIL",
+          "address": "Q0.5",
+          "edgeBit": "M10.2"
+        }
+      ]
+    },
+    {
+      "id": "net9",
+      "title": "9 - NEG_COIL",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el23",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I1.1"
+        },
+        {
+          "id": "el24",
+          "kind": "ELEMENT",
+          "type": "NEG_COIL",
+          "address": "Q0.6",
+          "edgeBit": "M10.3"
+        }
+      ]
+    },
+    {
+      "id": "net10",
+      "title": "10 - POS_BOX و NEG_BOX",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el25",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I1.2"
+        },
+        {
+          "id": "el26",
+          "kind": "ELEMENT",
+          "type": "POS_BOX",
+          "address": "M10.4",
+          "edgeBit": "M10.4"
+        },
+        {
+          "id": "el27",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q0.7"
+        }
+      ]
+    },
+    {
+      "id": "net11",
+      "title": "11 - NEG_BOX",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el28",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I1.3"
+        },
+        {
+          "id": "el29",
+          "kind": "ELEMENT",
+          "type": "NEG_BOX",
+          "address": "M10.5",
+          "edgeBit": "M10.5"
+        },
+        {
+          "id": "el30",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q1.0"
+        }
+      ]
+    },
+    {
+      "id": "net12",
+      "title": "12 - SR فلیپ‌فلاپ",
+      "comment": "Reset غالب",
+      "nodes": [
+        {
+          "id": "el33",
+          "kind": "ELEMENT",
+          "type": "SR",
+          "address": "M0.2",
+          "pinSRow": [
+            {
+              "id": "el31",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I1.4"
+            }
+          ],
+          "pinRRow": [
+            {
+              "id": "el32",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I1.5"
+            }
+          ]
+        },
+        {
+          "id": "el34",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q1.1"
+        }
+      ]
+    },
+    {
+      "id": "net13",
+      "title": "13 - RS فلیپ‌فلاپ",
+      "comment": "Set غالب",
+      "nodes": [
+        {
+          "id": "el37",
+          "kind": "ELEMENT",
+          "type": "RS",
+          "address": "M0.3",
+          "pinSRow": [
+            {
+              "id": "el35",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I1.6"
+            }
+          ],
+          "pinRRow": [
+            {
+              "id": "el36",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I1.7"
+            }
+          ]
+        },
+        {
+          "id": "el38",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q1.2"
+        }
+      ]
+    },
+    {
+      "id": "net14",
+      "title": "14 - شاخه موازی OR و خودنگهدار",
+      "comment": "BRANCH",
+      "nodes": [
+        {
+          "id": "br39",
+          "kind": "BRANCH",
+          "branches": [
+            [
+              {
+                "id": "el40",
+                "kind": "ELEMENT",
+                "type": "NO",
+                "address": "I2.0"
+              }
+            ],
+            [
+              {
+                "id": "el41",
+                "kind": "ELEMENT",
+                "type": "NO",
+                "address": "Q1.3"
+              }
+            ]
+          ],
+          "closed": true,
+          "closeMode": "end"
+        },
+        {
+          "id": "el42",
+          "kind": "ELEMENT",
+          "type": "NC",
+          "address": "I2.1"
+        },
+        {
+          "id": "el43",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q1.3"
+        }
+      ]
+    },
+    {
+      "id": "net15",
+      "title": "15 - تایمر S5 S_PULSE",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el46",
+          "kind": "ELEMENT",
+          "type": "S_PULSE",
+          "address": "T0",
+          "tv": "S5T#2S",
+          "presetMs": 2000,
+          "pinSRow": [
+            {
+              "id": "el44",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I2.2"
+            }
+          ],
+          "pinRRow": [
+            {
+              "id": "el45",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I3.0"
+            }
+          ]
+        },
+        {
+          "id": "el47",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q1.4"
+        }
+      ]
+    },
+    {
+      "id": "net16",
+      "title": "16 - تایمر S5 S_PEXT",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el50",
+          "kind": "ELEMENT",
+          "type": "S_PEXT",
+          "address": "T1",
+          "tv": "S5T#2S",
+          "presetMs": 2000,
+          "pinSRow": [
+            {
+              "id": "el48",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I2.3"
+            }
+          ],
+          "pinRRow": [
+            {
+              "id": "el49",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I3.0"
+            }
+          ]
+        },
+        {
+          "id": "el51",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q1.5"
+        }
+      ]
+    },
+    {
+      "id": "net17",
+      "title": "17 - تایمر S5 S_ODT",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el54",
+          "kind": "ELEMENT",
+          "type": "S_ODT",
+          "address": "T2",
+          "tv": "S5T#2S",
+          "presetMs": 2000,
+          "pinSRow": [
+            {
+              "id": "el52",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I2.4"
+            }
+          ],
+          "pinRRow": [
+            {
+              "id": "el53",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I3.0"
+            }
+          ]
+        },
+        {
+          "id": "el55",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q1.6"
+        }
+      ]
+    },
+    {
+      "id": "net18",
+      "title": "18 - تایمر S5 S_ODTS",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el58",
+          "kind": "ELEMENT",
+          "type": "S_ODTS",
+          "address": "T3",
+          "tv": "S5T#2S",
+          "presetMs": 2000,
+          "pinSRow": [
+            {
+              "id": "el56",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I2.5"
+            }
+          ],
+          "pinRRow": [
+            {
+              "id": "el57",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I3.0"
+            }
+          ]
+        },
+        {
+          "id": "el59",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q1.7"
+        }
+      ]
+    },
+    {
+      "id": "net19",
+      "title": "19 - تایمر S5 S_OFFDT",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el62",
+          "kind": "ELEMENT",
+          "type": "S_OFFDT",
+          "address": "T4",
+          "tv": "S5T#2S",
+          "presetMs": 2000,
+          "pinSRow": [
+            {
+              "id": "el60",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I2.6"
+            }
+          ],
+          "pinRRow": [
+            {
+              "id": "el61",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I3.0"
+            }
+          ]
+        },
+        {
+          "id": "el63",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q1.8"
+        }
+      ]
+    },
+    {
+      "id": "net20",
+      "title": "20 - تایمر کویلی SP_COIL",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el64",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I3.1"
+        },
+        {
+          "id": "el65",
+          "kind": "ELEMENT",
+          "type": "SP_COIL",
+          "address": "T5",
+          "tv": "S5T#1S",
+          "presetMs": 1000
+        }
+      ]
+    },
+    {
+      "id": "net21",
+      "title": "21 - تایمر کویلی SE_COIL",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el66",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I3.2"
+        },
+        {
+          "id": "el67",
+          "kind": "ELEMENT",
+          "type": "SE_COIL",
+          "address": "T6",
+          "tv": "S5T#1S",
+          "presetMs": 1000
+        }
+      ]
+    },
+    {
+      "id": "net22",
+      "title": "22 - تایمر کویلی SD_COIL",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el68",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I3.3"
+        },
+        {
+          "id": "el69",
+          "kind": "ELEMENT",
+          "type": "SD_COIL",
+          "address": "T7",
+          "tv": "S5T#1S",
+          "presetMs": 1000
+        }
+      ]
+    },
+    {
+      "id": "net23",
+      "title": "23 - تایمر کویلی SS_COIL",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el70",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I3.4"
+        },
+        {
+          "id": "el71",
+          "kind": "ELEMENT",
+          "type": "SS_COIL",
+          "address": "T8",
+          "tv": "S5T#1S",
+          "presetMs": 1000
+        }
+      ]
+    },
+    {
+      "id": "net24",
+      "title": "24 - تایمر کویلی SF_COIL",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el72",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I3.5"
+        },
+        {
+          "id": "el73",
+          "kind": "ELEMENT",
+          "type": "SF_COIL",
+          "address": "T9",
+          "tv": "S5T#1S",
+          "presetMs": 1000
+        }
+      ]
+    },
+    {
+      "id": "net25",
+      "title": "25 - تایمر IEC TON",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el76",
+          "kind": "ELEMENT",
+          "type": "TON",
+          "address": "T10",
+          "tv": "S5T#3S",
+          "presetMs": 3000,
+          "pinInRow": [
+            {
+              "id": "el74",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I3.6"
+            }
+          ],
+          "pinRRow": [
+            {
+              "id": "el75",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I4.0"
+            }
+          ]
+        },
+        {
+          "id": "el77",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q2.0"
+        }
+      ]
+    },
+    {
+      "id": "net26",
+      "title": "26 - تایمر IEC TOF",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el80",
+          "kind": "ELEMENT",
+          "type": "TOF",
+          "address": "T11",
+          "tv": "S5T#3S",
+          "presetMs": 3000,
+          "pinInRow": [
+            {
+              "id": "el78",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I3.7"
+            }
+          ],
+          "pinRRow": [
+            {
+              "id": "el79",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I4.0"
+            }
+          ]
+        },
+        {
+          "id": "el81",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q2.1"
+        }
+      ]
+    },
+    {
+      "id": "net27",
+      "title": "27 - تایمر IEC TP",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el84",
+          "kind": "ELEMENT",
+          "type": "TP",
+          "address": "T12",
+          "tv": "S5T#3S",
+          "presetMs": 3000,
+          "pinInRow": [
+            {
+              "id": "el82",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I3.8"
+            }
+          ],
+          "pinRRow": [
+            {
+              "id": "el83",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I4.0"
+            }
+          ]
+        },
+        {
+          "id": "el85",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q2.2"
+        }
+      ]
+    },
+    {
+      "id": "net28",
+      "title": "28 - شمارنده S_CU",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el89",
+          "kind": "ELEMENT",
+          "type": "S_CU",
+          "address": "C0",
+          "presetValue": 10,
+          "pinInRow": [
+            {
+              "id": "el86",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I4.1"
+            }
+          ],
+          "pinSRow": [
+            {
+              "id": "el87",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I4.2"
+            }
+          ],
+          "pinRRow": [
+            {
+              "id": "el88",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I4.3"
+            }
+          ]
+        },
+        {
+          "id": "el90",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q2.3"
+        }
+      ]
+    },
+    {
+      "id": "net29",
+      "title": "29 - شمارنده S_CD",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el94",
+          "kind": "ELEMENT",
+          "type": "S_CD",
+          "address": "C1",
+          "presetValue": 10,
+          "pinCDRow": [
+            {
+              "id": "el91",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I4.4"
+            }
+          ],
+          "pinSRow": [
+            {
+              "id": "el92",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I4.5"
+            }
+          ],
+          "pinRRow": [
+            {
+              "id": "el93",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I4.6"
+            }
+          ]
+        },
+        {
+          "id": "el95",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q2.4"
+        }
+      ]
+    },
+    {
+      "id": "net30",
+      "title": "30 - شمارنده S_CUD",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el100",
+          "kind": "ELEMENT",
+          "type": "S_CUD",
+          "address": "C2",
+          "presetValue": 10,
+          "pinInRow": [
+            {
+              "id": "el96",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I4.7"
+            }
+          ],
+          "pinCDRow": [
+            {
+              "id": "el97",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I5.0"
+            }
+          ],
+          "pinSRow": [
+            {
+              "id": "el98",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I5.1"
+            }
+          ],
+          "pinRRow": [
+            {
+              "id": "el99",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I5.2"
+            }
+          ]
+        },
+        {
+          "id": "el101",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q2.5"
+        }
+      ]
+    },
+    {
+      "id": "net31",
+      "title": "31 - شمارنده کویلی SC_COIL",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el102",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I5.3"
+        },
+        {
+          "id": "el103",
+          "kind": "ELEMENT",
+          "type": "SC_COIL",
+          "address": "C3",
+          "presetValue": 5
+        }
+      ]
+    },
+    {
+      "id": "net32",
+      "title": "32 - شمارنده کویلی CU_COIL",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el104",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I5.4"
+        },
+        {
+          "id": "el105",
+          "kind": "ELEMENT",
+          "type": "CU_COIL",
+          "address": "C4",
+          "presetValue": 5
+        }
+      ]
+    },
+    {
+      "id": "net33",
+      "title": "33 - شمارنده کویلی CD_COIL",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el106",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I5.5"
+        },
+        {
+          "id": "el107",
+          "kind": "ELEMENT",
+          "type": "CD_COIL",
+          "address": "C5",
+          "presetValue": 5
+        }
+      ]
+    },
+    {
+      "id": "net34",
+      "title": "34 - شمارنده IEC CTU",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el110",
+          "kind": "ELEMENT",
+          "type": "CTU",
+          "address": "C6",
+          "presetValue": 10,
+          "pinInRow": [
+            {
+              "id": "el108",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I5.6"
+            }
+          ],
+          "pinRRow": [
+            {
+              "id": "el109",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I5.7"
+            }
+          ]
+        },
+        {
+          "id": "el111",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q2.6"
+        }
+      ]
+    },
+    {
+      "id": "net35",
+      "title": "35 - شمارنده IEC CTD",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el114",
+          "kind": "ELEMENT",
+          "type": "CTD",
+          "address": "C7",
+          "presetValue": 10,
+          "pinCDRow": [
+            {
+              "id": "el112",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I6.0"
+            }
+          ],
+          "pinSRow": [
+            {
+              "id": "el113",
+              "kind": "ELEMENT",
+              "type": "NO",
+              "address": "I6.1"
+            }
+          ]
+        },
+        {
+          "id": "el115",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q2.7"
+        }
+      ]
+    },
+    {
+      "id": "net36",
+      "title": "36 - مقایسه‌گر CMP_EQ",
+      "comment": "MW0 با MW2",
+      "nodes": [
+        {
+          "id": "el116",
+          "kind": "ELEMENT",
+          "type": "CMP_EQ",
+          "address": "",
+          "in1": "MW0",
+          "in2": "MW2"
+        },
+        {
+          "id": "el117",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q3.0"
+        }
+      ]
+    },
+    {
+      "id": "net37",
+      "title": "37 - مقایسه‌گر CMP_NE",
+      "comment": "MW0 با MW2",
+      "nodes": [
+        {
+          "id": "el118",
+          "kind": "ELEMENT",
+          "type": "CMP_NE",
+          "address": "",
+          "in1": "MW0",
+          "in2": "MW2"
+        },
+        {
+          "id": "el119",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q3.1"
+        }
+      ]
+    },
+    {
+      "id": "net38",
+      "title": "38 - مقایسه‌گر CMP_GT",
+      "comment": "MW0 با MW2",
+      "nodes": [
+        {
+          "id": "el120",
+          "kind": "ELEMENT",
+          "type": "CMP_GT",
+          "address": "",
+          "in1": "MW0",
+          "in2": "MW2"
+        },
+        {
+          "id": "el121",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q3.2"
+        }
+      ]
+    },
+    {
+      "id": "net39",
+      "title": "39 - مقایسه‌گر CMP_LT",
+      "comment": "MW0 با MW2",
+      "nodes": [
+        {
+          "id": "el122",
+          "kind": "ELEMENT",
+          "type": "CMP_LT",
+          "address": "",
+          "in1": "MW0",
+          "in2": "MW2"
+        },
+        {
+          "id": "el123",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q3.3"
+        }
+      ]
+    },
+    {
+      "id": "net40",
+      "title": "40 - مقایسه‌گر CMP_GE",
+      "comment": "MW0 با MW2",
+      "nodes": [
+        {
+          "id": "el124",
+          "kind": "ELEMENT",
+          "type": "CMP_GE",
+          "address": "",
+          "in1": "MW0",
+          "in2": "MW2"
+        },
+        {
+          "id": "el125",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q3.4"
+        }
+      ]
+    },
+    {
+      "id": "net41",
+      "title": "41 - مقایسه‌گر CMP_LE",
+      "comment": "MW0 با MW2",
+      "nodes": [
+        {
+          "id": "el126",
+          "kind": "ELEMENT",
+          "type": "CMP_LE",
+          "address": "",
+          "in1": "MW0",
+          "in2": "MW2"
+        },
+        {
+          "id": "el127",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q3.5"
+        }
+      ]
+    },
+    {
+      "id": "net42",
+      "title": "42 - مبدل INV_I",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el128",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I6.2"
+        },
+        {
+          "id": "el129",
+          "kind": "ELEMENT",
+          "type": "INV_I",
+          "address": "",
+          "in1": "MW4",
+          "out": "MW6"
+        },
+        {
+          "id": "el130",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q3.6"
+        }
+      ]
+    },
+    {
+      "id": "net43",
+      "title": "43 - مبدل NEG_I",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el131",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I6.2"
+        },
+        {
+          "id": "el132",
+          "kind": "ELEMENT",
+          "type": "NEG_I",
+          "address": "",
+          "in1": "MW4",
+          "out": "MW8"
+        },
+        {
+          "id": "el133",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q3.7"
+        }
+      ]
+    },
+    {
+      "id": "net44",
+      "title": "44 - مبدل BCD_I",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el134",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I6.2"
+        },
+        {
+          "id": "el135",
+          "kind": "ELEMENT",
+          "type": "BCD_I",
+          "address": "",
+          "in1": "MW10",
+          "out": "MW12"
+        },
+        {
+          "id": "el136",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q3.8"
+        }
+      ]
+    },
+    {
+      "id": "net45",
+      "title": "45 - مبدل I_BCD",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el137",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I6.2"
+        },
+        {
+          "id": "el138",
+          "kind": "ELEMENT",
+          "type": "I_BCD",
+          "address": "",
+          "in1": "MW14",
+          "out": "MW16"
+        },
+        {
+          "id": "el139",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q3.9"
+        }
+      ]
+    },
+    {
+      "id": "net46",
+      "title": "46 - ریاضی صحیح ADD_I",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el140",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I6.3"
+        },
+        {
+          "id": "el141",
+          "kind": "ELEMENT",
+          "type": "ADD_I",
+          "address": "",
+          "in1": "MW0",
+          "in2": "MW2",
+          "out": "MW20"
+        },
+        {
+          "id": "el142",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q4.0"
+        }
+      ]
+    },
+    {
+      "id": "net47",
+      "title": "47 - ریاضی صحیح SUB_I",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el143",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I6.3"
+        },
+        {
+          "id": "el144",
+          "kind": "ELEMENT",
+          "type": "SUB_I",
+          "address": "",
+          "in1": "MW0",
+          "in2": "MW2",
+          "out": "MW22"
+        },
+        {
+          "id": "el145",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q4.1"
+        }
+      ]
+    },
+    {
+      "id": "net48",
+      "title": "48 - ریاضی صحیح MUL_I",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el146",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I6.3"
+        },
+        {
+          "id": "el147",
+          "kind": "ELEMENT",
+          "type": "MUL_I",
+          "address": "",
+          "in1": "MW0",
+          "in2": "MW2",
+          "out": "MW24"
+        },
+        {
+          "id": "el148",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q4.2"
+        }
+      ]
+    },
+    {
+      "id": "net49",
+      "title": "49 - ریاضی صحیح DIV_I",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el149",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I6.3"
+        },
+        {
+          "id": "el150",
+          "kind": "ELEMENT",
+          "type": "DIV_I",
+          "address": "",
+          "in1": "MW0",
+          "in2": "MW2",
+          "out": "MW26"
+        },
+        {
+          "id": "el151",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q4.3"
+        }
+      ]
+    },
+    {
+      "id": "net50",
+      "title": "50 - ریاضی اعشاری ADD_R",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el152",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I6.4"
+        },
+        {
+          "id": "el153",
+          "kind": "ELEMENT",
+          "type": "ADD_R",
+          "address": "",
+          "in1": "MD0",
+          "in2": "MD4",
+          "out": "MD8"
+        },
+        {
+          "id": "el154",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q4.4"
+        }
+      ]
+    },
+    {
+      "id": "net51",
+      "title": "51 - ریاضی اعشاری SUB_R",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el155",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I6.4"
+        },
+        {
+          "id": "el156",
+          "kind": "ELEMENT",
+          "type": "SUB_R",
+          "address": "",
+          "in1": "MD0",
+          "in2": "MD4",
+          "out": "MD12"
+        },
+        {
+          "id": "el157",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q4.5"
+        }
+      ]
+    },
+    {
+      "id": "net52",
+      "title": "52 - ریاضی اعشاری MUL_R",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el158",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I6.4"
+        },
+        {
+          "id": "el159",
+          "kind": "ELEMENT",
+          "type": "MUL_R",
+          "address": "",
+          "in1": "MD0",
+          "in2": "MD4",
+          "out": "MD16"
+        },
+        {
+          "id": "el160",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q4.6"
+        }
+      ]
+    },
+    {
+      "id": "net53",
+      "title": "53 - ریاضی اعشاری DIV_R",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el161",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I6.4"
+        },
+        {
+          "id": "el162",
+          "kind": "ELEMENT",
+          "type": "DIV_R",
+          "address": "",
+          "in1": "MD0",
+          "in2": "MD4",
+          "out": "MD20"
+        },
+        {
+          "id": "el163",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q4.7"
+        }
+      ]
+    },
+    {
+      "id": "net54",
+      "title": "54 - MOVE انتقال",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el164",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I6.5"
+        },
+        {
+          "id": "el165",
+          "kind": "ELEMENT",
+          "type": "MOVE",
+          "address": "",
+          "in1": "MW0",
+          "out": "MW30"
+        },
+        {
+          "id": "el166",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q5.0"
+        }
+      ]
+    },
+    {
+      "id": "net55",
+      "title": "55 - منطق کلمه WAND_W",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el167",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I6.6"
+        },
+        {
+          "id": "el168",
+          "kind": "ELEMENT",
+          "type": "WAND_W",
+          "address": "",
+          "in1": "MW0",
+          "in2": "MW2",
+          "out": "MW32"
+        },
+        {
+          "id": "el169",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q5.1"
+        }
+      ]
+    },
+    {
+      "id": "net56",
+      "title": "56 - منطق کلمه WOR_W",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el170",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I6.6"
+        },
+        {
+          "id": "el171",
+          "kind": "ELEMENT",
+          "type": "WOR_W",
+          "address": "",
+          "in1": "MW0",
+          "in2": "MW2",
+          "out": "MW34"
+        },
+        {
+          "id": "el172",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q5.2"
+        }
+      ]
+    },
+    {
+      "id": "net57",
+      "title": "57 - منطق کلمه WXOR_W",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el173",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I6.6"
+        },
+        {
+          "id": "el174",
+          "kind": "ELEMENT",
+          "type": "WXOR_W",
+          "address": "",
+          "in1": "MW0",
+          "in2": "MW2",
+          "out": "MW36"
+        },
+        {
+          "id": "el175",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q5.3"
+        }
+      ]
+    },
+    {
+      "id": "net58",
+      "title": "58 - شیفت SHL_W",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el176",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I6.7"
+        },
+        {
+          "id": "el177",
+          "kind": "ELEMENT",
+          "type": "SHL_W",
+          "address": "",
+          "in1": "MW0",
+          "in2": "2",
+          "out": "MW38"
+        },
+        {
+          "id": "el178",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q5.4"
+        }
+      ]
+    },
+    {
+      "id": "net59",
+      "title": "59 - شیفت SHR_W",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el179",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I6.7"
+        },
+        {
+          "id": "el180",
+          "kind": "ELEMENT",
+          "type": "SHR_W",
+          "address": "",
+          "in1": "MW0",
+          "in2": "2",
+          "out": "MW40"
+        },
+        {
+          "id": "el181",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q5.5"
+        }
+      ]
+    },
+    {
+      "id": "net60",
+      "title": "60 - SCALE آنالوگ",
+      "comment": "PIW0 به MW50",
+      "nodes": [
+        {
+          "id": "el182",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I7.0"
+        },
+        {
+          "id": "el183",
+          "kind": "ELEMENT",
+          "type": "SCALE",
+          "address": "M11.0",
+          "in1": "PIW0",
+          "out": "MW50",
+          "analog": {
+            "lo": 0,
+            "hi": 100,
+            "bipolar": false
+          }
+        },
+        {
+          "id": "el184",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q5.6"
+        }
+      ]
+    },
+    {
+      "id": "net61",
+      "title": "61 - UNSCALE آنالوگ",
+      "comment": "MW50 به PQW0",
+      "nodes": [
+        {
+          "id": "el185",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I7.1"
+        },
+        {
+          "id": "el186",
+          "kind": "ELEMENT",
+          "type": "UNSCALE",
+          "address": "M11.1",
+          "in1": "MW50",
+          "out": "PQW0",
+          "analog": {
+            "lo": 0,
+            "hi": 100,
+            "bipolar": false
+          }
+        },
+        {
+          "id": "el187",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q5.7"
+        }
+      ]
+    },
+    {
+      "id": "net62",
+      "title": "62 - LIMIT محدودکننده",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el188",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I7.2"
+        },
+        {
+          "id": "el189",
+          "kind": "ELEMENT",
+          "type": "LIMIT",
+          "address": "",
+          "in1": "MW52",
+          "out": "MW54",
+          "analog": {
+            "mn": 0,
+            "mx": 100
+          }
+        },
+        {
+          "id": "el190",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q6.0"
+        }
+      ]
+    },
+    {
+      "id": "net63",
+      "title": "63 - FILTER فیلتر",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el191",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I7.3"
+        },
+        {
+          "id": "el192",
+          "kind": "ELEMENT",
+          "type": "FILTER",
+          "address": "",
+          "in1": "MW52",
+          "out": "MW56",
+          "analog": {
+            "tauMs": 1000
+          }
+        },
+        {
+          "id": "el193",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q6.1"
+        }
+      ]
+    },
+    {
+      "id": "net64",
+      "title": "64 - RAMP شیب",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el194",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I7.4"
+        },
+        {
+          "id": "el195",
+          "kind": "ELEMENT",
+          "type": "RAMP",
+          "address": "",
+          "in1": "MW52",
+          "out": "MW58",
+          "analog": {
+            "rateUp": 10,
+            "rateDown": 10
+          }
+        },
+        {
+          "id": "el196",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q6.2"
+        }
+      ]
+    },
+    {
+      "id": "net65",
+      "title": "65 - HYSTERESIS هیسترزیس",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el197",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I7.5"
+        },
+        {
+          "id": "el198",
+          "kind": "ELEMENT",
+          "type": "HYSTERESIS",
+          "address": "Q6.3",
+          "in1": "MW52",
+          "analog": {
+            "hi": 80,
+            "lo": 20
+          }
+        }
+      ]
+    },
+    {
+      "id": "net66",
+      "title": "66 - PID کنترلر",
+      "comment": "SP=MW60 PV=MW52",
+      "nodes": [
+        {
+          "id": "el199",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I7.6"
+        },
+        {
+          "id": "el200",
+          "kind": "ELEMENT",
+          "type": "PID",
+          "address": "",
+          "in1": "MW60",
+          "in2": "MW52",
+          "out": "MW62",
+          "analog": {
+            "kp": 1,
+            "tiMs": 10000,
+            "tdMs": 0,
+            "lo": 0,
+            "hi": 100,
+            "manual": false,
+            "manualValue": 0
+          }
+        },
+        {
+          "id": "el201",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q6.4"
+        }
+      ]
+    },
+    {
+      "id": "net67",
+      "title": "67 - AVG میانگین",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el202",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I7.7"
+        },
+        {
+          "id": "el203",
+          "kind": "ELEMENT",
+          "type": "AVG",
+          "address": "",
+          "in1": "MW52",
+          "out": "MW64",
+          "analog": {
+            "samples": 10
+          }
+        },
+        {
+          "id": "el204",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q6.5"
+        }
+      ]
+    },
+    {
+      "id": "net68",
+      "title": "68 - TOTALIZER مجموع‌ساز",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el205",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I8.0"
+        },
+        {
+          "id": "el206",
+          "kind": "ELEMENT",
+          "type": "TOTALIZER",
+          "address": "",
+          "in1": "MW52",
+          "out": "MW66",
+          "analog": {
+            "unit": "h",
+            "resetAddr": "I8.1"
+          }
+        },
+        {
+          "id": "el207",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q6.6"
+        }
+      ]
+    },
+    {
+      "id": "net69",
+      "title": "69 - JMP پرش شرطی",
+      "comment": "اگر I8.2 روشن باشد به LBL1 می‌پرد",
+      "nodes": [
+        {
+          "id": "el208",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I8.2"
+        },
+        {
+          "id": "el209",
+          "kind": "ELEMENT",
+          "type": "JMP",
+          "address": "LBL1"
+        }
+      ]
+    },
+    {
+      "id": "net70",
+      "title": "70 - شبکه ردشونده",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el210",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I8.3"
+        },
+        {
+          "id": "el211",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q6.7"
+        }
+      ]
+    },
+    {
+      "id": "net71",
+      "title": "71 - JMPN پرش معکوس",
+      "comment": "اگر I8.4 خاموش باشد به LBL2 می‌پرد",
+      "nodes": [
+        {
+          "id": "el212",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I8.4"
+        },
+        {
+          "id": "el213",
+          "kind": "ELEMENT",
+          "type": "JMPN",
+          "address": "LBL2"
+        }
+      ]
+    },
+    {
+      "id": "net72",
+      "title": "72 - شبکه ردشونده دوم",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el214",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I8.5"
+        },
+        {
+          "id": "el215",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q7.0"
+        }
+      ]
+    },
+    {
+      "id": "net73",
+      "title": "73 - LBL1 برچسب مقصد",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el216",
+          "kind": "ELEMENT",
+          "type": "LBL",
+          "address": "LBL1"
+        },
+        {
+          "id": "el217",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I8.6"
+        },
+        {
+          "id": "el218",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q7.1"
+        }
+      ]
+    },
+    {
+      "id": "net74",
+      "title": "74 - LBL2 برچسب مقصد دوم",
+      "comment": "",
+      "nodes": [
+        {
+          "id": "el219",
+          "kind": "ELEMENT",
+          "type": "LBL",
+          "address": "LBL2"
+        },
+        {
+          "id": "el220",
+          "kind": "ELEMENT",
+          "type": "NO",
+          "address": "I8.7"
+        },
+        {
+          "id": "el221",
+          "kind": "ELEMENT",
+          "type": "COIL",
+          "address": "Q7.2"
+        }
+      ]
+    }
+  ],
+  "symbols": {
+    "I0.0": "Start",
+    "I0.1": "Stop_NC",
+    "Q0.0": "Motor",
+    "PIW0": "Analog_In",
+    "PQW0": "Analog_Out"
+  },
+  "words": {
+    "MW0": 10,
+    "MW2": 5,
+    "MW4": 7,
+    "MW10": 22,
+    "MW14": 25,
+    "MD0": 10.5,
+    "MD4": 2.5,
+    "MW52": 50,
+    "MW60": 60
+  },
+  "customIO": [
+    "I0.0",
+    "I0.1",
+    "I0.2",
+    "I0.3",
+    "I0.4",
+    "I0.5",
+    "I0.6",
+    "I0.7",
+    "I1.0",
+    "I1.1",
+    "I1.2",
+    "I1.3",
+    "I1.4",
+    "I1.5",
+    "I1.6",
+    "I1.7",
+    "I2.0",
+    "I2.1",
+    "I2.2",
+    "I2.3",
+    "I2.4",
+    "I2.5",
+    "I2.6",
+    "I2.7",
+    "I3.0",
+    "I3.1",
+    "I3.2",
+    "I3.3",
+    "I3.4",
+    "I3.5",
+    "I3.6",
+    "I3.7",
+    "I4.0",
+    "I4.1",
+    "I4.2",
+    "I4.3",
+    "I4.4",
+    "I4.5",
+    "I4.6",
+    "I4.7",
+    "I5.0",
+    "I5.1",
+    "I5.2",
+    "I5.3",
+    "I5.4",
+    "I5.5",
+    "I5.6",
+    "I5.7",
+    "I6.0",
+    "I6.1",
+    "I6.2",
+    "I6.3",
+    "I6.4",
+    "I6.5",
+    "I6.6",
+    "I6.7",
+    "I7.0",
+    "I7.1",
+    "I7.2",
+    "I7.3",
+    "I7.4",
+    "I7.5",
+    "I7.6",
+    "I7.7",
+    "I8.0",
+    "I8.1",
+    "I8.2",
+    "I8.3",
+    "I8.4",
+    "I8.5",
+    "I8.6",
+    "I8.7",
+    "Q0.0",
+    "Q0.1",
+    "Q0.2",
+    "Q0.3",
+    "Q0.4",
+    "Q0.5",
+    "Q0.6",
+    "Q0.7",
+    "Q1.0",
+    "Q1.1",
+    "Q1.2",
+    "Q1.3",
+    "Q1.4",
+    "Q1.5",
+    "Q1.6",
+    "Q1.7",
+    "Q2.0",
+    "Q2.1",
+    "Q2.2",
+    "Q2.3",
+    "Q2.4",
+    "Q2.5",
+    "Q2.6",
+    "Q2.7",
+    "Q3.0",
+    "Q3.1",
+    "Q3.2",
+    "Q3.3",
+    "Q3.4",
+    "Q3.5",
+    "Q3.6",
+    "Q3.7",
+    "Q4.0",
+    "Q4.1",
+    "Q4.2",
+    "Q4.3",
+    "Q4.4",
+    "Q4.5",
+    "Q4.6",
+    "Q4.7",
+    "Q5.0",
+    "Q5.1",
+    "Q5.2",
+    "Q5.3",
+    "Q5.4",
+    "Q5.5",
+    "Q5.6",
+    "Q5.7",
+    "Q6.0",
+    "Q6.1",
+    "Q6.2",
+    "Q6.3",
+    "Q6.4",
+    "Q6.5",
+    "Q6.6",
+    "Q6.7",
+    "Q7.0",
+    "Q7.1",
+    "Q7.2",
+    "Q7.3",
+    "Q7.4",
+    "Q7.5",
+    "Q7.6",
+    "Q7.7"
+  ]
+}

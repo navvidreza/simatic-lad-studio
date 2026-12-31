@@ -15,6 +15,7 @@ import {
   SavedProjectRecord,
   SchematicTheme,
   SelectionTarget,
+  ServerEntitlement,
   SimSpeed,
   VipAccessStatus,
 } from './types/plc';
@@ -67,6 +68,7 @@ import type { MenuSection } from './components/MenuDrawer';
 import { BottomNav } from './components/BottomNav';
 import { AuthSession, LoginScreen } from './components/LoginScreen';
 import { SplashScreen } from './components/SplashScreen';
+import { AndroidUpdateBanner } from './components/AndroidUpdateBanner';
 import { PermissionsGate, permissionsAccepted } from './components/PermissionsGate';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
@@ -76,7 +78,7 @@ import {
   setBackFallback,
   useBackLayer,
 } from './utils/backStack';
-import { canOpenTab } from './engine/vipGate';
+import { canOpenTab, canUseVaraAi } from './engine/vipGate';
 import { LanguageSelectScreen } from './components/LanguageSelectScreen';
 import { useI18n } from './i18n/LanguageContext';
 import {
@@ -105,10 +107,11 @@ import {
   loadAuthSession,
   loadSavedProjects,
   migrateAccountStorageKey,
+  cacheServerTrial,
   saveAuthSession,
-  startVipTrial,
   updateSavedProjectSnapshot,
 } from './engine/projectStorage';
+import { recordTombstone, syncProjects } from './engine/projectSync';
 
 const MAX_HISTORY = 50;
 
@@ -178,9 +181,15 @@ interface SimaticWorkspaceProps {
   username: string;
   isBuiltinAdmin?: boolean;
   isVip: boolean;
+  /** Permanent VIP/admin only; free + 1-day trial cannot use Vara AI. */
+  canUseAi: boolean;
   vipStatus: VipAccessStatus;
   onOpenUpgrade: (reason?: string) => void;
   onStartTrial: () => void;
+  /** Server check (GET /api/entitlement) run before every VIP export. */
+  onVerifyVipExport: () => Promise<'ok' | 'denied' | 'offline'>;
+  onAiCircuitRequest: (prompt: string, constraints?: any, context?: any, requestId?: string) => Promise<{ ok: boolean; error?: string; circuit?: any; ir?: any; explanation?: string; scenario?: string; suggestions?: string[]; warnings?: string[]; ledgerUpdates?: Array<{ id: string; status: string }>; escalated?: boolean; answer?: string; brief?: string; ready?: boolean; kind?: string; provider?: string; requestHash?: string; remaining?: number | null; limit?: number | null; unlimited?: boolean }>;
+  onAiFeedbackRequest?: (payload: any) => Promise<{ ok: boolean; verified?: boolean }>;
   onCreateProjectFromTemplate: (template: PresetProgram) => void;
   onOpenProfile: () => void;
   appTheme: SchematicTheme;
@@ -194,9 +203,13 @@ function SimaticWorkspace({
   username,
   isBuiltinAdmin,
   isVip,
+  canUseAi,
   vipStatus,
   onOpenUpgrade,
   onStartTrial,
+  onVerifyVipExport,
+  onAiCircuitRequest,
+  onAiFeedbackRequest,
   onCreateProjectFromTemplate,
   onOpenProfile,
   appTheme,
@@ -236,6 +249,12 @@ function SimaticWorkspace({
     const timer = setTimeout(() => setToast(null), toast.durationMs);
     return () => clearTimeout(timer);
   }, [toast]);
+  useEffect(() => {
+    const onStorageError = () =>
+      showToast('ذخیره پروژه‌ها روی دستگاه انجام نشد؛ فضای ذخیره‌سازی پر است یا داده خراب شده است.', 6000);
+    window.addEventListener('simatic-storage-error', onStorageError);
+    return () => window.removeEventListener('simatic-storage-error', onStorageError);
+  }, [showToast]);
   // ESP32 is VIP-only (upgrade prompt); other tabs are open.
   const handleSelectTab = useCallback(
     (tab: BottomTab) => {
@@ -251,12 +270,19 @@ function SimaticWorkspace({
   useEffect(() => {
     if (!canOpenTab(activeTab, hasVipAccess, isBuiltinAdmin, username)) setActiveTab('io');
   }, [activeTab, hasVipAccess, isBuiltinAdmin, username]);
-  const [menuSection, setMenuSection] = useState<MenuSection>('rules');
+  const [menuSection, setMenuSection] = useState<MenuSection>(() => { if (!canUseAi) return 'rules'; try { const pp = JSON.parse(window.localStorage.getItem('vara-ai-pending-v1:' + username) || 'null'); return pp?.projectId === project.id ? 'ai' : 'rules'; } catch { return 'rules'; } });
   const [switchMode, setSwitchMode] = useState<InputSwitchMode>('latch');
   const [isIOMinimized, setIsIOMinimized] = useState<boolean>(false);
   const [isInstructionsMinimized, setIsInstructionsMinimized] = useState<boolean>(false);
   const [isEditMinimized, setIsEditMinimized] = useState<boolean>(false);
-  const [menuView, setMenuView] = useState<'closed' | 'drawer' | 'sheet'>('closed');
+  const [menuView, setMenuView] = useState<'closed' | 'drawer' | 'sheet'>(() => { if (!canUseAi) return 'closed'; try { const pp = JSON.parse(window.localStorage.getItem('vara-ai-pending-v1:' + username) || 'null'); return pp?.projectId === project.id ? 'sheet' : 'closed'; } catch { return 'closed'; } });
+  // If permanent VIP/admin access is lost (or was trial/free), leave Vara AI.
+  useEffect(() => {
+    if (!canUseAi && menuSection === 'ai') {
+      setMenuSection('rules');
+      setMenuView((v) => (v === 'sheet' ? 'closed' : v));
+    }
+  }, [canUseAi, menuSection]);
   const theme = appTheme;
   const setTheme = onChangeAppTheme;
   const [runBlockedBannerVisible, setRunBlockedBannerVisible] = useState<boolean>(false);
@@ -660,6 +686,10 @@ function SimaticWorkspace({
     isRunningRef.current = true;
     setIsRunning(true);
     showToast(t('app.toastRun'));
+    // Pressing RUN from any section jumps straight to I/O so the virtual
+    // pushbuttons/outputs are at hand (collaborator feature).
+    setActiveTab('io');
+    setIsIOMinimized(false);
   }, [runGate, runScanStep, focusProblemNetwork, showToast, t]);
 
   const handleStepScan = useCallback(() => {
@@ -1377,6 +1407,32 @@ function SimaticWorkspace({
     [commitProject, showToast, lang, t]
   );
 
+  const handleAiCircuit = useCallback(async (prompt: string, constraints?: any, context?: any, requestId?: string) => {
+    // A recovered/late AI result may ONLY apply to the project+chat that
+    // asked for it — never to whatever project is currently open.
+    if (!context?.projectId || context.projectId !== project.id) return { ok: false, error: 'AI result belongs to another project; not applied.' };
+    const r = await onAiCircuitRequest(prompt, constraints, context, requestId);
+    if (!r.ok || !r.circuit?.networks) return r;
+    try { window.localStorage.setItem('vara-project-backup-v1:' + username + ':' + project.id, JSON.stringify({ at: Date.now(), networks: networksRef.current, symbols: symbolsRef.current })); } catch { /* backup best-effort */ }
+    const clonedNets = migrateNetworks(structuredClone(r.circuit.networks));
+    commitProject(() => ({ networks: clonedNets, symbols: { ...(r.circuit.symbols || {}) } }));
+    memoryRef.current = createInitialMemory();
+    setSelection({ networkId: clonedNets[0]?.id ?? '', nodeId: null });
+    setActiveTab('io'); setIsIOMinimized(false);
+    showToast(r.circuit.name || t('menu.tab.ai'));
+    return r;
+  }, [onAiCircuitRequest, commitProject, showToast, t, project.id, username]);
+
+  const handleLoadAiVersion = useCallback((circuit: any) => {
+    if (!circuit?.networks) return;
+    const clonedNets = migrateNetworks(structuredClone(circuit.networks));
+    commitProject(() => ({ networks: clonedNets, symbols: { ...(circuit.symbols || {}) } }));
+    memoryRef.current = createInitialMemory();
+    setSelection({ networkId: clonedNets[0]?.id ?? '', nodeId: null });
+    setActiveTab('io'); setIsIOMinimized(false);
+    showToast(circuit.name || t('menu.tab.ai'));
+  }, [commitProject, showToast, t]);
+
   const formatNativeDirLabel = useCallback(
     (dir?: NativeSaveDirectory): string => {
       if (dir === 'Cache') return t('app.exportDirCache');
@@ -1386,11 +1442,85 @@ function SimaticWorkspace({
     [t]
   );
 
-  const handleExportJSON = useCallback(() => {
-    if (!hasVipAccess) {
-      onOpenUpgrade(t('app.vipJsonReason'));
-      return;
-    }
+  // --- HMI operator panel (VIP section in the menu drawer) ---
+  // Panel layout is stored per project in localStorage; runtime writes
+  // accept I/M/word tags only. Q outputs are never forced from the HMI
+  // (with ESP32 hardware a forced Q could drive a real pin).
+  const [hmiProject, setHmiProject] = useState<any>(() => {
+    try {
+      const raw = window.localStorage.getItem('vara-hmi-v1:' + project.id);
+      if (raw) return JSON.parse(raw);
+    } catch { /* fall through to default */ }
+    return null;
+  });
+  useEffect(() => {
+    let cancelled = false;
+    if (hmiProject) return;
+    void import('./hmi/hmiTypes').then((m) => {
+      if (!cancelled) setHmiProject(m.createDefaultHmiProject());
+    });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const handleChangeHmiProject = useCallback(
+    (h: any) => {
+      setHmiProject(h);
+      try {
+        window.localStorage.setItem('vara-hmi-v1:' + project.id, JSON.stringify(h));
+      } catch { /* storage best-effort */ }
+    },
+    [project.id]
+  );
+  const hmiTagValues = useMemo(() => {
+    const mem = evaluation.memory;
+    const values: Record<string, number | boolean> = {};
+    for (const [k, v] of Object.entries(mem.inputs)) values[k] = Boolean(v);
+    for (const [k, v] of Object.entries(mem.outputs)) values[k] = Boolean(v);
+    for (const [k, v] of Object.entries(mem.markers)) values[k] = Boolean(v);
+    for (const [k, v] of Object.entries(mem.words)) values[k] = Number(v);
+    values['PIW0'] = mem.ai0;
+    return values;
+  }, [evaluation.memory]);
+  const handleHmiTagWrite = useCallback(
+    (tag: string, value: number | boolean) => {
+      const addr = tag.trim().toUpperCase().replace(/\s+/g, '');
+      const next = cloneMemory(memoryRef.current);
+      if (/^I\d+\.\d+$/.test(addr)) {
+        next.inputs[addr] = Boolean(value);
+      } else if (/^M\d+\.\d+$/.test(addr)) {
+        next.markers[addr] = Boolean(value);
+      } else if (/^(MW|MD|MB)\d+$/.test(addr)) {
+        next.words[addr] = Number(value);
+      } else {
+        // Q/PQ and anything else: never forced from the HMI.
+        return;
+      }
+      memoryRef.current = next;
+      runScanStep(0, isStepActiveRef.current && !isRunningRef.current);
+    },
+    [runScanStep]
+  );
+
+  // VIP exports are verified against the server (GET /api/entitlement)
+  // every time: local VIP/trial state is display only, so a tampered
+  // localStorage cannot unlock exports. Offline aborts the export with a
+  // message; free features are unaffected.
+  const verifyVipExport = useCallback(
+    async (reason: string): Promise<boolean> => {
+      const result = await onVerifyVipExport();
+      if (result === 'ok') return true;
+      if (result === 'offline') {
+        showToast(t('app.exportOfflineVerify'), 5200);
+      } else {
+        onOpenUpgrade(reason);
+      }
+      return false;
+    },
+    [onVerifyVipExport, onOpenUpgrade, showToast, t]
+  );
+
+  const handleExportJSON = useCallback(async () => {
+    if (!(await verifyVipExport(t('app.vipJsonReason')))) return;
     const payload: ProjectSnapshot = {
       ...history.present,
       words: { ...memoryRef.current.words },
@@ -1422,14 +1552,11 @@ function SimaticWorkspace({
         const reason = err instanceof Error ? err.message : String(err);
         showToast(t('app.toastExportFailed', { filename: ltrName, reason }), 5000);
       });
-  }, [hasVipAccess, onOpenUpgrade, history.present, formatNativeDirLabel, showToast, t]);
+  }, [verifyVipExport, history.present, formatNativeDirLabel, showToast, t]);
 
   const handleImportJSON = useCallback(
-    (jsonText: string) => {
-      if (!hasVipAccess) {
-        onOpenUpgrade(t('app.vipJsonReason'));
-        return;
-      }
+    async (jsonText: string) => {
+      if (!(await verifyVipExport(t('app.vipJsonReason')))) return;
       const raw = JSON.parse(jsonText);
       // Unknown legacy fields in the JSON are ignored by normalizeImportedProject.
       const imported = normalizeImportedProject(raw);
@@ -1445,24 +1572,18 @@ function SimaticWorkspace({
       setIsIOMinimized(false);
       showToast(t('app.toastImportedJson'));
     },
-    [hasVipAccess, onOpenUpgrade, commitProject, showToast, t]
+    [verifyVipExport, commitProject, showToast, t]
   );
 
   const handleExportPDF = useCallback(async () => {
-    if (!hasVipAccess) {
-      onOpenUpgrade(t('app.vipPdfReason'));
-      return;
-    }
+    if (!(await verifyVipExport(t('app.vipPdfReason')))) return;
     const { exportProgramToPdf } = await import('./engine/exportUtils');
     exportProgramToPdf(project.name, networks, symbols);
     showToast(t('app.toastExportedPdf'));
-  }, [hasVipAccess, onOpenUpgrade, project.name, networks, symbols, showToast, t]);
+  }, [verifyVipExport, project.name, networks, symbols, showToast, t]);
 
   const handleExportPNG = useCallback(async () => {
-    if (!hasVipAccess) {
-      onOpenUpgrade(t('app.vipPngReason'));
-      return;
-    }
+    if (!(await verifyVipExport(t('app.vipPngReason')))) return;
     const { exportLadderToPng } = await import('./engine/exportUtils');
     exportLadderToPng(
       project.name,
@@ -1473,8 +1594,7 @@ function SimaticWorkspace({
     );
     showToast(t('app.toastExportedPng'));
   }, [
-    hasVipAccess,
-    onOpenUpgrade,
+    verifyVipExport,
     project.name,
     networks,
     symbols,
@@ -1486,10 +1606,7 @@ function SimaticWorkspace({
   ]);
 
   const handleExportAWL = useCallback(async () => {
-    if (!hasVipAccess) {
-      onOpenUpgrade(t('app.vipAwlReason'));
-      return;
-    }
+    if (!(await verifyVipExport(t('app.vipAwlReason')))) return;
     const { generateAwlExport } = await import('./engine/awlExport');
     const result = generateAwlExport({
       name: project.name,
@@ -1529,8 +1646,7 @@ function SimaticWorkspace({
         showToast(t('app.toastExportFailed', { filename: ltrName, reason }), 5200);
       });
   }, [
-    hasVipAccess,
-    onOpenUpgrade,
+    verifyVipExport,
     project.name,
     networks,
     symbols,
@@ -1539,6 +1655,70 @@ function SimaticWorkspace({
     showToast,
     t,
   ]);
+
+  const handleExportTIA = useCallback(
+    async (kind: 'stl' | 'scl' | 'lad') => {
+      const reasonKey =
+        kind === 'scl'
+          ? 'app.vipTiaSclReason'
+          : kind === 'lad'
+            ? 'app.vipTiaLadReason'
+            : 'app.vipTiaReason';
+      if (!(await verifyVipExport(t(reasonKey)))) return;
+      const exportProject = { name: project.name, networks, symbols };
+      const result =
+        kind === 'scl'
+          ? (await import('./engine/sclExport')).generateTiaSclExport(exportProject)
+          : kind === 'lad'
+            ? (await import('./engine/ladXmlExport')).generateTiaLadXmlExport(exportProject)
+            : (await import('./engine/tiaExport')).generateTiaStlExport(exportProject);
+      const ltrName = isolateLtr(result.filename);
+      const unsupported =
+        'unsupported' in result
+          ? (result.unsupported as { network: number; message: string }[])
+          : [];
+      const warnList =
+        unsupported.length > 0
+          ? [...new Set(unsupported.map((u) => u.network))].sort((a, b) => a - b)
+          : [];
+      const suffix =
+        warnList.length > 0
+          ? t('app.toastExportWarnSuffix', {
+              count: String(unsupported.length),
+              list: warnList.join(lang === 'fa' ? '، ' : ', '),
+            })
+          : result.stlNetworks.length > 0
+            ? t('app.toastExportAwlStlSuffix', {
+                list: result.stlNetworks.join(lang === 'fa' ? '، ' : ', '),
+              })
+            : '';
+      void saveTextFile({
+        filename: result.filename,
+        content: result.content,
+        mimeType: kind === 'lad' ? 'application/xml;charset=utf-8' : 'text/plain;charset=us-ascii',
+        shareTitle: result.filename,
+        shareText: result.filename,
+        shareDialogTitle: t('app.shareDialogTitle', { filename: ltrName }),
+      })
+        .then((res) => {
+          if (res.method === 'native') {
+            const dir = formatNativeDirLabel(res.directory);
+            const base = res.shareOpened
+              ? t('app.toastExportNativeShare', { filename: ltrName, dir })
+              : t('app.toastExportNativeSavedOnly', { filename: ltrName, dir });
+            showToast(`${base}${suffix}`, 5200);
+          } else {
+            const base = t('app.toastExportWeb', { filename: ltrName });
+            showToast(`${base}${suffix}`, 4600);
+          }
+        })
+        .catch((err: unknown) => {
+          const reason = err instanceof Error ? err.message : String(err);
+          showToast(t('app.toastExportFailed', { filename: ltrName, reason }), 5200);
+        });
+    },
+    [verifyVipExport, project.name, networks, symbols, lang, formatNativeDirLabel, showToast, t],
+  );
 
   // Keyboard shortcuts (F8 branch, F9 extend, Ctrl+Z/Y undo/redo, Delete)
   useEffect(() => {
@@ -1913,7 +2093,8 @@ function SimaticWorkspace({
       {menuView !== 'closed' && (
         <Suspense fallback={<PanelFallback />}>
         <MenuDrawer
-          projectName={project.name}
+          projectId={project.id}
+        projectName={project.name}
           networks={networks}
           symbols={symbols}
           validationSummary={validationSummary}
@@ -1934,6 +2115,12 @@ function SimaticWorkspace({
           onExportPDF={handleExportPDF}
           onExportPNG={handleExportPNG}
           onExportAWL={handleExportAWL}
+          onExportTIA={handleExportTIA}
+          hmiProject={hmiProject ?? { version: 1, screens: [], alarms: [], recipes: [] }}
+          onChangeHmiProject={handleChangeHmiProject}
+          hmiTagValues={hmiTagValues}
+          onHmiTagWrite={handleHmiTagWrite}
+          isRunning={isRunning}
           simSpeed={effectiveSimSpeed}
           onChangeSimSpeed={(spd) => {
             if (!hasVipAccess) {
@@ -1948,13 +2135,24 @@ function SimaticWorkspace({
           onClearIoHistory={() => setIoHistory([])}
           username={username}
           isVip={hasVipAccess}
+          canUseAi={canUseAi}
           vipStatus={vipStatus}
           onOpenUpgrade={onOpenUpgrade}
           onStartTrial={onStartTrial}
+          onVerifyVipExport={onVerifyVipExport}
+          onAiCircuit={handleAiCircuit}
+          onAiFeedback={onAiFeedbackRequest}
+          onLoadAiVersion={handleLoadAiVersion}
           onBackToProjects={onBackToProjects}
+          onOpenHardware={() => { setMenuView('closed'); handleSelectTab('hardware'); }}
+          hardwareLocked={!canOpenTab('hardware', hasVipAccess, isBuiltinAdmin, username)}
           view={menuView}
           onClose={() => setMenuView('closed')}
           onOpenSection={(nextSection) => {
+            if (nextSection === 'ai' && !canUseAi) {
+              onOpenUpgrade(t('vip.aiLockReason'));
+              return;
+            }
             setMenuSection(nextSection);
             setMenuView('sheet');
           }}
@@ -1979,11 +2177,18 @@ function SimaticWorkspace({
         )}
       </div>
 
-      {/* Bottom Navigation: Instructions / I/O / Edit / ESP32 (Menu lives in the top bar) */}
+      {/* Bottom Navigation: Instructions / I/O / Edit (ESP32 lives in the side menu drawer) */}
       <BottomNav
-        activeTab={activeTab}
-        onSelectTab={handleSelectTab}
-        hardwareLocked={!canOpenTab('hardware', hasVipAccess, isBuiltinAdmin, username)}
+        activeTab={menuView === 'sheet' && menuSection === 'ai' ? 'ai' : activeTab}
+        aiLocked={!canUseAi}
+        onSelectTab={(tab) => {
+          if (tab === 'ai') {
+            if (!canUseAi) { onOpenUpgrade(t('vip.aiLockReason')); return; }
+            setMenuSection('ai'); setMenuView('sheet'); return;
+          }
+          setMenuView('closed');
+          handleSelectTab(tab);
+        }}
         hasElementSelected={Boolean(
           selectedElement || selectedEmptyBranch || activeSelection.isBranchEnd
         )}
@@ -2079,14 +2284,61 @@ export default function App() {
     authSession ? loadSavedProjects(authSession.accountKey) : []
   );
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  // Pending Vara build after a preview/app reload: reopen the last project
+  // (workspace then opens the AI sheet) so recovery runs without the user
+  // having to hunt for the AI section; otherwise the result is lost.
+  const pendingReopenRef = useRef(false);
+  useEffect(() => {
+    if (pendingReopenRef.current || !authSession || activeProjectId || projects.length === 0) return;
+    if (!(authSession.isBuiltinAdmin || authSession.status === 'admin' || authSession.isVip)) return;
+    let pendingProjectId: string | null = null;
+    try {
+      const pp = JSON.parse(window.localStorage.getItem('vara-ai-pending-v1:' + authSession.username) || 'null');
+      pendingProjectId = typeof pp?.projectId === 'string' ? pp.projectId : null;
+    } catch { return; }
+    // Legacy/unbound pending (no projectId) is never applied anywhere.
+    if (!pendingProjectId || !projects.some((pr) => pr.id === pendingProjectId)) return;
+    pendingReopenRef.current = true;
+    setActiveProjectId(pendingProjectId);
+  }, [authSession, activeProjectId, projects]);
   const [showProfile, setShowProfile] = useState<boolean>(false);
   const [vipClockMs, setVipClockMs] = useState<number>(() => Date.now());
+  // Server entitlement (GET /api/entitlement): authority for VIP/trial
+  // display once fetched. Null until the server answers (or offline), in
+  // which case vipStatus falls back to the local display cache.
+  const [serverEntitlement, setServerEntitlement] =
+    useState<ServerEntitlement | null>(null);
   const [upgradeModal, setUpgradeModal] = useState<{
     open: boolean;
     reason: string | null;
   }>({ open: false, reason: null });
 
   const accountKey = authSession?.accountKey ?? null;
+
+  // Cloud project sync: after login and whenever projects change (debounced),
+  // local projects go to the server and server projects come back merged.
+  // Local data is never dropped; offline sync simply does nothing.
+  const syncInFlightRef = useRef(false);
+  const lastSyncedRef = useRef<string>('');
+  useEffect(() => {
+    const token = authSession?.token;
+    if (!accountKey || !token || token.startsWith('local_') || token.startsWith('offline_')) return;
+    const fingerprint = projects.map((p) => `${p.id}:${p.updatedAt}`).join('|');
+    if (fingerprint === lastSyncedRef.current) return;
+    const timer = window.setTimeout(() => {
+      if (syncInFlightRef.current) return;
+      syncInFlightRef.current = true;
+      void syncProjects({ accountKey, token, localProjects: projects, apiUrl })
+        .then((merged) => {
+          if (merged) {
+            lastSyncedRef.current = merged.map((p) => `${p.id}:${p.updatedAt}`).join('|');
+            setProjects(merged);
+          }
+        })
+        .finally(() => { syncInFlightRef.current = false; });
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [accountKey, authSession?.token, projects]);
 
   useEffect(() => {
     preloadOnIdle([
@@ -2095,15 +2347,51 @@ export default function App() {
     ]);
   }, []);
 
-  const vipStatus = useMemo(
-    () =>
-      authSession
-        ? getVipAccessStatus(authSession.accountKey, authSession.isVip, vipClockMs)
-        : null,
-    [authSession, vipClockMs]
+  const applyEntitlement = useCallback(
+    (forAccountKey: string, entitlement: ServerEntitlement) => {
+      setServerEntitlement(entitlement);
+      cacheServerTrial(
+        forAccountKey,
+        entitlement.trialStartedAt != null && entitlement.trialExpiresAt != null
+          ? {
+              startedAt: entitlement.trialStartedAt,
+              expiresAt: entitlement.trialExpiresAt,
+            }
+          : null
+      );
+      setVipClockMs(Date.now());
+    },
+    []
   );
 
-  // Periodically tick clock while a 7-day trial is active so expiry locks features immediately.
+  const vipStatus = useMemo(() => {
+    if (!authSession) return null;
+    if (serverEntitlement) {
+      return getVipAccessStatus(
+        authSession.accountKey,
+        serverEntitlement.isVip,
+        vipClockMs,
+        serverEntitlement.trialStartedAt != null &&
+          serverEntitlement.trialExpiresAt != null
+          ? {
+              startedAt: serverEntitlement.trialStartedAt,
+              expiresAt: serverEntitlement.trialExpiresAt,
+            }
+          : null
+      );
+    }
+    return getVipAccessStatus(authSession.accountKey, authSession.isVip, vipClockMs);
+  }, [authSession, serverEntitlement, vipClockMs]);
+
+  // Vara AI: permanent VIP/admin only. Trial (effectiveVip via trial)
+  // and free accounts are locked out in the client and on the server.
+  const canUseAi = canUseVaraAi(
+    vipStatus,
+    authSession?.isBuiltinAdmin,
+    authSession?.status === 'admin'
+  );
+
+  // Periodically tick clock while a 1-day trial is active so expiry locks features immediately.
   useEffect(() => {
     if (!vipStatus?.trialActive) return;
     const tick = () => setVipClockMs(Date.now());
@@ -2126,11 +2414,127 @@ export default function App() {
     setUpgradeModal({ open: false, reason: null });
   }, []);
 
+  const trialStartInFlightRef = useRef(false);
   const handleStartTrial = useCallback(() => {
-    if (!accountKey) return;
-    startVipTrial(accountKey);
-    setVipClockMs(Date.now());
-  }, [accountKey]);
+    if (!accountKey || trialStartInFlightRef.current) return;
+    const token = authSession?.token;
+    if (!token || token.startsWith('local_') || token.startsWith('offline_')) {
+      setUpgradeModal({ open: true, reason: t('app.trialOffline') });
+      return;
+    }
+    trialStartInFlightRef.current = true;
+    void (async () => {
+      try {
+        // Server-side claim: one 1-day trial per account. If this device
+        // had an old local-only trial but the server has none, this first
+        // claim starts the server trial.
+        const res = await fetch(apiUrl('/api/trial/start'), {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = (await res.json().catch(() => null)) as
+          | (Partial<ServerEntitlement> & { errorCode?: string })
+          | null;
+        if (data && typeof data.effectiveVip === 'boolean') {
+          applyEntitlement(accountKey, data as ServerEntitlement);
+        }
+        if (!res.ok && data?.errorCode !== 'already_vip' && data?.errorCode !== 'trial_already_used') {
+          setUpgradeModal({ open: true, reason: t('app.trialFailed') });
+        }
+      } catch {
+        setUpgradeModal({ open: true, reason: t('app.trialOffline') });
+      } finally {
+        trialStartInFlightRef.current = false;
+      }
+    })();
+  }, [accountKey, authSession?.token, applyEntitlement, t]);
+
+  const aiCircuitRequest = useCallback(async (prompt: string, constraints?: any, context?: any, requestId?: string) => {
+    if (!canUseAi) return { ok: false, error: t('menu.aiErrVipOnly') };
+    const token = authSession?.token;
+    if (!token || token.startsWith('local_') || token.startsWith('offline_')) {
+      return { ok: false, error: t('menu.aiLoginRequired') };
+    }
+    // Server error texts are Persian; map errorCode to the app language so
+    // the chatbot never shows the other language by default.
+    const aiErrorByCode: Record<string, string> = {
+      not_authenticated: t('menu.aiErrAuth'),
+      session_expired: t('menu.aiErrSession'),
+      bad_prompt: t('menu.aiErrPrompt'),
+      bad_constraints: t('menu.aiErrConstraints'),
+      bad_context: t('menu.aiErrContext'),
+      not_approved: t('menu.aiErrNotApproved'),
+      ai_quota: t('menu.aiErrQuota'),
+      ai_vip_only: t('menu.aiErrVipOnly'),
+      ai_invalid: t('menu.aiErrInvalid'),
+      ai_unavailable: t('menu.aiErrProviderBusy'),
+      ai_provider_busy: t('menu.aiErrProviderBusy'),
+      ai_gate_rejected: t('menu.aiErrGate'),
+      ai_server_error: t('menu.aiErrServer'),
+      ai_not_circuit: t('menu.aiNotCircuit'),
+      ai_ambiguous: t('menu.aiAmbiguous'),
+      ai_impossible: t('menu.aiErrImpossible'),
+    };
+    // Auto-retry transient unavailability (cold start, preview reload
+    // killing the fetch, gateway hiccup) with the SAME requestId: quota
+    // reserve is idempotent and an exact repeat is served from memory,
+    // so a retry can never double-charge or lose a built circuit. This
+    // is what made the first tests after an upload flake to
+    // "unavailable" while later identical tests passed.
+    for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const irMode = context?.irMode === 'off' || context?.irMode === 'legacy' ? context.irMode : 'auto';
+      const res = await fetch(apiUrl('/api/ai/circuit'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(58000), body: JSON.stringify({ prompt, constraints, context, lang, requestId, irMode }) });
+      const data = await res.json().catch(() => null);
+      if ((res.status === 503 || data?.errorCode === 'ai_unavailable' || data?.errorCode === 'ai_provider_busy') && attempt < 2) { await new Promise((r) => setTimeout(r, 1500 * (attempt + 1))); continue; }
+      // Never surface raw gateway/provider English (e.g. upstream timeout):
+      // Persian UI only accepts Persian server text, otherwise mapped code.
+      const serverError = typeof data?.error === 'string' ? data.error : '';
+      const safeServerError = lang === 'fa' ? (/[\u0600-\u06FF]/.test(serverError) ? serverError : '') : (/upstream|timeout|aborted/i.test(serverError) ? '' : serverError);
+      const rawDetail = data?.errorCode === 'ai_server_error' && Array.isArray(data?.detail) && data.detail[0] ? ` (${String(data.detail[0]).slice(0, 120)})` : '';
+      const diag = !safeServerError && !aiErrorByCode[data?.errorCode] ? ` [HTTP ${res.status}${data?.errorCode ? ' ' + data.errorCode : ''}]` : rawDetail;
+      if (!res.ok || (!data?.circuit && !data?.answer && data?.ready !== true)) return { ok: false, error: (safeServerError || aiErrorByCode[data?.errorCode] || t('menu.aiErrServer')) + diag, suggestions: Array.isArray(data?.suggestions)?data.suggestions:[], remaining: data?.quota?.remaining, limit: data?.quota?.limit, unlimited: data?.quota?.unlimited };
+      return { ok: true, circuit: data.circuit, ir: data.ir, explanation: data.explanation, scenario: data.scenario, suggestions: data.suggestions, warnings: Array.isArray(data.warnings) ? data.warnings : undefined, ledgerUpdates: Array.isArray(data.ledgerUpdates) ? data.ledgerUpdates : undefined, escalated: Boolean(data.escalated), answer: data.answer, brief: data.brief, ready: data.ready, kind: data.kind, provider: data.provider, requestHash: data.requestHash, remaining: data.quota?.remaining, limit: data.quota?.limit, unlimited: data.quota?.unlimited };
+    } catch (e:any) { if (attempt < 2) { await new Promise((r) => setTimeout(r, 1500 * (attempt + 1))); continue; } const timedOut=/timeout|abort/i.test(String(e?.name??'')+' '+String(e?.message??'')); return { ok: false, error: timedOut ? t('menu.aiErrTimeout') : t('menu.aiErrNetwork') }; }
+    }
+    return { ok: false, error: t('menu.aiErrServer') };
+  }, [authSession?.token, canUseAi, lang, t]);
+
+  const aiFeedbackRequest = useCallback(async (payload: any) => {
+    if (!canUseAi) return { ok: false };
+    const token = authSession?.token;
+    if (!token || token.startsWith('local_') || token.startsWith('offline_')) return { ok: false };
+    try {
+      const res = await fetch(apiUrl('/api/ai/feedback'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...payload, lang }) });
+      const data = await res.json().catch(() => null);
+      return { ok: res.ok && data?.ok === true, verified: data?.verified === true, suggestions: Array.isArray(data?.suggestions)?data.suggestions:[] };
+    } catch { return { ok: false }; }
+  }, [authSession?.token, canUseAi, lang]);
+
+  // Pre-export server verification: fresh GET /api/entitlement every time.
+  const verifyVipExport = useCallback(async (): Promise<
+    'ok' | 'denied' | 'offline'
+  > => {
+    const token = authSession?.token;
+    if (!accountKey || !token || token.startsWith('local_') || token.startsWith('offline_')) {
+      return 'offline';
+    }
+    try {
+      const res = await fetch(apiUrl('/api/entitlement'), {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.status === 401 || res.status === 403) return 'denied';
+      if (!res.ok) return 'offline';
+      const data = (await res.json().catch(() => null)) as
+        | Partial<ServerEntitlement>
+        | null;
+      if (!data || typeof data.effectiveVip !== 'boolean') return 'offline';
+      applyEntitlement(accountKey, data as ServerEntitlement);
+      return data.effectiveVip ? 'ok' : 'denied';
+    } catch {
+      return 'offline';
+    }
+  }, [accountKey, authSession?.token, applyEntitlement]);
 
   const handleSaveProject = useCallback(
     (projectId: string, snapshot: ProjectSnapshot) => {
@@ -2193,6 +2597,7 @@ export default function App() {
   const handleDeleteProject = useCallback(
     (projectId: string) => {
       if (!accountKey) return;
+      recordTombstone(accountKey, projectId);
       setProjects((prev) => deleteSavedProject(accountKey, prev, projectId));
       setActiveProjectId((prevId) => (prevId === projectId ? null : prevId));
     },
@@ -2224,6 +2629,7 @@ export default function App() {
     const token = authSession?.token;
     clearAuthSession();
     setAuthSession(null);
+    setServerEntitlement(null);
     setProjects([]);
     setActiveProjectId(null);
     setShowProfile(false);
@@ -2279,8 +2685,30 @@ export default function App() {
   // on launch and foreground return. Syncs live `isVip`, `vipRequested`, `username`, `gmail`, etc.
   useEffect(() => {
     const token = authSession?.token;
-    if (!token || token.startsWith('local_') || token.startsWith('offline_')) return;
+    const forAccountKey = authSession?.accountKey;
+    if (!token || token.startsWith('local_') || token.startsWith('offline_')) {
+      setServerEntitlement(null);
+      return;
+    }
     let cancelled = false;
+    // Server entitlement on login/launch and foreground return: trial/VIP
+    // display follows the server from here on.
+    const fetchEntitlement = async () => {
+      try {
+        const res = await fetch(apiUrl('/api/entitlement'), {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (cancelled || !res.ok || !forAccountKey) return;
+        const data = (await res.json().catch(() => null)) as
+          | Partial<ServerEntitlement>
+          | null;
+        if (data && typeof data.effectiveVip === 'boolean') {
+          applyEntitlement(forAccountKey, data as ServerEntitlement);
+        }
+      } catch {
+        // Offline: keep the local display cache; exports re-verify anyway.
+      }
+    };
     const validate = async () => {
       try {
         const res = await fetch(apiUrl('/api/auth/me'), {
@@ -2290,6 +2718,7 @@ export default function App() {
         if (res.status === 401) {
           clearAuthSession();
           setAuthSession(null);
+          setServerEntitlement(null);
           setProjects([]);
           setActiveProjectId(null);
           setShowProfile(false);
@@ -2306,6 +2735,9 @@ export default function App() {
             status?: string;
             expiresAt?: number | null;
             isBuiltinAdmin?: boolean;
+            trialStartedAt?: number | null;
+            trialExpiresAt?: number | null;
+            effectiveVip?: boolean;
             profileChangeRequest?: AuthSession['profileChangeRequest'];
           } | null;
           if (data && typeof data.isVip === 'boolean') {
@@ -2340,6 +2772,18 @@ export default function App() {
                 data.profileChangeRequest !== undefined
                   ? data.profileChangeRequest
                   : prev.profileChangeRequest;
+              const nextTrialStartedAt =
+                data.trialStartedAt !== undefined
+                  ? data.trialStartedAt
+                  : prev.trialStartedAt;
+              const nextTrialExpiresAt =
+                data.trialExpiresAt !== undefined
+                  ? data.trialExpiresAt
+                  : prev.trialExpiresAt;
+              const nextEffectiveVip =
+                typeof data.effectiveVip === 'boolean'
+                  ? data.effectiveVip
+                  : prev.effectiveVip;
 
               if (
                 prev.username === nextUsername &&
@@ -2352,6 +2796,9 @@ export default function App() {
                 prev.status === nextStatus &&
                 prev.expiresAt === nextExpiresAt &&
                 prev.isBuiltinAdmin === nextBuiltin &&
+                prev.trialStartedAt === nextTrialStartedAt &&
+                prev.trialExpiresAt === nextTrialExpiresAt &&
+                prev.effectiveVip === nextEffectiveVip &&
                 JSON.stringify(prev.profileChangeRequest ?? null) ===
                   JSON.stringify(nextProfileChangeRequest ?? null)
               ) {
@@ -2374,6 +2821,9 @@ export default function App() {
                 status: nextStatus,
                 expiresAt: nextExpiresAt,
                 isBuiltinAdmin: nextBuiltin,
+                trialStartedAt: nextTrialStartedAt,
+                trialExpiresAt: nextTrialExpiresAt,
+                effectiveVip: nextEffectiveVip,
                 profileChangeRequest: nextProfileChangeRequest,
               };
               if (loadAuthSession()) {
@@ -2388,15 +2838,19 @@ export default function App() {
       }
     };
     void validate();
+    void fetchEntitlement();
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void validate();
+      if (document.visibilityState === 'visible') {
+        void validate();
+        void fetchEntitlement();
+      }
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       cancelled = true;
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [authSession?.token]);
+  }, [authSession?.token, authSession?.accountKey, applyEntitlement]);
 
   if (showSplash) {
     return <SplashScreen onComplete={() => setShowSplash(false)} />;
@@ -2412,6 +2866,7 @@ export default function App() {
 
   if (!authSession || !vipStatus) {
     return (
+      <>
       <LoginScreen
         onLoginSuccess={(rawSession, rememberMe = true) => {
           // Security fix 1: local/offline sessions never carry VIP/admin privileges;
@@ -2425,6 +2880,20 @@ export default function App() {
           } else {
             clearAuthSession();
           }
+          if (
+            session.trialStartedAt !== undefined ||
+            session.trialExpiresAt !== undefined
+          ) {
+            cacheServerTrial(
+              session.accountKey,
+              session.trialStartedAt != null && session.trialExpiresAt != null
+                ? {
+                    startedAt: session.trialStartedAt,
+                    expiresAt: session.trialExpiresAt,
+                  }
+                : null
+            );
+          }
           const accountProjects = loadSavedProjects(session.accountKey);
           setActiveProjectId(null);
           setShowProfile(false);
@@ -2434,6 +2903,8 @@ export default function App() {
           setAuthSession(session);
         }}
       />
+      <AndroidUpdateBanner />
+      </>
     );
   }
 
@@ -2469,9 +2940,13 @@ export default function App() {
           username={authSession.username}
           isBuiltinAdmin={authSession.isBuiltinAdmin}
           isVip={vipStatus.effectiveVip}
+          canUseAi={canUseAi}
           vipStatus={vipStatus}
           onOpenUpgrade={handleOpenUpgrade}
           onStartTrial={handleStartTrial}
+          onVerifyVipExport={verifyVipExport}
+          onAiCircuitRequest={aiCircuitRequest}
+        onAiFeedbackRequest={aiFeedbackRequest}
           onCreateProjectFromTemplate={handleCreateProjectFromTemplate}
           onOpenProfile={() => setShowProfile(true)}
           appTheme={appTheme}
@@ -2508,6 +2983,7 @@ export default function App() {
         />
         </Suspense>
       )}
+      <AndroidUpdateBanner />
     </>
   );
 }

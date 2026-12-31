@@ -332,7 +332,7 @@ export interface SelectionTarget {
   pinName?: BoxPinKey;
 }
 
-export type BottomTab = 'instructions' | 'io' | 'edit' | 'hardware' | 'menu';
+export type BottomTab = 'instructions' | 'io' | 'edit' | 'hardware' | 'menu' | 'ai';
 
 export type InputSwitchMode = 'latch' | 'momentary';
 
@@ -418,12 +418,36 @@ export interface AuthSession {
   isVip: boolean;
   fullName?: string;
   gmail?: string | null;
+  phone?: string | null;
   vipRequested?: boolean;
   vipRequestedAt?: number | null;
   status?: string;
   expiresAt?: number | null;
   isBuiltinAdmin?: boolean;
   profileChangeRequest?: ProfileChangeRequest | null;
+  /** Server-side trial claim (ms epoch) from login / /api/auth/me. Display
+   *  cache only — VIP exports re-verify via GET /api/entitlement. */
+  trialStartedAt?: number | null;
+  trialExpiresAt?: number | null;
+  effectiveVip?: boolean;
+}
+
+/** GET /api/entitlement (and POST /api/trial/start) response: the server
+ *  authority for VIP/trial state. */
+export interface ServerEntitlement {
+  isVip: boolean;
+  isAdmin: boolean;
+  isBuiltinAdmin?: boolean;
+  effectiveVip: boolean;
+  source: 'permanent' | 'trial' | 'none';
+  trialUsed: boolean;
+  trialActive: boolean;
+  trialExpired: boolean;
+  trialStartedAt: number | null;
+  trialExpiresAt: number | null;
+  remainingDays: number;
+  remainingMs: number;
+  serverTime?: number;
 }
 
 export type SimSpeed = 0.25 | 0.5 | 1 | 2;

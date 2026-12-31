@@ -25,6 +25,14 @@ interface UpgradeScreenProps {
 
 const VIP_BENEFIT_DEFS = [
   {
+    // Vara AI: permanent VIP/admin only; stays locked during the trial.
+    id: 'ai',
+    titleKey: 'upgrade.benefit.ai.title',
+    descKey: 'upgrade.benefit.ai.desc',
+    icon: Sparkles,
+    permanentOnly: true,
+  },
+  {
     id: 'templates',
     titleKey: 'upgrade.benefit.templates.title',
     descKey: 'upgrade.benefit.templates.desc',
@@ -125,14 +133,14 @@ export const UpgradeScreen: React.FC<UpgradeScreenProps> = ({
           )}
         </div>
 
-        {reason && !isUnlocked && (
+        {reason && vipStatus.source !== 'permanent' && (
           <div className="rounded-lg bg-[#131922] border border-[#3D4C5E] px-3 py-2 text-xs text-white flex items-center gap-2">
             <Lock className="w-3.5 h-3.5 text-[#E8EAED] shrink-0" />
             <span>{reason}</span>
           </div>
         )}
 
-        {/* 7-day trial status / CTA */}
+        {/* 1-day trial status / CTA */}
         {!vipStatus.trialUsed && !isUnlocked && (
           <div className="rounded-lg bg-[#131922] border border-[#2B3644] p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
             <div className="space-y-0.5">
@@ -196,6 +204,10 @@ export const UpgradeScreen: React.FC<UpgradeScreenProps> = ({
         <div className="grid grid-cols-1 gap-2">
           {VIP_BENEFIT_DEFS.map((benefit) => {
             const Icon = benefit.icon;
+            const benefitUnlocked =
+              'permanentOnly' in benefit && benefit.permanentOnly
+                ? vipStatus.source === 'permanent'
+                : isUnlocked;
             return (
               <div
                 key={benefit.id}
@@ -214,12 +226,12 @@ export const UpgradeScreen: React.FC<UpgradeScreenProps> = ({
                 </div>
                 <span
                   className={`px-2 py-1 rounded-md border text-[10px] font-mono font-bold shrink-0 flex items-center gap-1 ${
-                    isUnlocked
+                    benefitUnlocked
                       ? 'bg-[#22C55E] border-[#22C55E] text-white'
                       : 'bg-[#131922] border-[#3D4C5E] text-[#A7B0BC]'
                   }`}
                 >
-                  {isUnlocked ? (
+                  {benefitUnlocked ? (
                     <>
                       <CheckCircle2 className="w-3 h-3" />
                       <span>{t('upgrade.unlockedBadge')}</span>

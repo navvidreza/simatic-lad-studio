@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Plus, X } from 'lucide-react';
 import { InputSwitchMode, PlcMemory } from '../types/plc';
 import { compareBitAddresses, parseBitAddress } from '../engine/plcEngine';
@@ -55,6 +55,20 @@ export const IORack: React.FC<IORackProps> = ({
   const [draftAddr, setDraftAddr] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
   const [addedFeedback, setAddedFeedback] = useState<string | null>(null);
+  const [mBitsCollapsed, setMBitsCollapsed] = useState<boolean>(() => {
+    try { return window.localStorage.getItem('simatic-io-mbits-collapsed') === '1'; } catch { return false; }
+  });
+  useEffect(() => {
+    try { window.localStorage.setItem('simatic-io-mbits-collapsed', mBitsCollapsed ? '1' : '0'); } catch {}
+  }, [mBitsCollapsed]);
+  const mBitsToggle = (
+    <button type="button" onClick={() => setMBitsCollapsed(v => !v)} aria-expanded={!mBitsCollapsed}
+      aria-label={mBitsCollapsed ? t('inst.expand') : t('inst.minimize')}
+      className="inline-flex items-center gap-1 min-h-[32px] px-2 rounded-md bg-[#2B3644] hover:bg-[#364455] border border-[#3D4C5E] text-[#E8EAED] text-[10px] font-semibold cursor-pointer whitespace-nowrap">
+      {mBitsCollapsed ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+      <span>{mBitsCollapsed ? t('inst.expand') : t('inst.minimize')}</span>
+    </button>
+  );
 
   const byteIdx = bank === 'byte1' ? 1 : 0;
   const inputAddrs = Array.from({ length: 8 }, (_, b) => `I${byteIdx}.${b}`);
@@ -242,10 +256,10 @@ export const IORack: React.FC<IORackProps> = ({
         type="button"
         onClick={() => onToggleMarker(addr)}
         aria-pressed={isOn}
-        className={`min-w-[58px] min-h-[60px] px-1.5 py-1.5 rounded-md border flex flex-col items-center justify-between transition-all active:scale-[0.96] cursor-pointer ${
+        className={`min-w-[58px] min-h-[60px] px-1.5 py-1.5 rounded-md border flex flex-col items-center justify-between transition-all active:scale-[0.96] cursor-pointer touch-manipulation ${
           isOn
-            ? 'bg-[#2B3644] border-[#E8EAED] text-white'
-            : 'bg-[#131922] hover:bg-[#1E2733] border-[#2B3644] text-[#A7B0BC]'
+            ? 'io-on bg-[#22C55E] border-[#22C55E] text-white shadow-[0_0_14px_rgba(34,197,94,0.65)] ring-1 ring-[#86EFAC]'
+            : 'bg-[#131922] hover:bg-[#1E2733] border-[#2B3644] text-[#A7B0BC] opacity-80'
         }`}
       >
         <span
@@ -258,8 +272,8 @@ export const IORack: React.FC<IORackProps> = ({
         <span className={`text-xs font-mono font-bold tabular-nums leading-none ${isOn ? 'text-white' : 'text-[#E8EAED]'}`}>
           {addr}
         </span>
-        <span className={`text-[9px] font-mono truncate max-w-[52px] leading-none ${isOn ? 'text-[#E8EAED]' : 'text-[#A7B0BC]'}`}>
-          {sym || (isOn ? '1' : '0')}
+        <span className={`text-[9px] font-mono truncate max-w-[52px] leading-none ${isOn ? 'text-white font-bold' : 'text-[#A7B0BC]'}`}>
+          {sym || (isOn ? 'ON' : 'OFF')}
         </span>
       </button>
     );
@@ -498,14 +512,19 @@ export const IORack: React.FC<IORackProps> = ({
                   <div className="bg-[#19212C] border border-[#2B3644] rounded-lg p-1.5 inline-flex flex-col gap-1 min-w-full">
                     <div className="px-1 flex items-center justify-between text-[10px] font-mono text-[#E8EAED] font-semibold gap-3">
                       <span>{t('io.programCustomTitle', { count: extraMainAddrs.length })}</span>
-                      <span className="text-[#A7B0BC]">
-                        {switchMode === 'latch' ? t('io.latch') : t('io.push')} ·{' '}
-                        {isRunning ? t('topbar.run') : t('topbar.stop')}
+                      <span className="inline-flex items-center gap-2">
+                        <span className="text-[#A7B0BC]">
+                          {switchMode === 'latch' ? t('io.latch') : t('io.push')} ·{' '}
+                          {isRunning ? t('topbar.run') : t('topbar.stop')}
+                        </span>
+                        {mBitsToggle}
                       </span>
                     </div>
-                    <div dir="ltr" className="flex items-center gap-1.5 pt-1.5 pr-1.5">
-                      {extraMainAddrs.map((addr) => renderAnyBitTile(addr))}
-                    </div>
+                    {!mBitsCollapsed && (
+                      <div dir="ltr" className="flex items-center gap-1.5 pt-1.5 pr-1.5">
+                        {extraMainAddrs.map((addr) => renderAnyBitTile(addr))}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -587,12 +606,17 @@ export const IORack: React.FC<IORackProps> = ({
               <div className="bg-[#19212C] border border-[#2B3644] rounded-lg p-1.5 inline-flex flex-col gap-1 min-w-max">
                 <div className="px-1 flex items-center justify-between text-[10px] font-mono text-[#E8EAED] font-semibold">
                   <span>{t('io.markersHeader', { br: memory.br ? 1 : 0 })}</span>
-                  <span className="text-[#A7B0BC] ms-3">{t('io.tapForce')}</span>
+                  <span className="inline-flex items-center gap-2 ms-3">
+                    <span className="text-[#A7B0BC]">{t('io.tapForce')}</span>
+                    {mBitsToggle}
+                  </span>
                 </div>
-                <div dir="ltr" className="flex items-center gap-1.5 pt-1 pr-1.5">
-                  {baseMarkerAddrs.map((addr) => renderAnyBitTile(addr))}
-                  {extraMarkerAddrs.map((addr) => renderAnyBitTile(addr))}
-                </div>
+                {!mBitsCollapsed && (
+                  <div dir="ltr" className="flex items-center gap-1.5 pt-1 pr-1.5">
+                    {baseMarkerAddrs.map((addr) => renderAnyBitTile(addr))}
+                    {extraMarkerAddrs.map((addr) => renderAnyBitTile(addr))}
+                  </div>
+                )}
               </div>
             </div>
           )}

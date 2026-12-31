@@ -1,15 +1,16 @@
 import React from 'react';
 import { BottomTab } from '../types/plc';
-import { Cpu, SlidersHorizontal, PencilRuler, CircuitBoard, Lock } from 'lucide-react';
+import { Cpu, Lock, SlidersHorizontal, PencilRuler } from 'lucide-react';
 import { useI18n } from '../i18n/LanguageContext';
 import { TranslationKey } from '../i18n/translations';
+import varaEmblem from '../assets/vara-emblem.png';
 
 interface BottomNavProps {
   activeTab: BottomTab;
   onSelectTab: (tab: BottomTab) => void;
   hasElementSelected: boolean;
-  /** ESP32 is VIP-only for this user: show a small lock on the ESP32 tab. */
-  hardwareLocked?: boolean;
+  /** Vara AI permanent-VIP lock badge for free/trial accounts. */
+  aiLocked?: boolean;
 }
 
 const TABS: {
@@ -20,14 +21,14 @@ const TABS: {
   { id: 'instructions', labelKey: 'nav.instructions', icon: PencilRuler },
   { id: 'io', labelKey: 'nav.io', icon: Cpu },
   { id: 'edit', labelKey: 'nav.edit', icon: SlidersHorizontal },
-  { id: 'hardware', labelKey: 'nav.hardware', icon: CircuitBoard },
+  { id: 'ai', labelKey: 'nav.ai', icon: SlidersHorizontal },
 ];
 
 export const BottomNav: React.FC<BottomNavProps> = ({
   activeTab,
   onSelectTab,
   hasElementSelected,
-  hardwareLocked,
+  aiLocked,
 }) => {
   const { t } = useI18n();
 
@@ -56,9 +57,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 <span className="absolute top-0 inset-x-3 h-[2px] bg-[#E8EAED] rounded-b" />
               )}
               <div className="relative">
-                <Icon className="w-5 h-5" />
-                {tab.id === 'hardware' && hardwareLocked && (
-                  <Lock className="absolute -top-1.5 -end-2.5 w-3 h-3 text-[#A7B0BC]" aria-hidden />
+                {tab.id === 'ai' ? <img src={varaEmblem} alt={t('nav.ai')} className="w-6 h-6 object-contain" /> : <Icon className="w-5 h-5" />}
+                {tab.id === 'ai' && aiLocked && (
+                  <span className="absolute -top-1 -end-2 rounded-full bg-[#2B3644] border border-[#3D4C5E] p-[2px] text-[#A7B0BC]">
+                    <Lock className="w-2.5 h-2.5" />
+                  </span>
                 )}
                 {tab.id === 'edit' && hasElementSelected && !isActive && (
                   <span className="sr-only">{t('nav.elementSelected')}</span>

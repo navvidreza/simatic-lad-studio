@@ -299,6 +299,20 @@ const en = {
   'update.androidDesc': 'A newer version of the app is ready. Download it and install it over this version; your projects stay.',
   'update.androidBtn': 'Update',
   'update.dismiss': 'Dismiss',
+  'update.checking': 'Checking app version…',
+  'update.requiredTitle': 'Update required',
+  'update.requiredDesc':
+    'Version {latest} is available and this version ({current}) can no longer be used. Update the app to continue; your projects and account stay.',
+  'update.downloading': 'Downloading update… {percent}%',
+  'update.downloadedPermission':
+    'The update is downloaded. Allow this app to install updates, then return here; installation will continue.',
+  'update.installerOpened':
+    'The Android installer is open. Confirm the installation to finish updating.',
+  'update.installBtn': 'Continue installation',
+  'update.downloadFailed':
+    'The update could not be downloaded or verified. Check your internet connection and try again.',
+  'update.retryCheck': 'Check again',
+  'update.directDownload': 'Direct download',
   'profile.languageTitle': 'Language / زبان',
   'profile.languageHint':
     'Switch interface language immediately. PLC mnemonics and ladder diagrams stay in standard English.',
@@ -1129,6 +1143,20 @@ const fa: Record<TranslationKey, string> = {
   'update.androidDesc': 'نسخه تازه‌تری از برنامه آماده است. آن را دانلود و روی همین نسخه نصب کنید؛ پروژه‌هایتان می‌مانند.',
   'update.androidBtn': 'به‌روزرسانی',
   'update.dismiss': 'بستن',
+  'update.checking': 'در حال بررسی نسخه برنامه…',
+  'update.requiredTitle': 'به‌روزرسانی لازم است',
+  'update.requiredDesc':
+    'نسخه {latest} منتشر شده و این نسخه ({current}) دیگر قابل استفاده نیست. برای ادامه برنامه را به‌روزرسانی کنید؛ پروژه‌ها و حسابتان می‌مانند.',
+  'update.downloading': 'در حال دانلود به‌روزرسانی… {percent}٪',
+  'update.downloadedPermission':
+    'به‌روزرسانی دانلود شد. اجازه نصب به‌روزرسانی را به این برنامه بدهید و به اینجا برگردید؛ نصب ادامه پیدا می‌کند.',
+  'update.installerOpened':
+    'نصب‌کننده اندروید باز شد. برای کامل‌شدن به‌روزرسانی، نصب را تأیید کنید.',
+  'update.installBtn': 'ادامه نصب',
+  'update.downloadFailed':
+    'دانلود یا بررسی به‌روزرسانی انجام نشد. اینترنت را بررسی کنید و دوباره تلاش کنید.',
+  'update.retryCheck': 'بررسی دوباره',
+  'update.directDownload': 'دانلود مستقیم',
   'profile.languageTitle': 'زبان برنامه / Language',
   'profile.languageHint':
     'زبان رابط کاربری بلافاصله تغییر می‌کند. دستورات زیمنس و نمای مدار نردبانی استاندارد انگلیسی می‌مانند.',

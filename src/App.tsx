@@ -68,7 +68,6 @@ import type { MenuSection } from './components/MenuDrawer';
 import { BottomNav } from './components/BottomNav';
 import { AuthSession, LoginScreen } from './components/LoginScreen';
 import { SplashScreen } from './components/SplashScreen';
-import { AndroidUpdateBanner } from './components/AndroidUpdateBanner';
 import { PermissionsGate, permissionsAccepted } from './components/PermissionsGate';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
@@ -2866,7 +2865,6 @@ export default function App() {
 
   if (!authSession || !vipStatus) {
     return (
-      <>
       <LoginScreen
         onLoginSuccess={(rawSession, rememberMe = true) => {
           // Security fix 1: local/offline sessions never carry VIP/admin privileges;
@@ -2903,8 +2901,6 @@ export default function App() {
           setAuthSession(session);
         }}
       />
-      <AndroidUpdateBanner />
-      </>
     );
   }
 
@@ -2983,7 +2979,6 @@ export default function App() {
         />
         </Suspense>
       )}
-      <AndroidUpdateBanner />
     </>
   );
 }
